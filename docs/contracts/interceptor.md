@@ -24,10 +24,11 @@ A frame is one message on one channel.
 stdio: messages are UTF-8 JSON, one per line, separated by `\n`. A line is classified without full validation:
 
 - has `method` and `id` (not null): `request`
+- has `method` and `"id": null`: `unknown` (JSON-RPC forbids a null request id, and treating it as a notification would drop its response)
 - has `method` and no `id`: `notification`
 - has `id` and `result` or `error`: `response`
 - a JSON array (a batch, removed in 2025-06-18 and later): `unknown`
-- anything else, including invalid JSON: `unknown`
+- anything else, including invalid JSON and invalid UTF-8: `unknown`
 
 Unknown frames are forwarded unchanged and recorded. A frame that is not modified is forwarded as the same bytes (invariant I10): implementations must never decode and re-encode a frame they do not modify.
 
@@ -129,5 +130,7 @@ The client sees the same bytes in record and in replay, because replay can only 
 ```
 
 `forwarded_text` is what upstream received (null if nothing was forwarded). `client_text` is the final response. For `fail`, the fixture renderer returns a JSON-RPC error `{"jsonrpc":"2.0","id":<request id>,"error":{"code":-32000,"message":"<operator>"}}` encoded compactly, and `client_text` is that.
+
+The fixture redactor replaces the bytes `sk-test-secret` with `<redacted:fixture>` wherever they occur and returns the same frame object when they do not.
 
 The runner in each implementation builds scripted stages from this description, runs the pipeline and compares every expected field.
