@@ -1,0 +1,36 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/pagination.py b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+index 660bb38..06b5f8b 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/pagination.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+@@ -65,20 +65,20 @@ class CursorGuard:
+ 
+ async def follow_cursors(fetch: FetchPage) -> Listing | Failure:
+     """H5: follow next_cursor until it is null, merging items."""
+-    guard, items, total, cursor = CursorGuard(), list[JsonObject](), 0, None
++    seen, merged, total_count, next_cursor = CursorGuard(), list[JsonObject](), 0, None
+     for _ in range(MAX_PAGES):
+-        if not guard.admit(cursor):
+-            return Listing(items, total, complete=False)
+-        outcome = await fetch(cursor)
+-        page = parse_page(outcome.result) if isinstance(outcome, Success) else outcome
++        if not seen.admit(next_cursor):
++            return Listing(merged, total_count, complete=False)
++        fetched = await fetch(next_cursor)
++        page = parse_page(fetched.result) if isinstance(fetched, Success) else fetched
+         if isinstance(page, Failure):
+             return page
+-        items += page.items
+-        total = max(total, page.total_count)
+-        cursor = page.next_cursor
+-        if cursor is None:
+-            return Listing(items, total, complete=True)
+-    return Listing(items, total, complete=False)
++        merged += page.items
++        total_count = max(total_count, page.total_count)
++        next_cursor = page.next_cursor
++        if next_cursor is None:
++            return Listing(merged, total_count, complete=True)
++    return Listing(merged, total_count, complete=False)
+ 
+ 
+ async def list_all(fetch: FetchPage) -> CallOutcome:

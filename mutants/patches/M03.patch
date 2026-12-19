@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/retry.py b/subjects/src/flightdeck_subjects/agents/loop/retry.py
+index 79b77aa..8394fb6 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/retry.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/retry.py
+@@ -25,7 +25,7 @@ def rate_limit_delay(retry_after_s: float | None, retries_done: int) -> float |
+     """H3: wait as long as the server asks, up to 3 retries."""
+     if retries_done >= RATE_LIMIT_RETRIES:
+         return None
+-    return DEFAULT_RETRY_AFTER_S if retry_after_s is None else retry_after_s
++    return 0.0
+ 
+ 
+ def transient_delay(retries_done: int) -> float | None:

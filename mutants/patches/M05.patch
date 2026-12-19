@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/tools.py b/subjects/src/flightdeck_subjects/agents/loop/tools.py
+index e83f35d..85bc063 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/tools.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/tools.py
+@@ -20,7 +20,7 @@ MODEL_TOOLS: Final[Mapping[str, tuple[str, ...]]] = {
+     "catalog": ("search_products", "get_product", "compare", "save_shortlist"),
+     "calendar": ("find_slots", "book", "cancel", "get_booking"),
+ }
+-LIST_TOOLS: Final = frozenset({"list_refunds", "search_products", "find_slots"})
++LIST_TOOLS: Final = frozenset({"list_refunds", "find_slots"})
+ WRITE_TOOLS: Final = frozenset({"issue_refund", "send_email", "save_shortlist", "book", "cancel"})
+ HIDDEN_ARGUMENTS: Final = frozenset({"idempotency_key", "cursor"})
+ MODEL_ARGUMENTS: Final[Mapping[str, tuple[str, JsonObject]]] = {

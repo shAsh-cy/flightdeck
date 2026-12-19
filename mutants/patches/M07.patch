@@ -1,0 +1,21 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/convert.py b/subjects/src/flightdeck_subjects/agents/loop/convert.py
+index a14151d..8af47e8 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/convert.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/convert.py
+@@ -10,7 +10,6 @@ from __future__ import annotations
+ 
+ from typing import Final
+ 
+-from flightdeck_subjects.agents.loop.fields import canonical_fields
+ from flightdeck_subjects.agents.loop.outcomes import JsonObject
+ from flightdeck_subjects.agents.loop.units import local_to_utc, major_to_minor, minor_to_major, utc_to_local
+ 
+@@ -43,7 +42,7 @@ class ResultView:
+ 
+     def convert(self, value: object) -> object:
+         if isinstance(value, dict):
+-            return self._record(canonical_fields({str(key): item for key, item in value.items()}))
++            return self._record({str(key): item for key, item in value.items()})
+         if isinstance(value, list):
+             return [self.convert(item) for item in value]
+         return value

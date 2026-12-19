@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/tools.py b/subjects/src/flightdeck_subjects/agents/loop/tools.py
+index e83f35d..5db4b9a 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/tools.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/tools.py
+@@ -16,7 +16,7 @@ from flightdeck_subjects.agents.loop.outcomes import JsonObject
+ from flightdeck_subjects.contracts import FINAL_STATUS_TOOL
+ 
+ MODEL_TOOLS: Final[Mapping[str, tuple[str, ...]]] = {
+-    "refunds": ("lookup_order", "list_refunds", "issue_refund", "get_refund_status", "send_email"),
++    "refunds": ("lookup_order", "list_refunds", "issue_refund", "send_email"),
+     "catalog": ("search_products", "get_product", "compare", "save_shortlist"),
+     "calendar": ("find_slots", "book", "cancel", "get_booking"),
+ }

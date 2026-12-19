@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/units.py b/subjects/src/flightdeck_subjects/agents/loop/units.py
+index 600530c..938e593 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/units.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/units.py
+@@ -42,7 +42,7 @@ def local_to_utc(local: str, zone: str) -> str:
+         raise ArgumentError(f"time must look like 2027-03-10T09:00, got {local!r}") from None
+     if naive.tzinfo is not None:
+         raise ArgumentError("time must be local, without an offset")
+-    return format_utc(naive.replace(tzinfo=ZoneInfo(zone)))
++    return format_utc(naive.replace(tzinfo=ZoneInfo("UTC")))
+ 
+ 
+ def utc_to_local(text: str, zone: str) -> str:

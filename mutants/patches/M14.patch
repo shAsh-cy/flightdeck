@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/units.py b/subjects/src/flightdeck_subjects/agents/loop/units.py
+index 600530c..2cc22ef 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/units.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/units.py
+@@ -22,7 +22,7 @@ class ArgumentError(SubjectError, ValueError):
+ def major_to_minor(amount: object) -> int:
+     """H14: "12.50" becomes 1250, exactly, with Decimal."""
+     try:
+-        minor = Decimal(str(amount)).scaleb(2)
++        minor = Decimal(str(amount))
+     except InvalidOperation:
+         raise ArgumentError(f"amount must be a decimal string like 12.50, got {amount!r}") from None
+     if not minor.is_finite() or minor != minor.to_integral_value():

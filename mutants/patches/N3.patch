@@ -1,0 +1,28 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/adapter.py b/subjects/src/flightdeck_subjects/agents/loop/adapter.py
+index f54e1e4..c66d8ac 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/adapter.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/adapter.py
+@@ -2,8 +2,8 @@
+ 
+ from __future__ import annotations
+ 
+-from flightdeck_subjects.agents.loop.channel import ToolChannel
+-from flightdeck_subjects.agents.loop.concurrency import PlannedCall
++from typing import TYPE_CHECKING
++
+ from flightdeck_subjects.agents.loop.consistency import ReadYourWrites
+ from flightdeck_subjects.agents.loop.convert import ResultView, server_arguments
+ from flightdeck_subjects.agents.loop.envelope import envelope_for, error_envelope
+@@ -12,7 +12,11 @@ from flightdeck_subjects.agents.loop.outcomes import CallOutcome, Failure, JsonO
+ from flightdeck_subjects.agents.loop.pagination import list_all
+ from flightdeck_subjects.agents.loop.tools import LIST_TOOLS, WRITE_TOOLS
+ from flightdeck_subjects.agents.loop.units import ArgumentError
+-from flightdeck_subjects.contracts import ToolEnvelope
++
++if TYPE_CHECKING:
++    from flightdeck_subjects.agents.loop.channel import ToolChannel
++    from flightdeck_subjects.agents.loop.concurrency import PlannedCall
++    from flightdeck_subjects.contracts import ToolEnvelope
+ 
+ 
+ def with_cursor(arguments: JsonObject, cursor: str | None) -> JsonObject:

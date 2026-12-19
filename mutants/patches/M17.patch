@@ -1,0 +1,10 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/adapter.py b/subjects/src/flightdeck_subjects/agents/loop/adapter.py
+index f54e1e4..e03c69c 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/adapter.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/adapter.py
+@@ -47,4 +47,4 @@ class ToolAdapter:
+             if isinstance(outcome, Success):
+                 self._reads.remember(outcome.result)
+             return outcome
+-        return await self._reads.read(arguments, lambda: self._channel.call(name, arguments))
++        return await self._channel.call(name, arguments)

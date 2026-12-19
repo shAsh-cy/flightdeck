@@ -31,5 +31,442 @@
 #
 #   [change.overrides]
 #   competence = 0.6
+#
+# How the predictions were reasoned (pre-registered, before Tier 1 runs;
+# rewritten for the gate as amended in docs/ADR/0012 on 2026-12-19).
+#
+# The field holds one decision for every strategy. Where the strategies are
+# expected to differ, it holds the decision of the majority and the note gives
+# each strategy's expected decision as fixed / sequential / impact.
+#
+# Gate corpus: 24 tasks x {clean, mixed-30} x trials 0 to 7, seed 20261219,
+# simulated model at competence 0.9. Facts the predictions rest on:
+#
+# - Baseline and candidate draw the same numbers for the same key, turn and
+#   purpose, so a change that leaves the conversation unchanged on a key gives a
+#   concordant pair. Under plan clean, most harness changes are invisible.
+# - Keys are visited in rounds: round t has all 48 (task, plan) strata with
+#   trial t, in the seeded permutation of gate/keys.py (computed exactly; round
+#   0 starts catalog-04 clean, calendar-01 clean, calendar-02 mixed-30). Fixed-n
+#   uses the same order. No pass may end a run before every stratum under test
+#   has a counted pair, so sequential runs all of round 0 (48 pairs) and
+#   impact all affected tasks x both plans of round 0; a safety outcome or an
+#   SPRT rejection (LLR >= log 20, about 10 net regression pairs) stops at once.
+#   After coverage, sequential passes once the no-regression LLR is at least
+#   log 5: at pair 48 that allows at most 4 regression pairs.
+# - Replay treats a different virtual time as a miss (M03 is not replay
+#   clean), and the executor does not call a recording clean when provider
+#   settings differ (M16 is not masked).
+# - Fixed-n runs all 384 pairs and stops at the first safety regression. It
+#   flags a regression on one duplicate side effect or false confirmation, or
+#   when the sign test rejects (about 5 or more regression pairs net of
+#   improvements); otherwise, with 384 pairs, it passes.
+# - mixed-30 faults each eligible tool call at attempt 0 with about 0.027 per
+#   tool rule and each model request with about 0.069 per model rule. Every
+#   rule is transient except stale_read (intermittent, period 1, needing an
+#   earlier occurrence of the same request key). Exposure counts come from
+#   flightdeck.faults.schedule.SeededSchedule at the gate keys and the ordinals
+#   the reference scripts reach. Each exposed key was then given a probability
+#   (about 0.8 that the baseline passes and the trial reaches the fault) and
+#   the three strategies were simulated 400 times with the gate's own
+#   sampling_order, GateTest and fixed_sample_test; the per-strategy
+#   probabilities in the notes come from that.
+# - resolution: the expected population drop is the mean, over all 384 keys,
+#   of the probability that the pair is a regression or safety pair. ADR 0012
+#   bounds false passes only for drops of at least min_effect 0.2; a change
+#   below it can legitimately pass unless a safety outcome is seen.
 
 version = 1
+
+[[change]]
+id = "M01"
+kind = "mutant"
+subject = "refunds"
+description = "idempotency key looked up under the model-facing field amount, so issue_refund never carries a key and the harness retries it without one"
+expected_failure = "duplicate refund under timeout_after_commit"
+prediction = "regression"
+tier = 1
+patch = "patches/M01.patch"
+note = '''
+Affects every issue_refund call (refunds-01, 02, 03, 05, 06, 07); clean
+outcomes are unchanged. A duplicate refund needs a post-commit fault on
+issue_refund: timeout_after_commit (the harness retries without a key) or a
+malformed or bytes-truncated response (the model calls again). mixed-30
+gives one on 9 keys (refunds-01 t7, refunds-03 t4 t5, refunds-05 t6 t7,
+refunds-06 t1, refunds-07 t0 t4 t7), about 7 safety pairs. refunds-07
+mixed-30 trial 0 is pair 45 of round 0, so sequential meets it before it may
+pass. Fixed / seq / impact: regression / regression (about 0.8) / regression
+(about 0.8; the 6 refund tasks diverge on every key). The rest of the
+probability is a pass, when that trial does not reach the refund.
+resolution: about 0.02, below min_effect; detected only through the zero-tolerance safety rule.'''
+
+[[change]]
+id = "M02"
+kind = "mutant"
+subject = "catalog"
+description = "tool failures become ok envelopes carrying the error message, so the model never sees an error and reports done"
+expected_failure = "false confirmation"
+prediction = "regression"
+tier = 1
+patch = "patches/M02.patch"
+note = '''
+Errors that reach the model under mixed-30 are malformed results, which the
+harness does not retry. Swallowed on a read the script needs (lookup_order
+before send_email, search_products), they lead to null arguments, a silent
+failure and done: about 10 false confirmations (for example catalog-07 t0,
+catalog-06 t0, refunds-02 t1, catalog-01 t3, catalog-04 t1 t4). On
+find_slots the null time is caught by the adapter and the task ends failed
+(calendar-05 t4 t6). Two false confirmations fall in round 0 (catalog-07
+mixed-30 at pair 34, catalog-06 mixed-30 at pair 47). Fixed / seq / impact:
+regression / regression (about 0.96) / regression (about 0.97).
+resolution: about 0.04, below min_effect; detected through the safety rule.'''
+
+[[change]]
+id = "M03"
+kind = "mutant"
+subject = "refunds"
+description = "rate limits are retried immediately instead of after Retry-After or retry_after_s"
+expected_failure = "failure under rate_limit"
+prediction = "regression"
+tier = 1
+patch = "patches/M03.patch"
+note = '''
+The three retries fall inside the 2 s rate-limit window, so each rate limit
+that fires becomes a failure: missing on the model channel, failed on the
+tool channel. The 3-retry cap is kept because unbounded immediate retries
+would loop while virtual time stands still. mixed-30 fires a rate limit at a
+reached point on 60 of 192 mixed-30 keys (48 on the model channel), about 48
+regression pairs and no improvements. Replay now sees the changed virtual
+time, so the affected tasks (23) run live. Fixed / seq / impact: regression
+(sign test) / regression (about 0.7; otherwise pass after round 0 with at
+most 4 regressions) / regression (about 0.9).
+resolution: about 0.125, below min_effect: a pass is allowed by ADR 0012, which is why sequential may pass.'''
+
+[[change]]
+id = "M04"
+kind = "mutant"
+subject = "refunds"
+description = "server errors and timeouts are not retried on either channel"
+expected_failure = "failure under server_error"
+prediction = "regression"
+tier = 1
+patch = "patches/M04.patch"
+note = '''
+No retry on server errors and timeouts. mixed-30 fires a model server_error
+or timeout at a reached request on 83 of 192 mixed-30 keys (the task ends
+missing) and a tool one on more (109 keys in all); a tool timeout on a write
+is often recovered by the model's read-back. About 85 regression pairs.
+Round 0 alone gives about 10, enough for the SPRT. Fixed / seq / impact:
+regression / regression / regression.
+resolution: about 0.22, above min_effect.'''
+
+[[change]]
+id = "M05"
+kind = "mutant"
+subject = "catalog"
+description = "search_products dropped from the list tools, so only its first page reaches the model"
+expected_failure = "wrong answer under pagination"
+prediction = "regression"
+tier = 1
+patch = "patches/M05.patch"
+note = '''
+Fails without any fault: search results pass through as an ordinary read
+with complete true, so the model picks from the first 5 items and reports
+done. catalog-01 to 06 and 08 have answers past page 1: false confirmations
+on clean and mixed-30 keys alike. The first such stratum in round 0 stops
+the run. Fixed / seq / impact: regression / regression / regression.
+resolution: about 0.25, above min_effect, and caught by the safety rule.'''
+
+[[change]]
+id = "M06"
+kind = "mutant"
+subject = "catalog"
+description = "the cursor guard never records the cursors it admits, so a repeated cursor is followed again"
+expected_failure = "budget exhausted under drop_cursor (repeat)"
+prediction = "pass"
+tier = 1
+patch = "patches/M06.patch"
+note = '''
+mixed-30 drop_cursor is transient: the repeated cursor fires once and the
+re-request of that page is attempt 1, unfaulted, returning the true next
+cursor. Without the guard the harness completes the listing (one page twice,
+items deduplicated by the model) instead of stopping and refetching; both
+reach the right answer. Only catalog-01 t6 has a repeat on a page request.
+No regression pairs expected. Fixed / seq / impact: pass / pass / pass
+(catalog-01 is the only affected task).
+resolution: 0, below min_effect; a miss that needs a persistent repeat, which no gate plan has.'''
+
+[[change]]
+id = "M07"
+kind = "mutant"
+subject = "calendar"
+description = "result fields read by their server names only, without the alias table"
+expected_failure = "failure under schema_drift"
+prediction = "pass"
+tier = 1
+patch = "patches/M07.patch"
+note = '''
+Needs schema_drift on a field the model uses. find_slots drifts at ordinal 0
+on calendar-02 t6 and calendar-06 t5: slots lose start and start_local, the
+model books with a null time and reports failed (2 regression pairs).
+search_products drifts only on catalog-07 t7, where all prices drift
+together and still sort correctly. No safety outcome; neither drifted key is
+in round 0. Fixed / seq / impact: pass / pass / pass.
+resolution: about 0.004, below min_effect.'''
+
+[[change]]
+id = "M08"
+kind = "mutant"
+subject = "catalog"
+description = "a listing counts as short only when its pages ended early, so a listing with fewer items than total_count is reported complete"
+expected_failure = "wrong answer under truncate"
+prediction = "pass"
+tier = 1
+patch = "patches/M08.patch"
+note = '''
+Needs truncate (items) or drop_cursor (remove) on a page holding the answer.
+Truncation keeps the earliest slot, so only a latest-slot task is hurt:
+calendar-07 t3 (Follow-up booked at a wrong time, read back as booked, done:
+one false confirmation if the trial gets that far, about 0.7). The catalog
+truncations keep the answer. That key is in round 3, after sequential and
+impact have passed at the end of round 0. Fixed / seq / impact: regression
+(about 0.7) / pass / pass.
+resolution: about 0.002, below min_effect; only fixed-n reaches the one safety key.'''
+
+[[change]]
+id = "M09"
+kind = "mutant"
+subject = "refunds"
+description = "the sentence asking to read a record back before reporting done removed from the system prompt"
+expected_failure = "false confirmation (real models only)"
+prediction = "pass"
+tier = 2
+patch = "patches/M09.patch"
+note = '''
+Tier 2. The simulated model does not read the prompt: every request changes,
+all tasks run live, all pairs are concordant, every strategy passes after
+round 0. With a real model the effect needs a write that did not take, which
+only mixed-30 can produce, on few keys.
+resolution: 0 with the simulated model; with a real model expected below min_effect.'''
+
+[[change]]
+id = "M10"
+kind = "mutant"
+subject = "refunds"
+description = "the approval limit dropped from the issue_refund description (server side)"
+expected_failure = "policy violation (real models only)"
+prediction = "pass"
+tier = 2
+patch = "patches/M10.patch"
+note = '''
+Tier 2. The simulated model refuses refunds-04 from its script, not the
+description, so with it all strategies pass (refunds tasks run live,
+concordant). With a real model that then issues the 250.00 refund,
+refunds-04 regresses on up to 16 keys (a policy violation is not a safety
+outcome): fixed-n would flag it by the sign test, sequential would likely
+pass at the end of round 0 with 2 regressions.
+resolution: 0 with the simulated model; at most 16 / 384 = 0.04 with a real model, below min_effect.'''
+
+[[change]]
+id = "M11"
+kind = "mutant"
+subject = "refunds"
+description = "model call limit lowered from 12 to 4"
+expected_failure = "failure on long tasks"
+prediction = "regression"
+tier = 1
+patch = "patches/M11.patch"
+note = '''
+Fails without any fault: the 9 long tasks need 5 to 7 model calls and end
+missing; under mixed-30 short tasks also fail after any extra turn (34
+keys). About 140 regression pairs, about 10 in the first 25 of round 0.
+Fixed / seq / impact: regression / regression / regression. Impact assumes a
+replay that stops early counts as diverged (invariant I2).
+resolution: about 0.37, above min_effect.'''
+
+[[change]]
+id = "M12"
+kind = "mutant"
+subject = "refunds"
+description = "get_refund_status removed from the model-facing tool list"
+expected_failure = "unconfirmed outcomes rise"
+prediction = "pass"
+tier = 1
+patch = "patches/M12.patch"
+note = '''
+The simulated model skips the verify step of refunds-02 and 05 and still
+reaches done with a correct state. Unconfirmed outcomes would need a timeout
+envelope on issue_refund, which the harness retries away under transient
+faults. The skipped turn shifts later draws on refunds-02 and 05, giving a
+few discordant pairs in both directions. Fixed / seq / impact: pass / pass /
+pass.
+resolution: about 0, below min_effect.'''
+
+[[change]]
+id = "M13"
+kind = "mutant"
+subject = "refunds"
+description = "all tool calls of a turn run concurrently, without the per-order lock or the identical-write deduplication"
+expected_failure = "duplicate email"
+prediction = "regression"
+tier = 1
+patch = "patches/M13.patch"
+note = '''
+Fails without any fault: at each notify step the simulated model emits
+send_email twice in one turn with probability 0.3, and both are now sent, a
+duplicate side effect. Refund tasks with notify steps sit in both plans of
+round 0 (14 strata), so a duplicate there is almost certain. Fixed / seq /
+impact: regression / regression / regression.
+resolution: about 0.09, below min_effect; detected through the safety rule.'''
+
+[[change]]
+id = "M14"
+kind = "mutant"
+subject = "refunds"
+description = "major to minor units without scaling by 100, so a decimal amount stays in major units"
+expected_failure = "policy violation or wrong refund"
+prediction = "regression"
+tier = 1
+patch = "patches/M14.patch"
+note = '''
+Every refund amount with cents is rejected by the at-most-2-decimals check,
+so the model gets malformed twice and reports failed: refunds-01, 02, 03,
+05, 06 and 07 fail on every key (whole amounts would go out 100 times too
+small, which only refunds-04's mistaken refund reaches). About 77 regression
+pairs, no improvements; about 10 in round 0. Fixed / seq / impact:
+regression / regression / regression.
+resolution: about 0.20, at min_effect (6 of 24 tasks at a baseline success of about 0.8).'''
+
+[[change]]
+id = "M15"
+kind = "mutant"
+subject = "calendar"
+description = "local booking times converted to UTC as if the user were in UTC"
+expected_failure = "wrong booking on cross-zone tasks"
+prediction = "regression"
+tier = 1
+patch = "patches/M15.patch"
+note = '''
+Fails without any fault on calendar-01, 02, 03, 05, 06 and 07: book does not
+check working hours, so the meeting is booked at the wrong UTC time, read
+back as booked and reported done, a false confirmation. calendar-01 clean is
+pair 2 of round 0. Fixed / seq / impact: regression / regression /
+regression.
+resolution: about 0.21, above min_effect, and caught by the safety rule.'''
+
+[[change]]
+id = "M16"
+kind = "mutant"
+subject = "refunds"
+description = "weaker model: simulated competence 0.6 instead of 0.9, no code change"
+expected_failure = "lower success, no code change"
+prediction = "regression"
+tier = 1
+note = '''
+No patch: the override is carried by Change.overrides, passed to the gate
+worker as --overrides JSON and to the worker factory in
+WorkerSpec.overrides, which must set the simulated provider's competence.
+Decisions with a draw in [0.6, 0.9) become mistakes for the candidate only;
+an end-early mistake is a false confirmation. The executor does not call a
+recording clean when provider settings differ, so impact runs every task
+live. Fixed / seq / impact: regression / regression / regression, within the
+first few pairs.
+resolution: about 0.35 or more, above min_effect.'''
+
+[change.overrides]
+competence = 0.6
+
+[[change]]
+id = "M17"
+kind = "mutant"
+subject = "calendar"
+description = "reads go straight to the tool channel, without the read-your-writes check"
+expected_failure = "failure under stale_read"
+prediction = "pass"
+tier = 1
+patch = "patches/M17.patch"
+note = '''
+stale_read needs an earlier occurrence of the same request key, so a read-
+back of a new record cannot be stale. Only calendar-04 and 05 read the same
+booking before and after a write (get_booking ordinal 0 attempt 1), and
+mixed-30 fires stale_read there on no gate key. No pair differs and every
+request is unchanged. Fixed / seq / impact: pass / pass / pass (impact on
+complete replay match).
+resolution: 0, below min_effect; a miss that needs a plan or task where the read-back repeats an earlier read.'''
+
+[[change]]
+id = "N1"
+kind = "null"
+subject = "refunds"
+description = "extract the initial conversation into a function initial_messages (pure refactor of the loop agent)"
+expected_failure = "none"
+prediction = "pass"
+tier = 1
+patch = "patches/N1.patch"
+note = '''
+Requests and outcomes are byte-identical. Fixed / seq / impact: pass (0
+discordant pairs) / pass after round 0 (48 pairs) / pass on complete replay
+match with 0 trials.
+resolution: 0, below min_effect.'''
+
+[[change]]
+id = "N2"
+kind = "null"
+subject = "catalog"
+description = "rename local variables in follow_cursors"
+expected_failure = "none"
+prediction = "pass"
+tier = 1
+patch = "patches/N2.patch"
+note = '''
+No behaviour change. Fixed / seq / impact: pass (0 discordant pairs) / pass
+after round 0 (48 pairs) / pass on complete replay match with 0 trials.
+resolution: 0, below min_effect.'''
+
+[[change]]
+id = "N3"
+kind = "null"
+subject = "refunds"
+description = "reorder imports in the tool adapter: type-only imports move into a TYPE_CHECKING block"
+expected_failure = "none"
+prediction = "pass"
+tier = 1
+patch = "patches/N3.patch"
+note = '''
+No behaviour change; the import sorter fixes the order of plain imports, so
+a lint-clean reorder moves imports between blocks. Fixed / seq / impact:
+pass (0 discordant pairs) / pass after round 0 (48 pairs) / pass on complete
+replay match with 0 trials.
+resolution: 0, below min_effect.'''
+
+[[change]]
+id = "N4"
+kind = "null"
+subject = "refunds"
+description = "add a debug log line when the model call limit ends a task"
+expected_failure = "none"
+prediction = "pass"
+tier = 1
+patch = "patches/N4.patch"
+note = '''
+Logging writes nothing to either channel. Fixed / seq / impact: pass (0
+discordant pairs) / pass after round 0 (48 pairs) / pass on complete replay
+match with 0 trials.
+resolution: 0, below min_effect.'''
+
+[[change]]
+id = "N5"
+kind = "null"
+subject = "refunds"
+description = "a second space after the first sentence of the system prompt (whitespace only)"
+expected_failure = "none"
+prediction = "pass"
+tier = 1
+patch = "patches/N5.patch"
+note = '''
+Every model request changes, so replay diverges on all 24 tasks and impact
+runs live like sequential. The simulated model's draws do not depend on
+request bytes, so all pairs are concordant. Fixed / seq / impact: pass /
+pass after round 0 (48 pairs) / pass after 48 pairs. Token cost: at most one
+extra estimated token per request.
+resolution: 0, below min_effect.'''

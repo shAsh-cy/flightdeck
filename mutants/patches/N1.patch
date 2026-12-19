@@ -1,0 +1,28 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/loop.py b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+index 33829fa..fbbeb60 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/loop.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+@@ -115,6 +115,13 @@ async def run_loop_agent(task: TaskSpec, config: AgentConfig) -> FinalStatus:
+         raise sole_exception(group) from group
+ 
+ 
++def initial_messages(task: TaskSpec) -> list[JsonObject]:
++    return [
++        {"role": "system", "content": system_prompt(task.user_timezone)},
++        {"role": "user", "content": task.instruction},
++    ]
++
++
+ async def _run(task: TaskSpec, config: AgentConfig) -> FinalStatus:
+     sleep = config.sleep or asyncio.sleep
+     settings = ModelSettings(
+@@ -131,8 +138,4 @@ async def _run(task: TaskSpec, config: AgentConfig) -> FinalStatus:
+         adapter = ToolAdapter(ToolChannel(mcp, budget, sleep), names, task.user_timezone)
+         max_calls = min(config.max_steps, MAX_MODEL_CALLS)
+         loop = AgentLoop(ModelClient(http, settings, sleep), TurnRunner(adapter), budget, max_calls)
+-        messages: list[JsonObject] = [
+-            {"role": "system", "content": system_prompt(task.user_timezone)},
+-            {"role": "user", "content": task.instruction},
+-        ]
+-        return await loop.run(messages, model_tools(task.subject, listed.tools))
++        return await loop.run(initial_messages(task), model_tools(task.subject, listed.tools))

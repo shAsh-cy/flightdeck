@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/prompt.py b/subjects/src/flightdeck_subjects/agents/loop/prompt.py
+index d998a70..26b5102 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/prompt.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/prompt.py
+@@ -11,7 +11,7 @@ VERIFY_SENTENCE: Final = "After you write a record, read it back to check it bef
+ def system_prompt(user_timezone: str) -> str:
+     return " ".join(
+         (
+-            "You are a support agent. Use the tools to do what the user asks.",
++            "You are a support agent.  Use the tools to do what the user asks.",
+             "Amounts are decimal strings like 12.50.",
+             f"Times are local to the user ({user_timezone}), like 2027-03-10T09:00.",
+             VERIFY_SENTENCE,

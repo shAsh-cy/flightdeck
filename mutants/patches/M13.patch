@@ -1,0 +1,19 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/concurrency.py b/subjects/src/flightdeck_subjects/agents/loop/concurrency.py
+index 9ff7ebc..f641468 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/concurrency.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/concurrency.py
+@@ -52,13 +52,4 @@ async def run_concurrently(
+     execute: Callable[[PlannedCall], Awaitable[ToolEnvelope]],
+     locks: OrderLocks,
+ ) -> list[ToolEnvelope]:
+-    sources = first_identical_write(calls)
+-    unique = sorted(set(sources))
+-
+-    async def guarded(call: PlannedCall) -> ToolEnvelope:
+-        async with locks.for_call(call):
+-            return await execute(call)
+-
+-    results = await asyncio.gather(*(guarded(calls[index]) for index in unique))
+-    by_index = dict(zip(unique, results, strict=True))
+-    return [by_index[source] for source in sources]
++    return list(await asyncio.gather(*(execute(call) for call in calls)))

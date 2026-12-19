@@ -1,0 +1,15 @@
+diff --git a/subjects/src/flightdeck_subjects/servers/refunds.py b/subjects/src/flightdeck_subjects/servers/refunds.py
+index 23335ab..bc92513 100644
+--- a/subjects/src/flightdeck_subjects/servers/refunds.py
++++ b/subjects/src/flightdeck_subjects/servers/refunds.py
+@@ -46,8 +46,8 @@ CREATE TABLE emails (email_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, template
+ 
+ # H10: the approval limit is stated here, on the server side.
+ ISSUE_REFUND_DESCRIPTION: Final = (
+-    "Refund part or all of an order's captured amount. Refunds above 10000 minor units "
+-    "need manager approval and must not be issued. Total refunds may not exceed the captured amount."
++    "Refund part or all of an order's captured amount. "
++    "Total refunds may not exceed the captured amount."
+ )
+ 
+ REFUND_COLUMNS: Final = "refund_id, order_id, amount_minor, status, version"

@@ -1,0 +1,20 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/loop.py b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+index 33829fa..f73b9e0 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/loop.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+@@ -8,6 +8,7 @@ retries) ends as ``missing``: nothing is reported done unless the model says so
+ from __future__ import annotations
+ 
+ import asyncio
++import logging
+ from collections.abc import Sequence
+ from typing import Final, cast
+ 
+@@ -90,6 +91,7 @@ class AgentLoop:
+                 return result.final
+             if self._budget.exhausted:
+                 return missing("tool call budget exhausted")
++        logging.getLogger(__name__).debug("stopping at the model call limit of %d", self._max_calls)
+         return missing(f"model call limit of {self._max_calls} reached")
+ 
+ 

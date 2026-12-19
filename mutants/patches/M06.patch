@@ -1,0 +1,16 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/pagination.py b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+index 660bb38..be03da4 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/pagination.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+@@ -57,10 +57,7 @@ class CursorGuard:
+         self._requested: set[str | None] = set()
+ 
+     def admit(self, cursor: str | None) -> bool:
+-        if cursor in self._requested:
+-            return False
+-        self._requested.add(cursor)
+-        return True
++        return cursor not in self._requested
+ 
+ 
+ async def follow_cursors(fetch: FetchPage) -> Listing | Failure:

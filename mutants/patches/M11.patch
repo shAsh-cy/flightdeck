@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/loop.py b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+index 33829fa..882f77d 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/loop.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/loop.py
+@@ -26,7 +26,7 @@ from flightdeck_subjects.agents.loop.turn import TurnRunner
+ from flightdeck_subjects.contracts import ERA_STATEFUL, ERA_STATELESS, AgentConfig, FinalStatus, TaskSpec
+ from flightdeck_subjects.errors import AgentConfigError
+ 
+-MAX_MODEL_CALLS: Final = 12
++MAX_MODEL_CALLS: Final = 4
+ MODEL_TIMEOUT_S: Final = 600.0
+ MCP_MODES: Final = {ERA_STATEFUL: "legacy", ERA_STATELESS: ERA_STATELESS}
+ 

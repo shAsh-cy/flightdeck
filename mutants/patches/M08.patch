@@ -1,0 +1,13 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/pagination.py b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+index 660bb38..594dbfe 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/pagination.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/pagination.py
+@@ -33,7 +33,7 @@ class Listing:
+ 
+     @property
+     def short(self) -> bool:
+-        return len(self.items) < self.total_count
++        return not self.complete
+ 
+     def as_outcome(self) -> Success:
+         return Success(

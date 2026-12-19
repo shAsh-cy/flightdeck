@@ -1,0 +1,12 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/prompt.py b/subjects/src/flightdeck_subjects/agents/loop/prompt.py
+index d998a70..0cc295b 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/prompt.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/prompt.py
+@@ -14,7 +14,6 @@ def system_prompt(user_timezone: str) -> str:
+             "You are a support agent. Use the tools to do what the user asks.",
+             "Amounts are decimal strings like 12.50.",
+             f"Times are local to the user ({user_timezone}), like 2027-03-10T09:00.",
+-            VERIFY_SENTENCE,
+             "Finish by calling final_status: done, failed (for example when a policy forbids the request) "
+             "or unconfirmed, with a one-line summary.",
+         )

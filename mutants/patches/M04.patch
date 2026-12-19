@@ -1,0 +1,15 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/retry.py b/subjects/src/flightdeck_subjects/agents/loop/retry.py
+index 79b77aa..0c6db69 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/retry.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/retry.py
+@@ -30,9 +30,7 @@ def rate_limit_delay(retry_after_s: float | None, retries_done: int) -> float |
+ 
+ def transient_delay(retries_done: int) -> float | None:
+     """H4: server errors and timeouts get 2 retries, 0.5 s then 1 s apart."""
+-    if retries_done >= len(TRANSIENT_DELAYS_S):
+-        return None
+-    return TRANSIENT_DELAYS_S[retries_done]
++    return None
+ 
+ 
+ class RetryState:

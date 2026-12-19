@@ -1,0 +1,12 @@
+diff --git a/subjects/src/flightdeck_subjects/agents/loop/envelope.py b/subjects/src/flightdeck_subjects/agents/loop/envelope.py
+index a575d49..2c7db21 100644
+--- a/subjects/src/flightdeck_subjects/agents/loop/envelope.py
++++ b/subjects/src/flightdeck_subjects/agents/loop/envelope.py
+@@ -14,5 +14,6 @@ def error_envelope(failure: Failure) -> ToolEnvelope:
+ 
+ def envelope_for(outcome: CallOutcome, view: ResultView) -> ToolEnvelope:
+     if isinstance(outcome, Failure):
+-        return error_envelope(outcome)
++        # Let the model read the message instead of failing the call.
++        return ToolEnvelope(ok=True, result={"message": outcome.message})
+     return ToolEnvelope(ok=True, result=view.convert(outcome.result), complete=outcome.complete)
