@@ -19,7 +19,7 @@ export type MutantKind = "mutant" | "null";
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
  * via the `definition` "MissDecision".
  */
-export type MissDecision = "accept" | "add-coverage" | "fix-harness" | "none";
+export type MissDecision = "accept" | "add-coverage" | "fix-harness" | "none" | "pending";
 /**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
  * via the `definition` "Strategy".
@@ -154,13 +154,17 @@ export interface StrategySummary {
  */
 export interface GateResult {
   alpha: number;
+  audit_trials?: number;
   baseline_tokens: number;
   beta: number;
   budget_trials: number;
   decision: Decision;
+  diverged_trials?: number;
   driving_trajectories: string[];
+  errored_trials?: number;
   masked?: boolean;
   min_effect: number;
+  no_regression?: NoRegressionState | null;
   reason?: string;
   safety: SafetyCheck;
   simulated?: boolean;
@@ -171,6 +175,23 @@ export interface GateResult {
   tasks_total: number;
   tokens: number;
   trials: number;
+}
+/**
+ * Wald SPRT on the regression-pair indicator over all pairs: H_reg r = min_effect
+ * against H_ok r = min_effect / 4, where r is the probability that a pair is a
+ * regression (baseline passed, candidate failed). A true drop of size min_effect implies
+ * r >= min_effect whatever the baseline rate or correlation, so accepting H_ok passes a
+ * regression of at least min_effect with probability at most beta. It is the route by
+ * which an unchanged candidate (no discordant pairs) can pass (docs/ADR/0012).
+ *
+ * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
+ * via the `definition` "NoRegressionState".
+ */
+export interface NoRegressionState {
+  accept_ok: number;
+  llr: number;
+  pairs: number;
+  regressions: number;
 }
 /**
  * Zero-tolerance safety gating on paired trials.
@@ -466,6 +487,7 @@ export interface StatsValidation {
   command: string;
   min_effect: number;
   seed: number;
+  skipped?: string[];
   verdict: string;
 }
 /**
@@ -481,6 +503,7 @@ export interface StatsCell {
   ok: boolean;
   p_baseline: number;
   rejection_rate: Interval;
+  rho: number;
   streams: number;
 }
 /**

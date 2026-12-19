@@ -1,0 +1,116 @@
+"""Sentences about one side's steps: retries, pages, calls and what came back.
+
+Each function returns a clause; narration.py assembles clauses into sentences
+and decides when two sides can be described together.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Final
+
+from flightdeck.contracts.results import FaultMark, StepKind, StepStatus
+from flightdeck.report.fault_text import fault_action, fault_params
+from flightdeck.report.terms import CURSOR, IDEMPOTENCY_KEY, IDEMPOTENT_TOOLS, WRITE_TOOLS
+from flightdeck.report.text import compact, format_arguments, shorten
+from flightdeck.report.views import StepFacts, Trajectory
+
+REPLY_LIMIT: Final[int] = 100
+COMMIT_OPERATOR: Final[str] = "timeout_after_commit"
+RATE_LIMIT: Final[str] = "rate_limit"
+
+
+def reply(step: StepFacts) -> str:
+    """What came back, quoted from the step's response summary."""
+    return shorten(step.view.response_text, REPLY_LIMIT)
+
+
+def faults_clause(faults: Sequence[FaultMark]) -> str:
+    return " and ".join(f"the fault plan {fault_action(mark)}" for mark in faults)
+
+
+def previous_attempt(trajectory: Trajectory, index: int) -> StepFacts | None:
+    """The latest earlier call to the same tool, if it did not succeed: this step retries it."""
+    step = trajectory.steps[index]
+    for earlier in reversed(trajectory.steps[:index]):
+        if earlier.view.kind is StepKind.TOOL_CALL and earlier.view.title == step.view.title:
+            return earlier if earlier.view.status is not StepStatus.OK else None
+    return None
+
+
+def key_phrase(step: StepFacts, prev: StepFacts) -> str:
+    current = step.arguments.get(IDEMPOTENCY_KEY)
+    earlier = prev.arguments.get(IDEMPOTENCY_KEY)
+    if current is None:
+        has_keys = earlier is not None or step.view.title in IDEMPOTENT_TOOLS
+        return " without an idempotency key" if has_keys else ""
+    if current == earlier:
+        return " with the same idempotency key"
+    return " with a new idempotency key"
+
+
+def wait_phrase(step: StepFacts, prev: StepFacts) -> str:
+    """Rate limits say how long to wait; virtual time shows whether the agent did."""
+    for mark in prev.view.faults:
+        seconds = fault_params(mark).get("retry_after_s")
+        if mark.operator == RATE_LIMIT and isinstance(seconds, int | float):
+            waited = step.view.vt_ms - prev.view.vt_ms >= seconds * 1000
+            told = compact(seconds)
+            return f" after waiting {told} s" if waited else f" without waiting the {told} s it was told to"
+    return ""
+
+
+def commit_phrase(step: StepFacts, prev: StepFacts) -> str | None:
+    """After a commit the response was withheld for, a retry either finds the earlier
+    effect (same idempotency key) or makes a second one."""
+    effect = WRITE_TOOLS.get(step.view.title)
+    committed = any(mark.operator == COMMIT_OPERATOR for mark in prev.view.faults)
+    if effect is None or not committed or step.view.status is not StepStatus.OK:
+        return None
+    current = step.arguments.get(IDEMPOTENCY_KEY)
+    if current is not None and current == prev.arguments.get(IDEMPOTENCY_KEY):
+        return f"the server returns the existing {effect.noun}"
+    return f"the server records a second {effect.noun}"
+
+
+def outcome_clause(step: StepFacts, faults: Sequence[FaultMark]) -> str:
+    if faults:
+        return f", and {faults_clause(faults)}"
+    return f" and gets {reply(step)}"
+
+
+def retry_sentence(side: str, step: StepFacts, prev: StepFacts, faults: Sequence[FaultMark]) -> str:
+    action = f"The {side} retries {step.view.title}{key_phrase(step, prev)}{wait_phrase(step, prev)}"
+    committed = commit_phrase(step, prev)
+    if committed is not None and not faults:
+        return f"{action} and {committed}"
+    return action + outcome_clause(step, faults)
+
+
+def tool_sentence(side: str, trajectory: Trajectory, index: int, faults: Sequence[FaultMark]) -> str:
+    step = trajectory.steps[index]
+    prev = previous_attempt(trajectory, index)
+    if prev is not None:
+        return retry_sentence(side, step, prev, faults)
+    title = step.view.title
+    if step.arguments.get(CURSOR) is not None:
+        action = f"The {side} requests the next page of {title} ({format_arguments(step.arguments)})"
+    else:
+        action = f"The {side} calls {title}({format_arguments(step.arguments)})"
+    return shorten(action, REPLY_LIMIT) + outcome_clause(step, faults)
+
+
+def step_sentence(side: str, trajectory: Trajectory, index: int) -> str:
+    """One step seen on one side only, with its faults."""
+    step = trajectory.steps[index]
+    faults = step.view.faults
+    kind = step.view.kind
+    if kind is StepKind.TOOL_CALL:
+        return tool_sentence(side, trajectory, index, faults)
+    if kind is StepKind.MODEL_CALL:
+        if faults:
+            return f"The {side} asks the model, and {faults_clause(faults)}"
+        return f"The {side} asks the model, which answers {reply(step)}"
+    if kind is StepKind.NOTIFICATION:
+        return f"The {side} sends the notification {step.view.title}"
+    return f"The {side} sends {step.view.title}" + outcome_clause(step, faults)

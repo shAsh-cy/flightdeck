@@ -73,6 +73,20 @@ class SafetyCheck(msgspec.Struct, frozen=True, kw_only=True):
     trajectories: tuple[str, ...] = ()
 
 
+class NoRegressionState(msgspec.Struct, frozen=True, kw_only=True):
+    """Wald SPRT on the regression-pair indicator over all pairs: H_reg r = min_effect
+    against H_ok r = min_effect / 4, where r is the probability that a pair is a
+    regression (baseline passed, candidate failed). A true drop of size min_effect implies
+    r >= min_effect whatever the baseline rate or correlation, so accepting H_ok passes a
+    regression of at least min_effect with probability at most beta. It is the route by
+    which an unchanged candidate (no discordant pairs) can pass (docs/ADR/0012)."""
+
+    pairs: int
+    regressions: int
+    llr: float
+    accept_ok: float
+
+
 class GateResult(msgspec.Struct, frozen=True, kw_only=True):
     """``flightdeck gate --json`` output."""
 
@@ -92,10 +106,17 @@ class GateResult(msgspec.Struct, frozen=True, kw_only=True):
     tasks_live: int
     sprt: SprtState | None
     safety: SafetyCheck
+    no_regression: NoRegressionState | None = None
     driving_trajectories: tuple[str, ...]
     """Trajectory hashes of the pairs that drove the decision."""
     masked: bool = False
     """True if replay served a response for a changed request. Must always be false."""
+    errored_trials: int = 0
+    """Infrastructure failures, excluded from the decision (I5)."""
+    diverged_trials: int = 0
+    """Live trials that unexpectedly diverged; excluded and counted."""
+    audit_trials: int = 0
+    """Masking-audit trials. Not part of the decision's cost."""
     simulated: bool = False
     reason: str = ""
 
@@ -273,6 +294,8 @@ class MissDecision(StrEnum):
     FIX_HARNESS = "fix-harness"
     ADD_COVERAGE = "add-coverage"
     ACCEPT = "accept"
+    PENDING = "pending"
+    """A miss whose decision has not been written yet. Must not remain at the end of a build."""
 
 
 class MutantRow(msgspec.Struct, frozen=True, kw_only=True):
@@ -327,6 +350,8 @@ class GateReport(msgspec.Struct, frozen=True, kw_only=True):
 
 class StatsCell(msgspec.Struct, frozen=True, kw_only=True):
     p_baseline: float
+    rho: float
+    """Within-pair correlation of baseline and candidate outcomes."""
     effect: float
     """Absolute drop in success rate for the candidate. 0 for type I error cells."""
     discordance: float
@@ -347,6 +372,8 @@ class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):
     budget_trials: int
     seed: int
     cells: tuple[StatsCell, ...]
+    skipped: tuple[str, ...] = ()
+    """Grid cells not simulated, with the reason (for example an infeasible correlation)."""
     verdict: str
     command: str
 

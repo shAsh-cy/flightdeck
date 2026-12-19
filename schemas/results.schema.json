@@ -220,6 +220,10 @@
         "alpha": {
           "type": "number"
         },
+        "audit_trials": {
+          "default": 0,
+          "type": "integer"
+        },
         "baseline_tokens": {
           "type": "integer"
         },
@@ -232,11 +236,19 @@
         "decision": {
           "$ref": "#/$defs/Decision"
         },
+        "diverged_trials": {
+          "default": 0,
+          "type": "integer"
+        },
         "driving_trajectories": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "errored_trials": {
+          "default": 0,
+          "type": "integer"
         },
         "masked": {
           "default": false,
@@ -244,6 +256,17 @@
         },
         "min_effect": {
           "type": "number"
+        },
+        "no_regression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NoRegressionState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "reason": {
           "default": "",
@@ -432,7 +455,8 @@
         "accept",
         "add-coverage",
         "fix-harness",
-        "none"
+        "none",
+        "pending"
       ],
       "title": "MissDecision"
     },
@@ -544,6 +568,31 @@
         "text"
       ],
       "title": "NarrationStep",
+      "type": "object"
+    },
+    "NoRegressionState": {
+      "description": "Wald SPRT on the regression-pair indicator over all pairs: H_reg r = min_effect\nagainst H_ok r = min_effect / 4, where r is the probability that a pair is a\nregression (baseline passed, candidate failed). A true drop of size min_effect implies\nr >= min_effect whatever the baseline rate or correlation, so accepting H_ok passes a\nregression of at least min_effect with probability at most beta. It is the route by\nwhich an unchanged candidate (no discordant pairs) can pass (docs/ADR/0012).",
+      "properties": {
+        "accept_ok": {
+          "type": "number"
+        },
+        "llr": {
+          "type": "number"
+        },
+        "pairs": {
+          "type": "integer"
+        },
+        "regressions": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "regressions",
+        "llr",
+        "accept_ok"
+      ],
+      "title": "NoRegressionState",
       "type": "object"
     },
     "NotRun": {
@@ -1048,12 +1097,16 @@
         "rejection_rate": {
           "$ref": "#/$defs/Interval"
         },
+        "rho": {
+          "type": "number"
+        },
         "streams": {
           "type": "integer"
         }
       },
       "required": [
         "p_baseline",
+        "rho",
         "effect",
         "discordance",
         "streams",
@@ -1091,6 +1144,13 @@
         },
         "seed": {
           "type": "integer"
+        },
+        "skipped": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "verdict": {
           "type": "string"
