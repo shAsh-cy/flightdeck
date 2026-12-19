@@ -1,0 +1,47 @@
+name: flightdeck-gate
+description: >
+  Run the Flightdeck regression gate in replay-then-live mode and fail the job
+  on a regression. Inconclusive decisions mark the step neutral. Posts nothing
+  outside the job log.
+inputs:
+  candidate:
+    description: Path to the candidate agent sources (defaults to the checked-out subjects)
+    required: false
+    default: subjects/src
+  strategy:
+    description: fixed-n, sequential or sequential-impact
+    required: false
+    default: sequential-impact
+  provider:
+    description: Provider name from flightdeck.toml
+    required: false
+    default: simulated
+outputs:
+  decision:
+    description: pass, regression, inconclusive or error
+    value: ${{ steps.gate.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - shell: bash
+      run: uv python install 3.13 && uv sync --frozen
+    - id: gate
+      shell: bash
+      # Keys come from GitHub Actions secrets as environment variables
+      # (GROQ_API_KEY, OPENROUTER_API_KEY); they are never written to files.
+      run: |
+        set +e
+        uv run --frozen flightdeck gate --strategy "${{ inputs.strategy }}" \
+          --provider "${{ inputs.provider }}" --candidate-src "${{ inputs.candidate }}" \
+          --json > gate-result.json
+        code=$?
+        set -e
+        decision=$(python3 -c 'import json; print(json.load(open("gate-result.json"))["decision"])' || echo error)
+        echo "decision=$decision" >> "$GITHUB_OUTPUT"
+        cat gate-result.json
+        case "$code" in
+          0) exit 0 ;;
+          2) echo "::notice title=flightdeck::inconclusive: budget spent before a decision"; exit 0 ;;
+          *) exit 1 ;;
+        esac
