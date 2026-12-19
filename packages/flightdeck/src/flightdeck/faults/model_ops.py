@@ -17,6 +17,7 @@ from flightdeck.contracts.ports import Clock
 from flightdeck.faults.bodies import decode_object, encode, http_error_frame, is_json
 from flightdeck.faults.operators import Exchange, FailOperator, OperatorTable, ResponseOperator
 from flightdeck.faults.params import float_param, int_param
+from flightdeck.faults.timing import elapsed_ms
 from flightdeck_core.types import Frame, InjectedFault
 
 __all__ = ["model_operators"]
@@ -30,7 +31,7 @@ class Timeout:
 
     def render(self, request: Frame, fault: InjectedFault) -> Frame:
         del request
-        self._clock.advance(int_param(fault, "timeout_ms"))
+        self._clock.advance(elapsed_ms(fault))
         return http_error_frame(
             504, {"message": "upstream request timed out", "type": "timeout", "code": "timeout"}
         )

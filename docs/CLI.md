@@ -1,0 +1,135 @@
+# Command line
+
+`flightdeck [--config PATH] <command> [options] [--json]`
+
+`--config` defaults to `flightdeck.toml` in the current folder. Relative paths in the configuration are resolved against the folder that holds it. Every command accepts `--json`: standard output is then exactly one JSON document, and progress lines go to standard error. Text that came from a recording (paths, request bodies, error messages) is printed with control and format characters escaped, so a recorded value cannot move the cursor or reorder the line.
+
+Logs go to `<local_dir>/logs/flightdeck.log`, rotated at `retention.log_max_bytes` with `retention.log_backups` old files kept. Every line passes through the redactor before it is written.
+
+## Exit codes
+
+| Code | Name | Meaning |
+| --- | --- | --- |
+| 0 | OK | Success. For `gate`: pass. |
+| 1 | REGRESSION | `gate` only: the candidate regressed. |
+| 2 | INCONCLUSIVE | `gate` only: the budget ran out before a decision. Never reported as pass. |
+| 3 | ERROR | Not the subject's fault: bad input, configuration, infrastructure, or a command that is not implemented. |
+| 4 | FOUND_PROBLEMS | `doctor`, `replay` and `scan`: problems were found and listed. |
+| 64 | USAGE | The arguments could not be parsed. |
+| 75 | RESUMABLE | Stopped at a quota limit or by an interrupt. Run the same command with `--resume` to continue. |
+
+With `--json`, an error is reported as `{"error": "<kind>", "message": "<text>"}`. The kind is the typed error's class name (for example `ConfigError`), `not_implemented`, `quota_exhausted`, `interrupted` or `internal`. An internal error prints only the exception type; the traceback goes to the log.
+
+## Recording and replaying
+
+### record
+
+`flightdeck record --corpus NAME (--all | --task ID) [--plan PLAN] [--trials N] [--seed S] [--provider P] [--model M] [--workers W]`
+
+Runs trials live and writes each trajectory to `cassettes/<corpus>/<subject>/<task>/<plan>/s<seed>-t<trial>`. `--all` records the E1 corpus (every task with the `clean` plan and every single-class fault plan, one trial each, 744 trajectories for 24 tasks) and marks the run as the baseline. `--task` records `--trials` trials of one task under `--plan` (default `clean`) and `--seed` (default 20261219). The provider defaults to `simulated`; `--model` overrides the provider's model id. Workers default to 4 and are further limited by the provider's `concurrency`.
+
+JSON: `{"run_id", "corpus", "trials", "baseline", "verdicts": {"pass", "fail", "diverged", "errored"}}`. Exit 0, or 75 if a quota stopped the run.
+
+### replay
+
+`flightdeck replay --corpus NAME --all [--provider P] [--model M] [--workers W]`
+
+Replays every trajectory in the corpus strictly with the current agent code: no request reaches a model or a tool server. Writes `results/replay-fidelity.json` (the `ReplayFidelity` contract: `replayed`, `matched`, `mismatches` with `trajectory` and `reason`, `model_tokens`, `tool_side_effects`, `simulated`, `command`) and prints the same document with `--json`. Each mismatch reason starts with `divergence`, `chain`, `final_state` or `verdict`.
+
+Exit 0 when every trajectory matched with zero model tokens and zero tool side effects, 4 otherwise, 3 if the corpus is empty.
+
+### run
+
+`flightdeck run --experiment E4a|E4b --provider P [--model M] [--workers W] [--resume]`
+
+Runs an experiment grid: E4a is every task under `clean`, `mixed-10` and `mixed-30` with 8 trials each; E4b is the first four tasks of each subject under `clean` and `mixed-30` with 8 trials each. Before starting it prints an estimated duration, from `<local_dir>/calibration.json` when present (`{"seconds_per_trial": {"<provider>": seconds}}`) and otherwise from built-in defaults, bounded below by the provider's request-per-minute and request-per-day limits.
+
+Results are appended to `results/experiments/<experiment>-<model>.jsonl`, one canonical JSON line per trial as it finishes; when the run completes the file is rewritten in trial-key order from the run store, so the final file does not depend on completion order. Trajectories go to the machine-local cassette folder. A quota limit or an interrupt leaves the run resumable (exit 75); `--resume` continues the latest unfinished run with the same configuration and skips trials already stored. Errored trials are stored and counted but excluded from the statistics.
+
+JSON: `{"run_id", "experiment", "trials", "resumed_from", "errored", "results", "estimate"}`.
+
+## Comparing agents
+
+### gate
+
+`flightdeck gate --baseline AGENT --candidate AGENT [--strategy fixed-n|sequential|sequential-impact] [--mode replay-then-live|record] [--corpus NAME] [--provider P] [--model M] [--workers W]`
+
+Decides whether the candidate agent regressed against the baseline over the gate's tasks and fault plans (`[gate]` in `flightdeck.toml`). The default strategy is `sequential-impact` and the default mode `replay-then-live`, which answers from the baseline corpus (`--corpus`, default `sim`) until the candidate's first divergence and runs live from there. Live trajectories go to a branch corpus, never into the baseline. Outcomes are stored under each agent's code identity, so a stored outcome is reused only for the same code.
+
+Prints one summary line, or the `GateResult` contract with `--json`. Exit 0 pass, 1 regression, 2 inconclusive, 3 error.
+
+`gate --mutants [--tier 1|2] [--resume]` runs the mutant suite. It is not wired yet and exits 3 with `not_implemented`.
+
+### diff
+
+`flightdeck diff A B`
+
+Aligns two recorded trajectories (cassette directories) by request identity and prints them side by side, marking steps only in A (`-`), only in B (`+`) and in both (`=`), followed by the first divergence with both request bodies (escaped, cut at 300 characters). JSON: `{"rows": [{"op", "base", "cand"}], "first_divergence", "base_steps", "cand_steps"}`. Exit 0, or 3 if either path is not a cassette.
+
+### fork
+
+`flightdeck fork TRAJECTORY --step N --fault F`
+
+Planned (P2): replay a trajectory up to step N, then run the rest live with fault F injected. Not implemented; exits 3 with `not_implemented` and changes nothing.
+
+## Reports and labels
+
+### report
+
+`flightdeck report [--readme]`
+
+Writes `site/data/` from `results/` and the run store and, with `--readme`, rewrites the results block in `README.md`. Exit 0 or 3.
+
+### label-export
+
+`flightdeck label-export LABELS [--out PATH]`
+
+Validates a labels file exported from the UI's labelling view: a JSON list of `{"trajectory_id", "label", "note"}`, at most 5 MB, each id a 64-character trajectory hash, each label `pass` or `fail`. Labels are trimmed and lower-cased, one per trajectory (two different labels for one trajectory are an error), sorted by id, and written to `--out` (default `<local_dir>/labels.json`). JSON: `{"labels", "out"}`. Exit 0 or 3.
+
+### judge-agreement
+
+`flightdeck judge-agreement LABELS --judge JUDGE_LABELS`
+
+Cohen's kappa between the owner's labels and the judge's, over the trajectories both labelled. Refuses with exit 3 when the owner has fewer than 30 labels or fewer than 30 are shared. JSON: `{"kappa", "n"}`.
+
+## Maintenance
+
+### doctor
+
+`flightdeck doctor`
+
+Checks uv, Python 3.13, Node 20 or newer, the pinned llama.cpp server, the local model file, Playwright's Chromium and the redaction salt (present and readable only by the owner), and prints the command that fixes each missing piece. JSON: `{"checks": [{"name", "ok", "detail", "fix"}], "problems"}`. Exit 0 when everything is present, 4 otherwise.
+
+### gc
+
+`flightdeck gc [--keep N]`
+
+Keeps the newest N runs per suite (default `retention.keep_runs_per_suite`) and every baseline run, deletes the rest with their trials, and removes cassette blobs no trajectory refers to, in the repository cassettes and the machine-local ones. JSON: `{"runs_deleted", "trials_deleted", "blobs_deleted"}`. Exit 0.
+
+### scan
+
+`flightdeck scan --paths PATH [PATH ...]`
+
+Scans files and folders for values the redactor should have removed. Each finding names the file and the rule, never the value. JSON: `{"findings": [{"path", "rule"}]}`. Exit 0 when clean, 4 when anything was found.
+
+## Servers
+
+All servers bind to 127.0.0.1 only and run until interrupted.
+
+### ui
+
+`flightdeck ui [--port 8000] [--dist ui/dist]`
+
+Serves the built UI and `site/data/` read-only (GET and HEAD). Paths with hidden, empty or `..` segments, and files outside the two folders, are refused with 404. Every response carries the Content-Security-Policy declared in `index.html`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control: no-cache`. Exit 3 if the UI has not been built.
+
+### gateway
+
+`flightdeck gateway [--port P]`
+
+Runs the model gateway and the hub that stdio proxies join. The port defaults to `gateway.port`.
+
+### proxy
+
+`flightdeck proxy --hub URL --token TOKEN -- COMMAND [ARGS ...]`
+
+A stdio MCP proxy for agents that start their own tool servers: the agent starts `flightdeck proxy` in place of the server, and the proxy starts COMMAND with an allow-listed environment and forwards frames byte for byte, taking step order, cassette and faults from the hub. Exits with the tool server's exit code, or 3 if the proxy itself failed.

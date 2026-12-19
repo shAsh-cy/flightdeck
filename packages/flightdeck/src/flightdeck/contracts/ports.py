@@ -141,11 +141,21 @@ class CassetteStore(Protocol):
         ...
 
 
+type ServedHook = Callable[[StepRecord], None]
+"""Called for each step a replay stage serves from the recording. The runner uses it
+to advance the trial clock by the virtual time the step's recorded faults took."""
+
+
 class CassetteStageFactory(Protocol):
     """Builds the per-trial cassette Interceptor for a mode."""
 
     def __call__(
-        self, mode: Mode, writer: TrajectoryWriter | None, reader: TrajectoryReader | None
+        self,
+        mode: Mode,
+        writer: TrajectoryWriter | None,
+        reader: TrajectoryReader | None,
+        *,
+        on_served: ServedHook | None = None,
     ) -> Interceptor: ...
 
 

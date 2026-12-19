@@ -6,12 +6,14 @@ What the rest of Flightdeck uses:
 - SeededSchedule(plan, plan_hash, seed=, subject=, task=, trial=): a FaultScheduleFactory
 - FaultStage(schedule, clock, channel, eligible): the Interceptor for the ``faults`` slot
 - ToolFaultRenderer(clock), ModelFaultRenderer(clock): FaultRenderers for Fail decisions
+- elapsed_ms(fault): the virtual time a recorded fault took, for strict replay
 """
 
 from flightdeck.faults.plan import MAX_PLAN_BYTES, LoadedPlan, load_plan, parse_plan
 from flightdeck.faults.render import ModelFaultRenderer, ToolFaultRenderer
 from flightdeck.faults.schedule import RuleSchedule, SeededSchedule
 from flightdeck.faults.stage import FaultStage
+from flightdeck.faults.timing import elapsed_ms
 
 __all__ = [
     "MAX_PLAN_BYTES",
@@ -21,6 +23,7 @@ __all__ = [
     "RuleSchedule",
     "SeededSchedule",
     "ToolFaultRenderer",
+    "elapsed_ms",
     "load_plan",
     "parse_plan",
 ]

@@ -3,12 +3,12 @@ outcomes for the baseline and candidate agents."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.errors import ConfigError
-from flightdeck.contracts.ports import CassetteStore, TrialKey, TrialRecord
+from flightdeck.contracts.ports import CassetteRef, CassetteStore, TrialKey, TrialRecord
 from flightdeck.runner.batch import stored_trial
 from flightdeck.runner.harness import Harness
 from flightdeck.runner.plan import SpecFactory
@@ -26,13 +26,19 @@ class AgentBinding:
     runner: TrialRunner
 
 
+type AgentLookup = Callable[[str], AgentBinding]
+"""The binding for an agent name as the gate passes it; raises KeyError for an unknown one."""
+
+
 class GateExecutor:
-    """Runs and replays trials for the gate, keyed by agent identity.
+    """Runs and replays trials for the gate, for agents named as the gate names them.
 
     Live trials are stored in ``run_id``; replays are checks, not trials, and are not.
+    ``live_mode`` is the gate's mode: replay-then-live answers from the baseline
+    cassette where one exists, record always runs every exchange live.
     """
 
-    __slots__ = ("_agents", "_cassettes", "_factory", "_harness", "_run_id", "_store")
+    __slots__ = ("_agents", "_cassettes", "_factory", "_harness", "_live_mode", "_run_id", "_store")
 
     def __init__(
         self,
@@ -40,39 +46,54 @@ class GateExecutor:
         store: SqliteRunStore,
         cassettes: CassetteStore,
         factory: SpecFactory,
-        agents: Mapping[str, AgentBinding],
+        agents: AgentLookup,
         run_id: str,
+        live_mode: Mode = Mode.REPLAY_THEN_LIVE,
     ) -> None:
+        if live_mode not in (Mode.REPLAY_THEN_LIVE, Mode.RECORD):
+            raise ConfigError(
+                f"the gate runs live trials in replay-then-live or record mode, not {live_mode}"
+            )
         self._harness = harness
         self._store = store
         self._cassettes = cassettes
         self._factory = factory
         self._agents = agents
         self._run_id = run_id
+        self._live_mode = live_mode
 
     def _binding(self, agent: str) -> AgentBinding:
         try:
-            return self._agents[agent]
+            return self._agents(agent)
         except KeyError:
-            raise ConfigError(f"the gate has no agent {agent!r}; known: {', '.join(self._agents)}") from None
+            raise ConfigError(f"the gate has no agent {agent!r}") from None
 
     async def replay_clean(self, agent: str, key: TrialKey) -> bool:
         """Strict replay of the recorded baseline trajectory. True only when it completes
         without divergence and reproduces the recorded chain and final status."""
         binding = self._binding(agent)
-        if not self._cassettes.exists(self._factory.ref(key)):
+        ref = self._factory.ref(key)
+        if not self._cassettes.exists(ref) or not self._same_settings(ref):
             return False
         spec = self._factory.for_agent(binding.name, binding.identity).spec(self._run_id, key, Mode.REPLAY)
         result = await self._harness.run_one(spec, binding.runner)
         return result.matched
 
+    def _same_settings(self, ref: CassetteRef) -> bool:
+        """Strict replay never calls the model, so it only proves an agent unaffected when
+        the recording was made with this provider, model and response-shaping settings."""
+        manifest = self._cassettes.reader(ref).manifest
+        factory = self._factory
+        return (manifest.provider, manifest.model) == (factory.recorded_provider, factory.model)
+
     async def run(self, agent: str, key: TrialKey) -> TrialRecord:
-        """A live trial: replay-then-live against the baseline cassette when one exists,
-        otherwise a fresh recording. Either way the trajectory is written to the agent's
-        branch corpus, never into the baseline corpus."""
+        """A live trial: replay-then-live against the baseline cassette when one exists and
+        the mode allows it, otherwise a fresh recording. Either way the trajectory is written
+        to the agent's branch corpus, never into the baseline corpus."""
         binding = self._binding(agent)
         factory = self._factory.for_agent(binding.name, binding.identity)
-        if self._cassettes.exists(self._factory.ref(key)):
+        replayable = self._live_mode is Mode.REPLAY_THEN_LIVE
+        if replayable and self._cassettes.exists(self._factory.ref(key)):
             spec = factory.spec(self._run_id, key, Mode.REPLAY_THEN_LIVE)
         else:
             branch = branch_corpus(self._factory.corpus, binding.identity)
@@ -101,4 +122,4 @@ class GateExecutor:
         )
 
 
-__all__ = ["AgentBinding", "GateExecutor"]
+__all__ = ["AgentBinding", "AgentLookup", "GateExecutor"]

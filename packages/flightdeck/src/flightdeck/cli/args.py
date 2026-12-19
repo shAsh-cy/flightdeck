@@ -44,11 +44,13 @@ def run(parser: argparse.ArgumentParser) -> None:
 
 
 def gate(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--baseline", default="loop", help="baseline agent (default loop)")
-    parser.add_argument("--candidate", default="loop", help="candidate agent (default loop)")
-    parser.add_argument("--candidate-src", help="folder with the candidate agent's sources")
+    parser.add_argument("--baseline", required=True, help="baseline agent name")
+    parser.add_argument("--candidate", required=True, help="candidate agent name")
     parser.add_argument(
         "--strategy", default="sequential-impact", choices=("fixed-n", "sequential", "sequential-impact")
+    )
+    parser.add_argument(
+        "--mode", default="replay-then-live", help="replay-then-live (default) or record; others are refused"
     )
     parser.add_argument("--corpus", default="sim", help="baseline corpus (default sim)")
     parser.add_argument(
@@ -102,8 +104,10 @@ def gateway(parser: argparse.ArgumentParser) -> None:
 
 
 def proxy(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--hub", help="gateway hub URL for step order, cassette and faults")
-    parser.add_argument("--token", help="trajectory token issued by the gateway")
+    parser.add_argument(
+        "--hub", required=True, help="gateway URL on 127.0.0.1, for example http://127.0.0.1:8765"
+    )
+    parser.add_argument("--token", required=True, help="trajectory token issued by the gateway")
     parser.add_argument("server_command", nargs=argparse.REMAINDER, help="-- <tool server command>")
 
 

@@ -18,7 +18,7 @@ from flightdeck.cassette.errors import ReplayUpstreamError, StageInputError, Uns
 from flightdeck.cassette.records import body_matches
 from flightdeck.contracts.cassette import Mode, StepRecord
 from flightdeck.contracts.errors import CassetteError, ReplayDivergenceError
-from flightdeck.contracts.ports import StepDraft, TrajectoryReader, TrajectoryWriter
+from flightdeck.contracts.ports import ServedHook, StepDraft, TrajectoryReader, TrajectoryWriter
 from flightdeck_core.jsonrpc import JsonRpcError, request_id, with_id
 from flightdeck_core.types import FORWARD, Channel, Context, Decision, Frame, FrameKind, Interceptor, Respond
 
@@ -77,17 +77,20 @@ class ReplayStage:
     forwarded there and absorbed.
     """
 
-    __slots__ = ("_reader",)
+    __slots__ = ("_on_served", "_reader")
 
-    def __init__(self, reader: TrajectoryReader) -> None:
+    def __init__(self, reader: TrajectoryReader, on_served: ServedHook | None = None) -> None:
         _require_intact(reader)
         self._reader = reader
+        self._on_served = on_served
 
     async def on_request(self, ctx: Context, frame: Frame) -> Decision:
         record = _match(self._reader, ctx, frame)
         if record is None:
             raise ReplayDivergenceError(ctx.step_index, _diff(self._reader, ctx, frame))
-        return _decision(_serve(self._reader, ctx, frame, record))
+        response = _serve(self._reader, ctx, frame, record)
+        _served(self._on_served, record)
+        return _decision(response)
 
     async def on_response(
         self,
@@ -107,12 +110,18 @@ class ReplayThenLiveStage:
     the writer receives nothing and there is no branch to finish.
     """
 
-    __slots__ = ("_branch_step", "_parent_hash", "_prefix", "_reader", "_writer")
+    __slots__ = ("_branch_step", "_on_served", "_parent_hash", "_prefix", "_reader", "_writer")
 
-    def __init__(self, reader: TrajectoryReader, branch_writer: TrajectoryWriter) -> None:
+    def __init__(
+        self,
+        reader: TrajectoryReader,
+        branch_writer: TrajectoryWriter,
+        on_served: ServedHook | None = None,
+    ) -> None:
         _require_intact(reader)
         self._reader = reader
         self._writer = branch_writer
+        self._on_served = on_served
         self._parent_hash = reader.manifest.trajectory_hash
         self._branch_step: int | None = None
         self._prefix: list[StepDraft] = []
@@ -133,6 +142,7 @@ class ReplayThenLiveStage:
             if record is not None:
                 response = _serve(self._reader, ctx, frame, record)
                 self._prefix.append(draft_for(ctx, frame, response))
+                _served(self._on_served, record)
                 return _decision(response)
             self._start_branch(ctx.step_index)
         if frame.kind is not FrameKind.REQUEST:
@@ -172,15 +182,20 @@ class CassetteStages:
     __slots__ = ()
 
     def __call__(
-        self, mode: Mode, writer: TrajectoryWriter | None, reader: TrajectoryReader | None
+        self,
+        mode: Mode,
+        writer: TrajectoryWriter | None,
+        reader: TrajectoryReader | None,
+        *,
+        on_served: ServedHook | None = None,
     ) -> Interceptor:
         if mode is Mode.RECORD:
             return RecordStage(_required(writer, "a writer", mode))
         if mode is Mode.REPLAY:
-            return ReplayStage(_required(reader, "a reader", mode))
+            return ReplayStage(_required(reader, "a reader", mode), on_served)
         if mode is Mode.REPLAY_THEN_LIVE:
             return ReplayThenLiveStage(
-                _required(reader, "a reader", mode), _required(writer, "a branch writer", mode)
+                _required(reader, "a reader", mode), _required(writer, "a branch writer", mode), on_served
             )
         raise UnsupportedModeError(f"cassette mode {mode.value!r} is not available")
 
@@ -223,6 +238,11 @@ def _serve(reader: TrajectoryReader, ctx: Context, frame: Frame, record: StepRec
         # truncated by an injected fault) is served exactly as recorded.
         return response
     return response if body is response.body else msgspec.structs.replace(response, body=body)
+
+
+def _served(hook: ServedHook | None, record: StepRecord) -> None:
+    if hook is not None:
+        hook(record)
 
 
 def _decision(response: Frame | None) -> Decision:

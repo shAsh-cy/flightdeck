@@ -20,6 +20,7 @@ class TrialSpec(msgspec.Struct, frozen=True, kw_only=True):
     agent_id: str
     """Agent name and code identity, for example "loop@0123456789ab"."""
     provider: str
+    """Provider name from flightdeck.toml, for example "simulated"."""
     model: str
     simulated: bool
     subject: str
@@ -29,6 +30,10 @@ class TrialSpec(msgspec.Struct, frozen=True, kw_only=True):
     seed: int
     trial: int
     mode: Mode
+    provider_id: str = ""
+    """Provider name and settings digest (runner.identity.provider_identity); written to
+    the manifest's provider field so a replay can tell a recording made with other
+    settings. Empty means the bare provider name."""
 
     @property
     def key(self) -> TrialKey:

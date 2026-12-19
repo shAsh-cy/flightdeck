@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from flightdeck.canonical.hashing import hash_value
+from flightdeck.contracts.config import ProviderConfig
 from flightdeck.contracts.errors import ConfigError
 
 
@@ -32,4 +34,21 @@ def code_identity(name: str, root: Path) -> str:
     return f"{name}@{digest.hexdigest()[:12]}"
 
 
-__all__ = ["code_identity", "source_files"]
+def provider_identity(name: str, config: ProviderConfig) -> str:
+    """``<name>@<first 12 hex of a digest over the settings that shape responses>``.
+
+    Strict replay never calls the model, so a recording only proves something about an
+    agent when it was made with the same model and the same response-shaping settings.
+    Limits, timeouts and keys change when and whether a response arrives, not what it
+    says, and are left out.
+    """
+    settings = {
+        "kind": config.kind,
+        "model": config.model,
+        "competence": config.competence if config.kind == "simulated" else None,
+        "extra_body": config.extra_body,
+    }
+    return f"{name}@{hash_value(settings)[:12]}"
+
+
+__all__ = ["code_identity", "provider_identity", "source_files"]

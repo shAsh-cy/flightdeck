@@ -107,7 +107,7 @@ def open_run(
     """The run to continue when resuming (if one is unfinished), otherwise a new one."""
     config: dict[str, object] = {
         "experiment": experiment.id,
-        "provider": factory.provider,
+        "provider": factory.recorded_provider,
         "model": factory.model,
         "agent": factory.agent_id,
     }

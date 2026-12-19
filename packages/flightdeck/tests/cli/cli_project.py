@@ -17,6 +17,7 @@ import fakes
 import pytest
 
 from flightdeck.cli.compose import COMPONENTS
+from flightdeck.contracts.config import RedactionConfig
 from flightdeck.runner.plan import single_class_plans
 
 CONFIG = """
@@ -75,7 +76,11 @@ class SaltStore:
     def __init__(self, path: Path) -> None:
         self.path = path
 
-    def load_or_create(self) -> bytes:
+    @classmethod
+    def from_config(cls, config: RedactionConfig, repo_root: Path) -> SaltStore:
+        return cls(repo_root / config.salt_file)
+
+    def load(self) -> bytes:
         return b"salt"
 
 
@@ -92,7 +97,7 @@ def _modules(  # noqa: C901 - one table of small fakes
     def cassette_store(root: Path) -> fakes.FakeCassetteStore:
         return stores.setdefault(root, fakes.FakeCassetteStore(root))
 
-    def simulated(**kw: object) -> fakes.FakeProvider:
+    def simulated(policy: object, **kw: object) -> fakes.FakeProvider:
         calls.simulated.append(kw)
         return fakes.FakeProvider()
 
@@ -104,16 +109,18 @@ def _modules(  # noqa: C901 - one table of small fakes
         calls.ledgers.append(kw)
         return object()
 
-    def redactor(**kw: object) -> fakes.FakeRedactor:
-        calls.redactor.append(kw)
-        return fakes.FakeRedactor()
+    class Redactor:
+        @staticmethod
+        def from_config(config: RedactionConfig, salt: bytes) -> fakes.FakeRedactor:
+            calls.redactor.append({"config": config, "salt": salt})
+            return fakes.FakeRedactor()
 
     async def run_proxy(options: object) -> int:
         calls.proxy.append(options)
         return 0
 
     def run_gate(args: object, deps: object) -> int:
-        calls.gate.append(deps)
+        calls.gate.append((args, deps))
         return 0
 
     def run_report(args: object, deps: object) -> int:
@@ -128,16 +135,19 @@ def _modules(  # noqa: C901 - one table of small fakes
 
     return {
         "flightdeck_core.pipeline": {"Pipeline": fakes.FakePipeline, "NoopPolicyStage": fakes.NoopPolicy},
-        "flightdeck_core.transport": {"memory_pair": fakes.memory_pair},
-        "flightdeck_core.upstream": {"TransportUpstream": fakes.TransportUpstream},
-        "flightdeck_core.proxy": {"ProxySession": fakes.FakeProxy},
+        "flightdeck_core.transports": {"memory_pair": fakes.memory_pair},
+        "flightdeck_core.proxy": {
+            "ProxySession": fakes.FakeProxy,
+            "TransportUpstream": fakes.TransportUpstream,
+        },
         "flightdeck_core.sdk_bridge": {"ClientTransport": lambda t: t, "serve": fakes.serve_tool},
         "flightdeck.cassette": {
             "FilesystemCassetteStore": cassette_store,
-            "stage_for_mode": fakes.FakeCassetteStage,
+            "CassetteStages": lambda: fakes.FakeCassetteStage,
+            "ReplayUpstream": fakes.ReplayUpstream,
             "NORMALISATION_RULES": "norm-test",
         },
-        "flightdeck.redaction": {"Redactor": redactor, "SaltStore": SaltStore, "RULES_VERSION": "red-test"},
+        "flightdeck.redaction": {"Redactor": Redactor, "SaltStore": SaltStore, "RULESET_ID": "red-test"},
         "flightdeck.redaction.scanner": {"scan_paths": _scan},
         "flightdeck.session": {
             "LocalCoordinator": fakes.FakeCoordinator,
@@ -152,9 +162,9 @@ def _modules(  # noqa: C901 - one table of small fakes
         },
         "flightdeck.gateway": {
             "create_gateway_app": fakes.gateway_app,
+            "ProviderUpstream": fakes.ProviderUpstream,
         },
         "flightdeck.providers": {
-            "ProviderUpstream": fakes.ProviderUpstream,
             "SimulatedProvider": simulated,
             "OpenAICompatibleProvider": hosted,
         },

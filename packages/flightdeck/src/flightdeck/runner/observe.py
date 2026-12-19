@@ -68,6 +68,20 @@ def describe(exc: BaseException) -> str:
     return one_line(f"{type(exc).__name__}: {exc}")
 
 
+def describe_divergence(exc: ReplayDivergenceError) -> str:
+    """The divergence with the parts of its diff a reader needs first: the channel and,
+    when the request matched but its virtual time did not, both times."""
+    text = describe(exc)
+    channel = exc.diff.get("channel")
+    if channel is not None:
+        text += f" ({channel})"
+    timing = exc.diff.get("timing")
+    if isinstance(timing, dict):
+        recorded, replayed = timing.get("recorded_vt_ms"), timing.get("actual_vt_ms")
+        text += f"; virtual time recorded {recorded} ms, replayed {replayed} ms"
+    return text
+
+
 def redact_text(redactor: Redactor, text: str) -> str:
     """Run free text (an error message, a log line) through the frame redactor, so the
     same rules that keep secrets out of cassettes keep them out of the run store and logs."""

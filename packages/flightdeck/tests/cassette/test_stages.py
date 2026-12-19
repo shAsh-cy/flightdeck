@@ -540,3 +540,16 @@ async def test_replay_then_live_branches_on_a_timing_difference(tmp_path: Path) 
     ctx = Steps().ctx(call(1, a=1)).__replace__(virtual_time_ms=7)
     assert await stage.on_request(ctx, call(1, a=1)) is FORWARD
     assert stage.branch_step == 0
+
+
+async def test_replay_stages_report_each_served_step(tmp_path: Path) -> None:
+    reader = await record(tmp_path, [(call(1, a=1), result(1, "one")), (call(2, a=2), result(2, "two"))])
+    seen: list[int] = []
+    stage, steps = ReplayStage(reader, lambda record: seen.append(record.step)), Steps()
+    await stage.on_request(steps.ctx(call(1, a=1)), call(1, a=1))
+    await stage.on_request(steps.ctx(call(2, a=2)), call(2, a=2))
+    assert seen == [0, 1]
+    branching = ReplayThenLiveStage(reader, ListWriter(), lambda record: seen.append(record.step))
+    steps = Steps()
+    await branching.on_request(steps.ctx(call(1, a=1)), call(1, a=1))
+    assert seen == [0, 1, 0]

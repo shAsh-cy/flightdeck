@@ -31,6 +31,7 @@ from flightdeck.contracts.config import RedactionConfig
 from flightdeck.contracts.errors import ConfigError, FlightdeckError, QuotaExhaustedError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import CassetteStore, TrialKey
+from flightdeck.proxy.main import ProxyOptions
 from flightdeck.runner.batch import Batch
 from flightdeck.runner.experiment import (
     ResultsFile,
@@ -64,6 +65,10 @@ def emit(args: argparse.Namespace, payload: dict[str, object], text: str) -> Non
         sys.stdout.write(json.dumps(payload, sort_keys=True) + "\n")
     else:
         sys.stdout.write(text + "\n")
+
+
+def _line(text: str) -> None:
+    sys.stdout.write(text + "\n")
 
 
 def note(args: argparse.Namespace, text: str) -> None:
@@ -245,11 +250,26 @@ class EntryPoint(Protocol):
     def __call__(self, args: argparse.Namespace, deps: object) -> int: ...
 
 
+class GateEntryPoint(Protocol):
+    def __call__(self, args: Sequence[str], deps: object) -> int: ...
+
+
+def gate_argv(args: argparse.Namespace) -> list[str]:
+    """The gate's own arguments, for flightdeck.gate.cli_entry, which parses them itself."""
+    argv = ["--baseline", str(args.baseline), "--candidate", str(args.candidate)]
+    argv += ["--strategy", str(args.strategy), "--mode", str(args.mode)]
+    return [*argv, "--json"] if args.json else argv
+
+
 def gate(args: argparse.Namespace) -> ExitCode:
-    entry = cast(EntryPoint, compose.component("run_gate"))
-    deps = compose.GateDeps(assembly=compose.assemble(_request(args)))
+    if args.mutants:
+        raise NotImplementedYetError(
+            "gate --mutants needs the mutant worker factory, which is wired at integration"
+        )
+    entry = cast(GateEntryPoint, compose.component("run_gate"))
+    deps = compose.GateDeps(compose.assemble(_request(args)), output=_line)
     with deps.store:
-        return ExitCode(entry(args, deps))
+        return ExitCode(entry(gate_argv(args), deps))
 
 
 def report(args: argparse.Namespace) -> ExitCode:
@@ -409,21 +429,15 @@ def gateway(args: argparse.Namespace) -> ExitCode:
     return ExitCode.OK
 
 
-class ProxyOptions(msgspec.Struct, frozen=True, kw_only=True):
-    """What ``flightdeck.proxy.run_proxy`` receives."""
-
-    command: tuple[str, ...]
-    hub: str | None = None
-    token: str | None = None
-
-
 def proxy(args: argparse.Namespace) -> ExitCode:
     argv = [str(a) for a in args.server_command]
     if argv[:1] == ["--"]:
         argv = argv[1:]
     if not argv:
-        raise ConfigError("usage: flightdeck proxy [--hub URL] [--token T] -- <tool server command>")
-    options = ProxyOptions(command=tuple(argv), hub=args.hub, token=args.token)
+        raise ConfigError("usage: flightdeck proxy --hub URL --token T -- <tool server command>")
+    # The session factory stays the proxy's default here; the composition root supplies
+    # the recording one at integration.
+    options = ProxyOptions(command=tuple(argv), hub_url=str(args.hub), token=str(args.token))
     outcome = cast(Callable[[ProxyOptions], object], compose.component("run_proxy"))(options)
     if inspect.isawaitable(outcome):
         outcome = asyncio.run(_awaited(outcome))

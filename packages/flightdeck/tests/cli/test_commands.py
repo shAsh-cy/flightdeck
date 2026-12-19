@@ -6,7 +6,6 @@ import argparse
 import json
 import sys
 import types
-from pathlib import Path
 
 import msgspec
 import pytest
@@ -17,8 +16,13 @@ from flightdeck.cli import compose
 from flightdeck.cli.commands import run_boundary
 from flightdeck.cli.doctor import Finding
 from flightdeck.cli.main import main
+from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.exit_codes import ExitCode
-from flightdeck.contracts.results import ReplayFidelity
+from flightdeck.contracts.ports import TrialKey
+from flightdeck.contracts.results import Decision, ReplayFidelity
+from flightdeck.gate.cli_entry import EXIT_FOR, run_gate
+from flightdeck.gate.cli_entry import GateDeps as GateProtocol
+from flightdeck.proxy.main import ProxyOptions
 from flightdeck.runner.store import RunKind, SqliteRunStore
 
 type Capture = pytest.CaptureFixture[str]
@@ -142,36 +146,57 @@ def test_unknown_provider_is_an_error(project: Project, capsys: Capture) -> None
 
 
 def test_gate_and_report_delegate_with_their_deps(project: Project, capsys: Capture) -> None:
-    assert main(project.argv("gate", "--strategy", "fixed-n")) == ExitCode.OK
-    [deps] = project.calls.gate
+    argv = project.argv(
+        "gate", "--baseline", "loop", "--candidate", "chatty", "--strategy", "fixed-n", "--json"
+    )
+    assert main(argv) == ExitCode.OK
+    [(gate_args, deps)] = project.calls.gate
+    assert gate_args == [*argv[argv.index("gate") + 1 : -1], "--mode", "replay-then-live", "--json"]
     assert isinstance(deps, compose.GateDeps)
-    assert [t.id for t in deps.tasks] == ["alpha-01", "alpha-02", "beta-01", "crash-01"]
-    assert deps.config.gate.seed == 20261219
+    assert deps.task_ids() == ["alpha-01", "alpha-02", "beta-01", "crash-01"]
+    assert (deps.config.seed, deps.simulated) == (20261219, True)
+    deps.output("decision line")
+    assert capsys.readouterr().out == "decision line\n"
+    code, out = run_json(project, capsys, "gate", "--baseline", "a", "--candidate", "b", "--mutants")
+    assert (code, out["error"]) == (ExitCode.ERROR, "not_implemented")
     assert main(project.argv("report", "--readme")) == ExitCode.OK
     [report_deps] = project.calls.report
     assert isinstance(report_deps, compose.ReportDeps)
     assert report_deps.paths.site_data == project.root / "site" / "data"
 
 
-async def test_gate_deps_build_an_executor_for_two_agents(project: Project) -> None:
-    deps = compose.GateDeps(
-        assembly=compose.assemble(compose.Request(config_path=project.config, provider="simulated"))
-    )
-    base = deps.binding("loop", deps.identity("loop"))
-    cand = deps.binding("chatty", deps.identity("chatty", project.root / "src" / "fake_suite"))
-    other_suite = deps.binding("loop", "loop@other", deps.assembly.suite)
-    assert other_suite.runner is not base.runner
-    executor = deps.executor([base, cand])
-    from flightdeck.contracts.ports import TrialKey
-
+async def test_gate_deps_bind_agents_by_name_to_their_code(project: Project) -> None:
+    assembly = compose.assemble(compose.Request(config_path=project.config, provider="simulated"))
+    deps = compose.GateDeps(assembly, output=lambda _text: None)
+    base = deps.binding("loop")
+    assert deps.binding("loop") is base
+    assert base.identity.startswith("loop@")
+    executor = deps.executor(Mode.REPLAY_THEN_LIVE)
     key = TrialKey(task="alpha-01", fault_plan="clean", seed=1, trial=0)
-    first = await executor.run(base.identity, key)
+    first = await executor.run("loop", key)
     assert first.outcome.verdict.value == "pass"
-    assert await executor.replay_clean(base.identity, key) is False, "no baseline corpus was recorded"
-    assert executor.recorded(cand.identity, key) is None
-    kinds = [r.kind for r in deps.store.runs()]
-    assert kinds == [RunKind.GATE]
+    assert first.agent == base.identity
+    assert await executor.replay_clean("loop", key) is False, "the baseline corpus is never written"
+    assert executor.recorded("chatty", key) is None
+    assert [r.kind for r in deps.store.runs()] == [RunKind.GATE]
     deps.store.close()
+
+
+def test_the_real_gate_runs_on_these_deps(project: Project, capsys: Capture) -> None:
+    assembly = compose.assemble(compose.Request(config_path=project.config, provider="simulated"))
+    lines: list[str] = []
+    deps: GateProtocol = compose.GateDeps(assembly, output=lines.append)
+    with assembly.store:
+        code = run_gate(
+            ["--baseline", "loop", "--candidate", "loop", "--strategy", "fixed-n", "--json"], deps
+        )
+    result = json.loads(lines[-1])
+    # The same agent against itself: whatever the strategy concludes, it is never a regression,
+    # and the exit code is the gate's own mapping of its decision.
+    assert result["decision"] in ("pass", "inconclusive")
+    assert code == EXIT_FOR[Decision(result["decision"])]
+    assert (result["tasks_total"], result["simulated"]) == (4, True)
+    assert result["tokens"] > 0
 
 
 def test_gc_prunes_runs_and_cassette_blobs(project: Project, capsys: Capture) -> None:
@@ -296,11 +321,13 @@ def test_servers_bind_loopback_through_compose(
 
 
 def test_proxy_passes_the_server_command(project: Project, capsys: Capture) -> None:
-    assert main(project.argv("proxy", "--hub", "http://127.0.0.1:1", "--", "python", "-m", "server")) == 0
+    hub = ("--hub", "http://127.0.0.1:1", "--token", "tok")
+    assert main(project.argv("proxy", *hub, "--", "python", "-m", "server")) == ExitCode.OK
     [options] = project.calls.proxy
-    assert options.command == ("python", "-m", "server")  # type: ignore[attr-defined]
-    assert options.hub == "http://127.0.0.1:1"  # type: ignore[attr-defined]
-    assert main(project.argv("proxy")) == ExitCode.ERROR
+    assert isinstance(options, ProxyOptions)
+    assert (options.command, options.hub_url, options.token) == (("python", "-m", "server"), hub[1], "tok")
+    assert main(project.argv("proxy", *hub)) == ExitCode.ERROR
+    assert main(project.argv("proxy", "--", "python")) == ExitCode.USAGE
 
 
 def test_missing_components_are_reported_not_crashed(
@@ -339,4 +366,4 @@ def test_logs_are_written_redacted(project: Project, capsys: Capture) -> None:
     assert "ToolServerError" in log
     assert "key <redacted>" in log
     assert SECRET not in log
-    assert Path(project.calls.redactor[0]["entropy_threshold"].__class__.__name__) == Path("float")
+    assert project.calls.redactor[0]["salt"] == b"salt"

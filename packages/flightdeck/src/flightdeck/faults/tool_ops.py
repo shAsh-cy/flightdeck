@@ -7,7 +7,6 @@ from typing import Final
 
 import msgspec
 
-from flightdeck.canonical.seeds import uniform
 from flightdeck.contracts.faultplan import ToolOperator
 from flightdeck.contracts.ports import Clock
 from flightdeck.faults.bodies import (
@@ -21,6 +20,7 @@ from flightdeck.faults.bodies import (
 )
 from flightdeck.faults.operators import Exchange, FailOperator, OperatorTable, ResponseOperator
 from flightdeck.faults.params import float_param, int_param, mapping_param, str_param
+from flightdeck.faults.timing import elapsed_ms
 from flightdeck_core.jsonrpc import JsonRpcError, error_response, request_id, with_id
 from flightdeck_core.types import Frame, InjectedFault
 
@@ -32,9 +32,7 @@ SERVER_ERROR_CODE: Final = -32603
 
 
 def _timeout_frame(clock: Clock, request: Frame, fault: InjectedFault) -> Frame:
-    # The agent waited for the whole timeout before giving up, whichever side of the
-    # commit the fault sits on.
-    clock.advance(int_param(fault, "timeout_ms"))
+    clock.advance(elapsed_ms(fault))
     return tool_error_frame(request, TIMEOUT_CODE, "request timed out", {"kind": "timeout"})
 
 
@@ -220,11 +218,7 @@ class Latency:
         self._clock = clock
 
     def apply(self, exchange: Exchange, fault: InjectedFault) -> Frame | None:
-        low, high = int_param(fault, "min_ms"), int_param(fault, "max_ms")
-        # fault.draw is itself a function of the full coordinates, so it stands in for
-        # plan hash, seed, subject, task and trial here.
-        u = uniform(fault.draw, fault.channel.value, fault.target, fault.ordinal, fault.attempt, "latency")
-        self._clock.advance(low + min(int(u * (high - low + 1)), high - low))
+        self._clock.advance(elapsed_ms(fault))
         return exchange.response
 
 

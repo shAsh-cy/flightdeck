@@ -6,12 +6,14 @@ import pytest
 from fakes import FakeSession
 
 from flightdeck.contracts.errors import ConfigError, ProviderError
+from flightdeck.gateway.ports import SessionRegistry
 from flightdeck.runner.observe import TrialIncidents
 from flightdeck.runner.registry import TrialRegistry
 
 
 def test_registry_routes_tokens_and_collects_gateway_failures() -> None:
-    registry = TrialRegistry()
+    registry: SessionRegistry = TrialRegistry()
+    assert isinstance(registry, TrialRegistry)
     session, incidents = FakeSession.__new__(FakeSession), TrialIncidents()
     registry.register("tok", session, incidents)  # type: ignore[arg-type]
     with pytest.raises(ConfigError, match="already in use"):

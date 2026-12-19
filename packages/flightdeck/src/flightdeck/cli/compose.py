@@ -25,7 +25,8 @@ from starlette.types import ASGIApp
 
 from flightdeck.cli.doctor import Probe, SystemProbe
 from flightdeck.cli.logs import configure_logging
-from flightdeck.contracts.config import Config, ProviderConfig
+from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.config import Config, GateConfig, ProviderConfig, RedactionConfig
 from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.ports import (
     CassetteStageFactory,
@@ -38,7 +39,7 @@ from flightdeck.contracts.ports import (
 )
 from flightdeck.runner.executor import AgentBinding, GateExecutor
 from flightdeck.runner.harness import Harness, make_workers
-from flightdeck.runner.identity import code_identity
+from flightdeck.runner.identity import code_identity, provider_identity
 from flightdeck.runner.plan import SpecFactory
 from flightdeck.runner.ports import (
     ClientTransportFactory,
@@ -50,6 +51,7 @@ from flightdeck.runner.ports import (
     PipelineFactory,
     ProviderUpstreamFactory,
     ProxySessionFactory,
+    RendererFactory,
     ToolServe,
     TrajectorySessionFactory,
     TransportPairFactory,
@@ -59,7 +61,7 @@ from flightdeck.runner.ports import (
 from flightdeck.runner.registry import TrialRegistry
 from flightdeck.runner.store import NewRun, RunKind, SqliteRunStore
 from flightdeck.runner.trial import ManifestInfo, TrialRunner
-from flightdeck_core.types import FaultRenderer, Interceptor, Redactor
+from flightdeck_core.types import Interceptor, Redactor, Upstream
 
 logger = logging.getLogger(__name__)
 
@@ -67,18 +69,19 @@ COMPONENTS: Final[Mapping[str, str]] = {
     # Interceptor core, W1.
     "pipeline": "flightdeck_core.pipeline:Pipeline",
     "noop_policy": "flightdeck_core.pipeline:NoopPolicyStage",
-    "memory_pair": "flightdeck_core.transport:memory_pair",
-    "transport_upstream": "flightdeck_core.upstream:TransportUpstream",
+    "memory_pair": "flightdeck_core.transports:memory_pair",
+    "transport_upstream": "flightdeck_core.proxy:TransportUpstream",
     "proxy_session": "flightdeck_core.proxy:ProxySession",
     "client_transport": "flightdeck_core.sdk_bridge:ClientTransport",
     "serve_tool": "flightdeck_core.sdk_bridge:serve",
     # Cassettes, redaction and the trajectory session, W2.
     "cassette_store": "flightdeck.cassette:FilesystemCassetteStore",
-    "cassette_stage": "flightdeck.cassette:stage_for_mode",
+    "cassette_stage": "flightdeck.cassette:CassetteStages",
+    "replay_upstream": "flightdeck.cassette:ReplayUpstream",
     "normalisation_rules": "flightdeck.cassette:NORMALISATION_RULES",
     "redactor": "flightdeck.redaction:Redactor",
     "salt_store": "flightdeck.redaction:SaltStore",
-    "redaction_rules": "flightdeck.redaction:RULES_VERSION",
+    "redaction_rules": "flightdeck.redaction:RULESET_ID",
     "scan_paths": "flightdeck.redaction.scanner:scan_paths",
     "coordinator": "flightdeck.session:LocalCoordinator",
     "session": "flightdeck.session:TrajectorySession",
@@ -90,7 +93,7 @@ COMPONENTS: Final[Mapping[str, str]] = {
     "model_renderer": "flightdeck.faults:ModelFaultRenderer",
     # Gateway, providers, quota and the stdio proxy, W4.
     "gateway_app": "flightdeck.gateway:create_gateway_app",
-    "provider_upstream": "flightdeck.providers:ProviderUpstream",
+    "provider_upstream": "flightdeck.gateway:ProviderUpstream",
     "simulated_provider": "flightdeck.providers:SimulatedProvider",
     "openai_provider": "flightdeck.providers:OpenAICompatibleProvider",
     "quota_ledger": "flightdeck.quota:SqliteQuotaLedger",
@@ -236,18 +239,22 @@ def agent_identity(config: Config, agent: str) -> str:
 class SaltSource(Protocol):
     """flightdeck.redaction.SaltStore: the per-repository salt kept outside the repository."""
 
-    def load_or_create(self) -> bytes: ...
+    def load(self) -> bytes: ...
 
 
-def redactor(config: Config) -> Redactor:
-    salts = cast(Callable[[Path], SaltSource], component("salt_store"))
-    salt = salts(Path(config.redaction.salt_file).expanduser()).load_or_create()
-    build = cast(Callable[..., Redactor], component("redactor"))
-    return build(
-        salt=salt,
-        entropy_threshold=config.redaction.entropy_threshold,
-        min_token_length=config.redaction.min_token_length,
-    )
+class SaltSourceType(Protocol):
+    def from_config(self, config: RedactionConfig, repo_root: Path) -> SaltSource: ...
+
+
+class RedactorType(Protocol):
+    def from_config(self, config: RedactionConfig, salt: bytes) -> Redactor: ...
+
+
+def redactor(config: Config, repo_root: Path) -> Redactor:
+    """The redactor for this repository; the salt file is created on first use and must
+    lie outside ``repo_root``."""
+    salt = cast(SaltSourceType, component("salt_store")).from_config(config.redaction, repo_root).load()
+    return cast(RedactorType, component("redactor")).from_config(config.redaction, salt)
 
 
 def start_logging(config: Config, paths: Paths, redact: Redactor) -> logging.Handler:
@@ -297,18 +304,17 @@ class SimulatedProviders:
         self._build = cast(Callable[..., Provider], component("simulated_provider"))
 
     def for_trial(self, coordinates: TrialCoordinates, plan_hash: str) -> Provider:
+        # The draw coordinates are the fault coordinates (ADR 0004); task_id selects the
+        # policy's script for the task.
         return self._build(
-            name=self._name,
-            model=self._config.model,
-            policy=self._suite.simulated_policy(),
+            self._suite.simulated_policy(),
+            plan_hash=plan_hash,
+            seed=coordinates.seed,
+            subject=coordinates.subject,
+            task=coordinates.task,
+            trial=coordinates.trial,
             competence=self._config.competence,
-            coordinates=(
-                plan_hash,
-                coordinates.seed,
-                coordinates.subject,
-                coordinates.task,
-                coordinates.trial,
-            ),
+            task_id=coordinates.task,
         )
 
 
@@ -389,11 +395,12 @@ def harness_parts(
         coordinator=cast(CoordinatorFactory, component("coordinator")),
         session=cast(TrajectorySessionFactory, component("session")),
         noop_policy=cast(Callable[[], Interceptor], component("noop_policy"))(),
-        cassette_stage=cast(CassetteStageFactory, component("cassette_stage")),
+        cassette_stage=cast(Callable[[], CassetteStageFactory], component("cassette_stage"))(),
+        replay_upstream=cast(Callable[[], Upstream], component("replay_upstream")),
         fault_stage=cast(FaultStageFactory, component("fault_stage")),
         schedule=cast(FaultScheduleFactory, component("schedule")),
-        tool_renderer=cast(Callable[[], FaultRenderer], component("tool_renderer"))(),
-        model_renderer=cast(Callable[[], FaultRenderer], component("model_renderer"))(),
+        tool_renderer=cast(RendererFactory, component("tool_renderer")),
+        model_renderer=cast(RendererFactory, component("model_renderer")),
         redactor=redact,
         provider_upstream=cast(ProviderUpstreamFactory, component("provider_upstream")),
         gateway_app=gateway(registry),
@@ -440,7 +447,7 @@ class Request:
 def assemble(request: Request) -> Assembly:
     config = load_config(request.config_path)
     paths = Paths.of(config, request.config_path)
-    redact = redactor(config)
+    redact = redactor(config, paths.base)
     start_logging(config, paths, redact)
     suite = load_suite(config)
     chosen = provider_config(config, request.provider, request.model)
@@ -457,6 +464,7 @@ def assemble(request: Request) -> Assembly:
         provider=request.provider,
         model=chosen.model,
         simulated=chosen.kind == "simulated",
+        provider_id=provider_identity(request.provider, chosen),
     )
     store = run_store(paths)
     return Assembly(
@@ -471,52 +479,61 @@ def assemble(request: Request) -> Assembly:
     )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
 class GateDeps:
-    """What ``flightdeck.gate.cli_entry.run_gate(args, deps)`` receives."""
+    """What ``flightdeck.gate.cli_entry.run_gate(args, deps)`` receives (its GateDeps).
 
-    assembly: Assembly
+    Agents are named as on the command line and bound on first use to the configured
+    suite and their code identity, so a stored outcome is only reused for the same code.
+    """
+
+    def __init__(self, assembly: Assembly, output: Callable[[str], None]) -> None:
+        self.assembly = assembly
+        self._output = output
+        self._bindings: dict[str, AgentBinding] = {}
 
     @property
-    def config(self) -> Config:
-        return self.assembly.config
+    def config(self) -> GateConfig:
+        return self.assembly.config.gate
+
+    @property
+    def simulated(self) -> bool:
+        return self.assembly.factory.simulated
 
     @property
     def store(self) -> SqliteRunStore:
         return self.assembly.store
 
-    @property
-    def tasks(self) -> Sequence[TaskLike]:
-        return [self.assembly.factory.task(task_id) for task_id in sorted(self.assembly.factory.tasks)]
+    def task_ids(self) -> Sequence[str]:
+        return sorted(self.assembly.factory.tasks)
 
-    def identity(self, agent: str, source: Path | None = None) -> str:
-        """``<agent>@<code hash>`` of the configured suite's agent, or of sources at ``source``."""
-        if source is not None:
-            return code_identity(agent, source)
-        return agent_identity(self.assembly.config, agent)
+    def output(self, text: str) -> None:
+        self._output(text)
 
-    def binding(self, agent: str, identity: str, suite: Suite | None = None) -> AgentBinding:
-        """An agent the executor can run; ``suite`` holds a candidate's code when it is not
-        the configured suite."""
-        runner = self.assembly.harness.runner if suite is None else self.assembly.runner_for(suite)
-        return AgentBinding(name=agent, identity=identity, runner=runner)
+    def binding(self, agent: str) -> AgentBinding:
+        if agent not in self._bindings:
+            identity = agent_identity(self.assembly.config, agent)
+            self._bindings[agent] = AgentBinding(
+                name=agent, identity=identity, runner=self.assembly.harness.runner
+            )
+        return self._bindings[agent]
 
-    def executor(self, agents: Sequence[AgentBinding]) -> GateExecutor:
+    def executor(self, mode: Mode) -> GateExecutor:
         """A TrialExecutor over a new gate run in the run store."""
         asm = self.assembly
         run = asm.store.create_run(
             NewRun(
                 suite=asm.config.project.suite,
                 kind=RunKind.GATE,
-                agent=",".join(a.identity for a in agents),
+                agent=asm.factory.agent_id,
                 model=asm.factory.model,
                 provider=asm.factory.provider,
                 simulated=asm.factory.simulated,
-                config={"corpus": asm.factory.corpus, "agents": [a.identity for a in agents]},
+                config={"corpus": asm.factory.corpus, "mode": mode.value},
             )
         )
-        bindings = {a.identity: a for a in agents}
-        return GateExecutor(asm.harness, asm.store, asm.cassettes, asm.factory, bindings, run.run_id)
+        return GateExecutor(
+            asm.harness, asm.store, asm.cassettes, asm.factory, self.binding, run.run_id, mode
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

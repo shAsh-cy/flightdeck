@@ -11,16 +11,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final, cast
 
 import httpx
 import msgspec
 
 from flightdeck.canonical.clock import VirtualClock
-from flightdeck.contracts.cassette import FORMAT_VERSION, Manifest, Mode, TrialOutcome, Verdict
+from flightdeck.contracts.cassette import FORMAT_VERSION, Manifest, Mode, StepRecord, TrialOutcome, Verdict
 from flightdeck.contracts.errors import (
     ConfigError,
     FlightdeckError,
@@ -31,11 +31,13 @@ from flightdeck.contracts.ports import (
     CassetteRef,
     CassetteStore,
     FinalStatusLike,
+    ServedHook,
     Suite,
     TaskLike,
     TrajectoryReader,
     TrajectoryWriter,
 )
+from flightdeck.faults.timing import elapsed_ms
 from flightdeck.runner.observe import (
     ExchangeLog,
     ForwardMeter,
@@ -43,9 +45,16 @@ from flightdeck.runner.observe import (
     ObservedExchanger,
     TrialIncidents,
     describe,
+    describe_divergence,
     redact_text,
 )
-from flightdeck.runner.ports import HarnessParts, LoadedPlanLike, StatePaths, TrajectorySessionLike
+from flightdeck.runner.ports import (
+    HarnessParts,
+    LoadedPlanLike,
+    PumpedUpstream,
+    StatePaths,
+    TrajectorySessionLike,
+)
 from flightdeck.runner.spec import TrialResult, TrialSpec
 from flightdeck.runner.verdict import (
     checked_outcome,
@@ -149,6 +158,7 @@ class _Trial:
     upstream_end: Transport
     server_end: Transport
     session: TrajectorySessionLike | None = None
+    tool_upstream: PumpedUpstream | None = None
 
 
 class TrialRunner:
@@ -267,10 +277,10 @@ class TrialRunner:
             task=spec.task,
             trial=spec.trial,
         )
-        cassette = parts.cassette_stage(spec.mode, trial.writer, trial.reader)
-        tool_upstream = parts.transport_upstream(trial.upstream_end)
-        provider = parts.providers.for_trial(spec, trial.plan.plan_hash)
-        model_upstream = parts.provider_upstream(provider)
+        cassette = parts.cassette_stage(
+            spec.mode, trial.writer, trial.reader, on_served=_replayed_time(trial.clock)
+        )
+        tool_upstream, model_upstream = self._upstreams(trial)
         tool_faults = parts.fault_stage(schedule, trial.clock, Channel.TOOL, frozenset(task.fault_eligible))
         model_faults = parts.fault_stage(schedule, trial.clock, Channel.MODEL, frozenset({spec.model}))
         exchangers: dict[Channel, Exchanger] = {
@@ -280,16 +290,30 @@ class TrialRunner:
         coordinator = parts.coordinator(trial.clock)
         return parts.session(spec.run_id, spec.task, spec.trial, coordinator, exchangers)
 
+    def _upstreams(self, trial: _Trial) -> tuple[Upstream, Upstream]:
+        """(tool, model) upstreams. A strict replay gets the cassette's replay upstream on
+        both channels, so nothing can reach a tool server or a provider; live modes get
+        the real ones, metered so a trial knows what it cost."""
+        parts, spec = self._parts, trial.spec
+        if spec.mode is Mode.REPLAY:
+            return parts.replay_upstream(), parts.replay_upstream()
+        tool = parts.transport_upstream(trial.upstream_end, trial.proxy_end)
+        trial.tool_upstream = tool
+        model = parts.provider_upstream(parts.providers.for_trial(spec, trial.plan.plan_hash))
+        return (
+            MeteredUpstream(tool, trial.tool_meter, trial.incidents),
+            MeteredUpstream(model, trial.model_meter, trial.incidents),
+        )
+
     def _channel(
         self, trial: _Trial, channel: Channel, cassette: Interceptor, faults: Interceptor, upstream: Upstream
     ) -> Exchanger:
         """One channel's pipeline: policy, cassette and faults after redaction, with the
-        upstream metered and the whole exchange observed."""
-        meter = trial.tool_meter if channel is Channel.TOOL else trial.model_meter
-        renderer = self._parts.tool_renderer if channel is Channel.TOOL else self._parts.model_renderer
+        whole exchange observed."""
+        renderers = self._parts.tool_renderer if channel is Channel.TOOL else self._parts.model_renderer
+        renderer = renderers(trial.clock)
         stages = (("policy", self._parts.noop_policy), ("cassette", cassette), ("faults", faults))
-        metered = MeteredUpstream(upstream, meter, trial.incidents)
-        pipeline = self._parts.pipeline(stages, self._parts.redactor, metered, renderer)
+        pipeline = self._parts.pipeline(stages, self._parts.redactor, upstream, renderer)
         return ObservedExchanger(pipeline, channel, trial.log, trial.incidents)
 
     # ------------------------------------------------------------ running
@@ -308,17 +332,20 @@ class TrialRunner:
             asyncio.create_task(parts.serve_tool(worker.server(spec.subject), trial.server_end)),
             asyncio.create_task(parts.proxy(trial.proxy_end, tool_link, session_builds_contexts).run()),
         ]
+        if trial.tool_upstream is not None:
+            background.append(asyncio.create_task(trial.tool_upstream.run()))
         try:
+            agent = self._suite.run_agent(
+                spec.agent,
+                spec.task,
+                model_base_url=f"{GATEWAY_ORIGIN}/t/{token}/v1",
+                model=spec.model,
+                http_transport=httpx.ASGITransport(app=parts.gateway_app),
+                mcp_transport=parts.client_transport(trial.agent_end),
+                sleep=trial.clock.sleep,
+            )
             async with asyncio.timeout(self._timeout_s):
-                final = await self._suite.run_agent(
-                    spec.agent,
-                    spec.task,
-                    model_base_url=f"{GATEWAY_ORIGIN}/t/{token}/v1",
-                    model=spec.model,
-                    http_transport=httpx.ASGITransport(app=parts.gateway_app),
-                    mcp_transport=parts.client_transport(trial.agent_end),
-                    sleep=trial.clock.sleep,
-                )
+                final = await _watched(agent, background)
         except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: becomes an errored trial
             return None, exc
         finally:
@@ -332,7 +359,7 @@ class TrialRunner:
         """(verdict, reason) when the trial did not complete as an agent outcome."""
         incidents = trial.incidents
         if incidents.divergence is not None:
-            return Verdict.DIVERGED, describe(incidents.divergence)
+            return Verdict.DIVERGED, describe_divergence(incidents.divergence)
         if incidents.infrastructure is not None:
             return Verdict.ERRORED, self._redacted(describe(incidents.infrastructure))
         if failure is not None:
@@ -408,7 +435,7 @@ class TrialRunner:
                 fault_plan=spec.fault_plan,
                 fault_plan_hash=plan.plan_hash,
                 model=spec.model,
-                provider=spec.provider,
+                provider=spec.provider_id or spec.provider,
                 era=era_of(spec.era),
                 simulated=spec.simulated,
                 steps=steps,
@@ -462,6 +489,29 @@ def _relative(ref: CassetteRef) -> str:
     return f"{ref.corpus}/{ref.path()}"
 
 
+async def _watched(
+    agent: Awaitable[FinalStatusLike], background: list[asyncio.Task[None]]
+) -> FinalStatusLike:
+    """The agent's result, unless a background task (the tool proxy or server) fails
+    first: then the agent is cancelled and that failure raised. Without this an agent
+    waiting for a tool response that will never come would wait for the trial timeout."""
+    agent_task = asyncio.ensure_future(agent)
+    pending: set[asyncio.Future[Any]] = {agent_task, *background}
+    try:
+        while agent_task in pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            failed = next(
+                (t for t in done if t is not agent_task and not t.cancelled() and t.exception()), None
+            )
+            if failed is not None and agent_task not in done:
+                raise cast(BaseException, failed.exception())
+        return agent_task.result()
+    finally:
+        if not agent_task.done():
+            agent_task.cancel()
+            await asyncio.gather(agent_task, return_exceptions=True)
+
+
 async def _stop(background: list[asyncio.Task[None]], trial: _Trial) -> None:
     """Close the trial's transports and background tasks. A background task that already
     failed (a crashed tool server) is an infrastructure error of this trial."""
@@ -489,3 +539,17 @@ __all__ = [
     "expected_status",
     "seed_state",
 ]
+
+
+def _replayed_time(clock: VirtualClock) -> ServedHook:
+    """Advance the clock by the time a served step's recorded faults took.
+
+    A replayed response skips the fault operators that advanced the clock when it was
+    recorded; without this an unchanged agent would reach its next request earlier
+    and strict replay would call it a timing miss.
+    """
+
+    def advance(record: StepRecord) -> None:
+        clock.advance(sum(elapsed_ms(fault) for fault in record.faults))
+
+    return advance

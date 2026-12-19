@@ -9,7 +9,7 @@ providers) are constructed in flightdeck/cli/compose.py and handed in as one
 
 from __future__ import annotations
 
-from collections.abc import Coroutine, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -58,10 +58,24 @@ class TransportPairFactory(Protocol):
     def __call__(self) -> tuple[Transport, Transport]: ...
 
 
-class TransportUpstreamFactory(Protocol):
-    """flightdeck_core.TransportUpstream: forwards requests over a transport to a server."""
+class PumpedUpstream(Upstream, Protocol):
+    """An upstream whose ``run`` must be running for responses to arrive."""
 
-    def __call__(self, server_transport: Transport) -> Upstream: ...
+    async def run(self) -> None: ...
+
+
+class RendererFactory(Protocol):
+    """flightdeck.faults.ToolFaultRenderer or ModelFaultRenderer: built per trial on its clock,
+    so rendered delays and timestamps follow the trial's virtual time."""
+
+    def __call__(self, clock: Clock) -> FaultRenderer: ...
+
+
+class TransportUpstreamFactory(Protocol):
+    """flightdeck_core.proxy.TransportUpstream(server, client): forwards requests to the
+    server and passes server-initiated messages to the client."""
+
+    def __call__(self, server: Transport, client: Transport) -> PumpedUpstream: ...
 
 
 class ToolServe(Protocol):
@@ -93,7 +107,11 @@ class ProxySessionFactory(Protocol):
 
 
 class TrajectorySessionLike(Protocol):
-    """flightdeck.session.TrajectorySession: owns step order and contexts for one trial."""
+    """flightdeck.session.TrajectorySession: owns step order and contexts for one trial.
+    Also what the gateway routes a token to (flightdeck.gateway.ports.GatewaySession)."""
+
+    @property
+    def coordinator(self) -> TrajectoryCoordinator: ...
 
     async def exchange(self, channel: Channel, era: Era, request: Frame) -> Frame | None: ...
 
@@ -193,10 +211,12 @@ class HarnessParts:
     noop_policy: Interceptor
     """Stateless, so one instance serves every trial."""
     cassette_stage: CassetteStageFactory
+    replay_upstream: Callable[[], Upstream]
+    """flightdeck.cassette.ReplayUpstream: absorbs notifications, refuses requests."""
     fault_stage: FaultStageFactory
     schedule: FaultScheduleFactory
-    tool_renderer: FaultRenderer
-    model_renderer: FaultRenderer
+    tool_renderer: RendererFactory
+    model_renderer: RendererFactory
     redactor: Redactor
     provider_upstream: ProviderUpstreamFactory
     gateway_app: ASGIApp
@@ -226,6 +246,8 @@ __all__ = [
     "ProviderUpstreamFactory",
     "ProxyLoop",
     "ProxySessionFactory",
+    "PumpedUpstream",
+    "RendererFactory",
     "StatePaths",
     "ToolServe",
     "TrajectorySessionFactory",

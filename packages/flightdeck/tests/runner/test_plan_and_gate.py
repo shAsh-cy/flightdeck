@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import msgspec
 import pytest
 from fakes import INFO, TASKS, FakeCassetteStore, FakeProvider, FakeProviderSource, FakeSuite, make_parts
 
@@ -24,6 +26,7 @@ from flightdeck.runner.experiment import (
 )
 from flightdeck.runner.fidelity import FidelityContext, is_clean, mismatch_reason, replay_corpus
 from flightdeck.runner.harness import Harness, make_workers
+from flightdeck.runner.identity import provider_identity
 from flightdeck.runner.plan import (
     MASTER_SEED,
     ExperimentDef,
@@ -161,7 +164,9 @@ async def test_gate_executor_replays_runs_and_recalls(make_world: Callable[..., 
         "chatty@cand": AgentBinding(name="chatty", identity="chatty@cand", runner=world.runner),
     }
     gate_run = world.new_run(RunKind.GATE)
-    executor = GateExecutor(world.harness, world.store, world.cassettes, world.factory, agents, gate_run)
+    executor = GateExecutor(
+        world.harness, world.store, world.cassettes, world.factory, agents.__getitem__, gate_run
+    )
 
     assert await executor.replay_clean("loop@base", KEY)
     assert not await executor.replay_clean("chatty@cand", KEY)
@@ -186,6 +191,22 @@ async def test_gate_executor_replays_runs_and_recalls(make_world: Callable[..., 
     )
     with pytest.raises(ConfigError):
         executor.recorded("nobody", KEY)
+
+    recording = GateExecutor(
+        world.harness, world.store, world.cassettes, world.factory, agents.__getitem__, gate_run, Mode.RECORD
+    )
+    live = await recording.run("loop@base", KEY)
+    assert live.tokens == 24, "record mode runs live even where a baseline cassette exists"
+    with pytest.raises(ConfigError, match="replay-then-live or record"):
+        GateExecutor(
+            world.harness,
+            world.store,
+            world.cassettes,
+            world.factory,
+            agents.__getitem__,
+            gate_run,
+            Mode.REPLAY,
+        )
 
 
 async def test_replay_fidelity_counts_matches_and_side_effects(make_world: Callable[..., World]) -> None:
@@ -213,6 +234,48 @@ async def test_replay_fidelity_counts_matches_and_side_effects(make_world: Calla
     assert trajectories[0] == "cassettes/sim/alpha/alpha-01/clean/s5-t0"
     assert all(m.reason.startswith("divergence: ") for m in report.mismatches)
     assert not is_clean(report)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider_id": "fake@other-settings"},
+        {"model": "other-model"},
+        {"provider": "other", "provider_id": ""},
+    ],
+)
+async def test_replay_is_not_clean_when_the_model_settings_changed(
+    make_world: Callable[..., World], change: dict[str, str]
+) -> None:
+    world = make_world()
+    world.factory = dataclasses.replace(world.factory, provider_id="fake@settings")
+    await world.record([KEY])
+    agents = {"loop@base": AgentBinding(name="loop", identity="loop@base", runner=world.runner)}
+    run_id = world.new_run(RunKind.GATE)
+
+    def executor(factory: SpecFactory) -> GateExecutor:
+        return GateExecutor(world.harness, world.store, world.cassettes, factory, agents.__getitem__, run_id)
+
+    assert world.cassettes.saved["sim/alpha/alpha-01/clean/s5-t0"].manifest.provider == "fake@settings"
+    assert await executor(world.factory).replay_clean("loop@base", KEY)
+    changed = dataclasses.replace(world.factory, **change)
+    assert not await executor(changed).replay_clean("loop@base", KEY), "same code, other model settings"
+
+
+def test_provider_identity_covers_response_shaping_settings_only() -> None:
+    base = ProviderConfig(kind="simulated", model="sim-v1", competence=0.9)
+    same = provider_identity("simulated", base)
+    assert same.startswith("simulated@")
+    assert provider_identity("simulated", msgspec.structs.replace(base, concurrency=9, timeout_s=1)) == same
+    assert provider_identity("simulated", msgspec.structs.replace(base, competence=0.6)) != same
+    assert provider_identity("simulated", msgspec.structs.replace(base, model="sim-v2")) != same
+    hosted = ProviderConfig(kind="openai", model="m", competence=0.9)
+    assert provider_identity("local", msgspec.structs.replace(hosted, competence=0.1)) == provider_identity(
+        "local", hosted
+    )
+    assert provider_identity("local", msgspec.structs.replace(hosted, extra_body={"seed": 1})) != (
+        provider_identity("local", hosted)
+    )
 
 
 def test_mismatch_reasons_name_their_category(make_world: Callable[..., World]) -> None:

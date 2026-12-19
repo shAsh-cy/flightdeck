@@ -192,6 +192,10 @@ class FakeSession:
         self._coordinator = coordinator
         self._exchangers = exchangers
 
+    @property
+    def coordinator(self) -> FakeCoordinator:
+        return self._coordinator
+
     async def exchange(self, channel: Channel, era: Era, request: Frame) -> Frame | None:
         async def context_for(redacted: Frame) -> Context:
             value = json.loads(redacted.body)
@@ -235,10 +239,25 @@ class FakeProxy:
                 await self._transport.write_message(response.body)
 
 
+class ReplayUpstream:
+    """Absorbs notifications and refuses requests, like the cassette's replay upstream."""
+
+    async def forward(self, ctx: Context, request: Frame) -> Frame | None:
+        if request.kind is FrameKind.REQUEST:
+            raise CassetteError(f"step {ctx.step_index}: a request reached the replay upstream")
+        return None
+
+
 class TransportUpstream:
-    def __init__(self, server_transport: Transport) -> None:
-        self._transport = server_transport
+    def __init__(self, server: Transport, client: Transport) -> None:
+        self._transport = server
+        self._client = client
         self._closed = False
+        self.pumped = False
+
+    async def run(self) -> None:
+        """The fake reads each reply in forward, so there is nothing to pump."""
+        self.pumped = True
 
     async def forward(self, ctx: Context, request: Frame) -> Frame | None:
         if self._closed:
@@ -422,7 +441,15 @@ class FakeCassetteStore:
 
 
 class FakeCassetteStage:
-    def __init__(self, mode: Mode, writer: FakeWriter | None, reader: FakeReader | None) -> None:
+    def __init__(
+        self,
+        mode: Mode,
+        writer: FakeWriter | None,
+        reader: FakeReader | None,
+        *,
+        on_served: object = None,
+    ) -> None:
+        del on_served
         self._mode = mode
         self._writer = writer
         self._reader = reader
@@ -541,6 +568,9 @@ class NoopPolicy:
 
 
 class ToolRenderer:
+    def __init__(self, clock: VirtualClock) -> None:
+        self.clock = clock
+
     def render(self, ctx: Context, request: Frame, fault: InjectedFault) -> Frame:
         body = error_response(request.body, -32603, "internal error", {"kind": fault.operator})
         return Frame(
@@ -553,6 +583,9 @@ class ToolRenderer:
 
 
 class ModelRenderer:
+    def __init__(self, clock: VirtualClock) -> None:
+        self.clock = clock
+
     def render(self, ctx: Context, request: Frame, fault: InjectedFault) -> Frame:
         return Frame(
             channel=Channel.MODEL,
@@ -794,8 +827,9 @@ def make_parts(providers: FakeProviderSource | None = None) -> tuple[HarnessPart
         cassette_stage=FakeCassetteStage,  # type: ignore[arg-type]
         fault_stage=FakeFaultStage,  # type: ignore[arg-type]
         schedule=FakeSchedule,
-        tool_renderer=ToolRenderer(),
-        model_renderer=ModelRenderer(),
+        replay_upstream=ReplayUpstream,
+        tool_renderer=ToolRenderer,
+        model_renderer=ModelRenderer,
         redactor=FakeRedactor(),
         provider_upstream=ProviderUpstream,  # type: ignore[arg-type]
         gateway_app=gateway_app(registry),

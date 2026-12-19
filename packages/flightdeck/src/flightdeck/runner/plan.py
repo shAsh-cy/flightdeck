@@ -88,9 +88,16 @@ class SpecFactory:
     provider: str
     model: str
     simulated: bool
+    provider_id: str = ""
+    """See TrialSpec.provider_id."""
 
     def for_agent(self, agent: str, agent_id: str) -> SpecFactory:
         return dataclasses.replace(self, agent=agent, agent_id=agent_id)
+
+    @property
+    def recorded_provider(self) -> str:
+        """What a manifest recorded with this factory's provider settings says."""
+        return self.provider_id or self.provider
 
     def in_corpus(self, corpus: str) -> SpecFactory:
         return dataclasses.replace(self, corpus=corpus)
@@ -120,6 +127,7 @@ class SpecFactory:
             agent=self.agent,
             agent_id=self.agent_id,
             provider=self.provider,
+            provider_id=self.provider_id or self.provider,
             model=self.model,
             simulated=self.simulated,
             subject=task.subject,
