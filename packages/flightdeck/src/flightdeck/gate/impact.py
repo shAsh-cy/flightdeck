@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from flightdeck.contracts.ports import TrialExecutor, TrialKey
 from flightdeck.contracts.results import Decision, GateResult, Strategy
-from flightdeck.gate.masking import MaskingAudit
+from flightdeck.gate.masking import AuditReport, MaskingAudit
 from flightdeck.gate.result import Conclusion, Coverage, build_result
 from flightdeck.gate.sequential import sequential_test
 from flightdeck.gate.settings import GateSettings
@@ -43,10 +43,16 @@ class SequentialImpact:
         for key in keys:
             by_task.setdefault(key.task, []).append(key)
         clean = {t for t, ks in by_task.items() if await _replays_clean(executor, baseline, candidate, ks)}
-        masked = await self._audit(executor, baseline, candidate, [k for k in keys if k.task in clean])
+        audit = await self._audit(executor, baseline, candidate, [k for k in keys if k.task in clean])
+        masked = {m.key for m in audit.masked}
         # A masked task's clean replay proved nothing, so it is tested like any other.
         clean -= {m.task for m in masked}
-        coverage = Coverage(total=len(by_task), replayed_clean=len(clean), live=len(by_task) - len(clean))
+        coverage = Coverage(
+            total=len(by_task),
+            replayed_clean=len(clean),
+            live=len(by_task) - len(clean),
+            audit_trials=audit.trials,
+        )
         affected = [k for k in keys if k.task not in clean]
         if not affected:
             reason = f"{COMPLETE_REPLAY_MATCH}: all {len(clean)} tasks replayed every recorded key cleanly"
@@ -59,10 +65,10 @@ class SequentialImpact:
 
     async def _audit(
         self, executor: TrialExecutor, baseline: str, candidate: str, keys: Sequence[TrialKey]
-    ) -> set[TrialKey]:
+    ) -> AuditReport:
         if self._masking is None or not keys:
-            return set()
-        return {m.key for m in await self._masking.audit(executor, baseline, candidate, keys)}
+            return AuditReport(masked=(), trials=0)
+        return await self._masking.audit(executor, baseline, candidate, keys)
 
 
 async def _replays_clean(

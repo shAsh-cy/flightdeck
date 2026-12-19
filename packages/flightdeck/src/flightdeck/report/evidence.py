@@ -18,6 +18,7 @@ from flightdeck.contracts.results import (
     EvidenceItem,
     GateReport,
     PerfReport,
+    ReplayFidelity,
     RunStatus,
     Strategy,
     StrategySummary,
@@ -33,15 +34,6 @@ MUTANTS_COMMAND: Final[str] = "make mutants"
 PERF_COMMAND: Final[str] = "make perf"
 HEADLINE: Final[Strategy] = Strategy.SEQUENTIAL_IMPACT
 """The strategy whose detection count is the headline; the others are in the detail."""
-
-
-class FidelitySummary(msgspec.Struct, frozen=True, kw_only=True):
-    """The fields of results/replay-fidelity.json the evidence item reads (E1)."""
-
-    total: int
-    identical: int
-    simulated: bool
-    command: str = FIDELITY_COMMAND
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,13 +73,13 @@ def not_run(item_id: str, label: str, command: str, source: str) -> EvidenceItem
 
 def fidelity_item(results: ResultsDir) -> EvidenceItem:
     source = results.source(FIDELITY_FILE)
-    summary = results.load(FIDELITY_FILE, FidelitySummary)
+    summary = results.load(FIDELITY_FILE, ReplayFidelity)
     if summary is None:
         return not_run("replay-fidelity", "Replay fidelity", FIDELITY_COMMAND, source)
     return EvidenceItem(
         id="replay-fidelity",
         label="Replay fidelity",
-        value=f"{summary.identical} of {summary.total}",
+        value=f"{summary.matched} of {summary.replayed}",
         detail="trajectories replayed with the same hash chain, final state and verdict",
         command=summary.command,
         source=source,

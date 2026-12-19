@@ -17,6 +17,7 @@ from flightdeck.contracts.results import (
     GateReport,
     PerfReport,
     ReliabilityReport,
+    RunStatus,
     Scenario,
     ScenarioIndexEntry,
     SiteMeta,
@@ -69,6 +70,7 @@ def gate_report(inputs: SiteInputs) -> GateReport:
         strategies=(),
         rows=(),
         command=MUTANTS_COMMAND,
+        status=RunStatus.NOT_RUN,
     )
 
 
@@ -85,7 +87,9 @@ def stats_report(inputs: SiteInputs) -> StatsValidation:
         seed=gate.seed,
         cells=(),
         verdict=NOT_RUN_VERDICT,
+        verdict_rule="",
         command=STATS_COMMAND,
+        status=RunStatus.NOT_RUN,
     )
 
 
@@ -93,7 +97,15 @@ def perf_report(inputs: SiteInputs) -> PerfReport:
     report = inputs.results.load(PERF_FILE, PerfReport)
     if report is not None:
         return report
-    return PerfReport(machine="", commit="", runs=0, metrics=(), stage_breakdown_us={}, command=PERF_COMMAND)
+    return PerfReport(
+        machine="",
+        commit="",
+        runs=0,
+        metrics=(),
+        stage_breakdown_us={},
+        command=PERF_COMMAND,
+        status=RunStatus.NOT_RUN,
+    )
 
 
 def _write_scenarios(out_dir: Path, scenarios: Sequence[Scenario]) -> list[Path]:

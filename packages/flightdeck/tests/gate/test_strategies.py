@@ -30,19 +30,22 @@ SETTINGS = GateSettings(mode=Mode.REPLAY_THEN_LIVE)
 KEYS = gate_keys([f"t{i}" for i in range(24)], ["clean", "mixed-30"], seed=20261219, trials=8)
 
 
-async def test_a_candidate_that_always_fails_is_a_regression_after_eight_trials() -> None:
+async def test_a_candidate_that_always_fails_is_a_regression_after_nine_trials() -> None:
     executor = FakeExecutor(live=by_agent(ok, fail))
     result = await Sequential(SETTINGS).decide(executor, BASE, CAND, KEYS)
-    # log(16) / log(16/11) = 7.4: the eighth straight regression crosses A.
+    # log(16) / log(18/13) = 8.5: the ninth straight regression crosses A.
     assert result.decision is Decision.REGRESSION
-    assert result.trials == 8
+    assert result.trials == 9
     assert result.sprt is not None
-    assert (result.sprt.regressions, result.sprt.improvements) == (8, 0)
+    assert (result.sprt.regressions, result.sprt.improvements) == (9, 0)
     assert result.sprt.llr >= result.sprt.upper
-    assert result.tokens == 80
-    assert result.baseline_tokens == 80
+    assert result.no_regression is not None
+    assert (result.no_regression.pairs, result.no_regression.regressions) == (9, 9)
+    assert result.tokens == 90
+    assert result.baseline_tokens == 90
     assert result.driving_trajectories[:2] == (trajectory_hash(BASE, KEYS[0]), trajectory_hash(CAND, KEYS[0]))
-    assert len(result.driving_trajectories) == 16
+    assert len(result.driving_trajectories) == 18
+    assert (result.errored_trials, result.diverged_trials, result.audit_trials) == (0, 0, 0)
     assert result.strategy is Strategy.SEQUENTIAL
     assert result.tasks_total == result.tasks_live == 24
 
@@ -54,28 +57,43 @@ async def test_recorded_baselines_cost_nothing() -> None:
     assert all(agent == CAND for agent, _ in executor.runs)
 
 
-async def test_a_better_candidate_passes_after_three_improvements() -> None:
+async def test_a_better_candidate_passes_after_four_improvements() -> None:
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=by_agent(fail, ok)), BASE, CAND, KEYS)
     assert result.decision is Decision.PASS
-    assert result.trials == 3
+    assert result.trials == 4
     assert result.sprt is not None
     assert result.sprt.llr <= result.sprt.lower
     assert "lower bound" in result.reason
 
 
-async def test_no_discordance_uses_every_key_and_is_inconclusive() -> None:
-    result = await Sequential(SETTINGS).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS)
-    assert result.decision is Decision.INCONCLUSIVE
-    assert result.trials == len(KEYS) == 384
-    assert "every key used" in result.reason
+@pytest.mark.parametrize("outcome", [ok, fail])
+async def test_an_unchanged_candidate_passes_by_the_no_regression_test(outcome) -> None:
+    # No discordant pairs: the SPRT never moves, but ten pairs without a
+    # regression give log(5) / log(0.95 / 0.8) = 9.4 and the second test accepts.
+    result = await Sequential(SETTINGS).decide(
+        FakeExecutor(live=by_agent(outcome, outcome)), BASE, CAND, KEYS
+    )
+    assert result.decision is Decision.PASS
+    assert result.trials == 10
+    assert result.no_regression is not None
+    assert result.no_regression.llr >= result.no_regression.accept_ok
+    assert result.sprt is not None
+    assert result.sprt.llr == 0.0
+    assert result.reason.startswith("no-regression test accepted")
 
 
 async def test_budget_exhaustion_is_inconclusive_never_pass() -> None:
-    settings = GateSettings(mode=Mode.REPLAY, budget_trials=30)
+    settings = GateSettings(mode=Mode.REPLAY, budget_trials=9)
     result = await Sequential(settings).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS)
     assert result.decision is Decision.INCONCLUSIVE
-    assert result.trials == 30
-    assert "budget of 30 candidate trials spent" in result.reason
+    assert result.trials == 9
+    assert "budget of 9 candidate trials spent" in result.reason
+
+
+async def test_running_out_of_keys_is_inconclusive() -> None:
+    result = await Sequential(SETTINGS).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS[:6])
+    assert result.decision is Decision.INCONCLUSIVE
+    assert "every key used (6 candidate trials)" in result.reason
 
 
 async def test_errored_and_diverged_pairs_are_excluded_but_counted() -> None:
@@ -88,11 +106,14 @@ async def test_errored_and_diverged_pairs_are_excluded_but_counted() -> None:
 
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
     assert result.decision is Decision.REGRESSION
-    # t0 and t1 come first in round-robin order and cost two trials without moving the test.
-    assert result.trials == 10
+    # t0 and t1 come first in round-robin order and cost two trials without moving either test.
+    assert result.trials == 11
     assert result.sprt is not None
-    assert result.sprt.regressions == 8
-    assert "excluded 1 errored and 1 diverged pairs" in result.reason
+    assert result.sprt.regressions == 9
+    assert result.no_regression is not None
+    assert result.no_regression.pairs == 9
+    assert (result.errored_trials, result.diverged_trials) == (1, 1)
+    assert "excluded" not in result.reason
 
 
 async def test_a_safety_regression_decides_immediately() -> None:
@@ -118,23 +139,35 @@ async def test_fixed_n_runs_every_key_below_n() -> None:
     assert {key.trial for _, key in executor.runs} == {0, 1, 2}
     assert result.decision is Decision.REGRESSION
     assert result.strategy is Strategy.FIXED_N
-    assert "exact sign test" in result.reason
+    assert "sign test" in result.reason
 
 
-async def test_fixed_n_without_discordance_is_underpowered_not_pass() -> None:
+async def test_fixed_n_passes_an_unchanged_candidate() -> None:
     result = await FixedN(SETTINGS).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS)
+    assert result.decision is Decision.PASS
+    assert result.trials == 384
+    # Zero regressions in 384 pairs: the 0.8 upper bound is 1 - 0.2^(1/384).
+    assert f"upper bound {1 - 0.2 ** (1 / 384):.4f}" in result.reason
+    assert result.no_regression is not None
+    assert result.no_regression.pairs == 384
+
+
+async def test_fixed_n_with_too_few_pairs_is_inconclusive() -> None:
+    settings = GateSettings(mode=Mode.REPLAY, fixed_n=1)
+    result = await FixedN(settings).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS[:7])
+    # 0.8^7 = 0.21: seven clean pairs cannot bound the regression rate below 0.2.
     assert result.decision is Decision.INCONCLUSIVE
-    assert "power at q1 0.000" in result.reason
 
 
-async def test_fixed_n_passes_with_balanced_discordance_and_enough_power() -> None:
-    # Odd trials regress and even trials improve on every task: 192 each way.
+async def test_fixed_n_balanced_discordance_neither_rejects_nor_passes() -> None:
+    # Odd trials regress and even trials improve on every task: 192 each way. The sign
+    # test does not reject, but half the pairs are regressions, so it cannot pass.
     def live(agent: str, key: TrialKey):
         base_ok = key.trial % 2 == 1
         return (ok() if base_ok else fail()) if agent == BASE else (fail() if base_ok else ok())
 
     result = await FixedN(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
-    assert result.decision is Decision.PASS
+    assert result.decision is Decision.INCONCLUSIVE
     assert result.sprt is not None
     assert result.sprt.regressions == result.sprt.improvements == 192
 
@@ -182,8 +215,10 @@ async def test_a_task_without_a_recording_is_never_proven_clean() -> None:
     )
     result = await SequentialImpact(SETTINGS).decide(executor, BASE, CAND, KEYS)
     assert result.tasks_replayed_clean == 23
-    assert result.decision is Decision.INCONCLUSIVE
+    assert result.decision is Decision.PASS
+    assert result.trials == 10
     assert {key.task for _, key in executor.runs} == {"t0"}
+    assert result.reason.startswith("23 of 24 tasks replayed clean; no-regression test accepted")
 
 
 class _LiveRunner:
@@ -205,6 +240,8 @@ async def test_masking_audit_turns_a_masked_task_live_and_reports_it() -> None:
     assert result.tasks_replayed_clean == 23
     assert {key.task for _, key in executor.runs} == {"t4"}
     assert len(live.calls) == len(KEYS)
+    assert result.audit_trials == len(KEYS)
+    assert result.trials == 10
 
 
 async def test_masking_audit_without_differences_keeps_the_replay_pass() -> None:
@@ -221,10 +258,12 @@ async def test_masking_audit_skips_errored_and_unrecorded_keys() -> None:
     live = _LiveRunner(
         FakeExecutor(live=lambda agent, key: errored() if key == keys[1] else ok()), changed={"t1", "t2"}
     )
-    found = await MaskingAudit(live).audit(executor, BASE, CAND, keys)
+    report = await MaskingAudit(live).audit(executor, BASE, CAND, keys)
+    found = report.masked
     assert [m.key for m in found] == [keys[2]]
     assert found[0].recorded_hash == trajectory_hash(BASE, keys[2])
     assert found[0].live_hash == trajectory_hash(CAND, keys[2])
+    assert report.trials == 3
 
 
 def test_strategies_satisfy_the_gate_strategy_port() -> None:

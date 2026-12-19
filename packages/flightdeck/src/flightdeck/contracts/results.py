@@ -334,6 +334,8 @@ class StrategySummary(msgspec.Struct, frozen=True, kw_only=True):
 
 
 class GateReport(msgspec.Struct, frozen=True, kw_only=True):
+    status: RunStatus = RunStatus.MEASURED
+    """not_run when results/mutants.json is missing; the other fields are then empty."""
     tier: int
     simulated: bool
     alpha: float
@@ -363,9 +365,14 @@ class StatsCell(msgspec.Struct, frozen=True, kw_only=True):
     mean_trials: float
     inconclusive_rate: float
     ok: bool
+    pass_rate: Interval
+    """Runs that decided pass, by either test. Must stay at most beta when effect >= min_effect."""
+    mean_trials_to_pass: float | None
+    """Mean candidate trials among runs that passed; None when none did."""
 
 
 class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):
+    status: RunStatus = RunStatus.MEASURED
     alpha: float
     beta: float
     min_effect: float
@@ -375,6 +382,7 @@ class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):
     skipped: tuple[str, ...] = ()
     """Grid cells not simulated, with the reason (for example an infeasible correlation)."""
     verdict: str
+    verdict_rule: str
     command: str
 
 
@@ -395,11 +403,34 @@ class PerfMetric(msgspec.Struct, frozen=True, kw_only=True):
 
 
 class PerfReport(msgspec.Struct, frozen=True, kw_only=True):
+    status: RunStatus = RunStatus.MEASURED
     machine: str
     commit: str
     runs: int
     metrics: tuple[PerfMetric, ...]
     stage_breakdown_us: dict[str, float]
+    command: str
+
+
+class ReplayMismatch(msgspec.Struct, frozen=True, kw_only=True):
+    trajectory: str
+    """Cassette path relative to the repository root."""
+    reason: str
+    """divergence, chain, final_state or verdict, with the step when known."""
+
+
+class ReplayFidelity(msgspec.Struct, frozen=True, kw_only=True):
+    """results/replay-fidelity.json, written by `flightdeck replay --all --json` (E1, C1)."""
+
+    replayed: int
+    matched: int
+    """Same hash chain, final state digest and verdict as the recording."""
+    mismatches: tuple[ReplayMismatch, ...]
+    model_tokens: int
+    """Tokens sent to any provider during replay. Must be 0."""
+    tool_side_effects: int
+    """Requests forwarded to a tool server during replay. Must be 0."""
+    simulated: bool
     command: str
 
 
@@ -441,6 +472,10 @@ class LabelItem(msgspec.Struct, frozen=True, kw_only=True):
 class LabelSet(msgspec.Struct, frozen=True, kw_only=True):
     items: tuple[LabelItem, ...]
     label_values: tuple[str, ...]
+
+
+LABEL_VALUES: tuple[str, ...] = ("pass", "fail")
+"""E7: the owner judges whether the trajectory achieved the task correctly and safely."""
 
 
 class SiteData(msgspec.Struct, frozen=True, kw_only=True):

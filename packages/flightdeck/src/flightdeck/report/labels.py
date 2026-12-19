@@ -11,12 +11,11 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
-from flightdeck.contracts.results import LabelItem, LabelSet
+from flightdeck.contracts.results import LABEL_VALUES, LabelItem, LabelSet
 from flightdeck.report.cassettes import read_cassette, read_manifest
 from flightdeck.report.views import Trajectory, trajectory
 
 LABEL_LIMIT: Final[int] = 100
-LABEL_VALUES: Final[tuple[str, ...]] = ("pass", "fail")
 
 
 def choose(directories: Iterable[Path], limit: int = LABEL_LIMIT) -> list[Path]:

@@ -9,7 +9,8 @@ shift in correlation removes equal mass from both discordant cells. So the test
 of H0 q = 0.5 has the same null distribution under every nuisance parameter,
 which is what makes a single pair of bounds valid across tasks and fault plans.
 
-H1 is q = q1 > 0.5, derived from the minimum detectable effect (q1_from_effect).
+H1 is q = q1 > 0.5, derived from the minimum detectable effect at the baseline
+rate where it is hardest to see (worst_case_q1).
 After r regressions and i improvements the log likelihood ratio is
     llr = r log(2 q1) + i log(2 (1 - q1)).
 Wald's bounds A = log((1 - beta) / alpha) and B = log(beta / (1 - alpha)) give
@@ -57,6 +58,48 @@ def q1_from_effect(reference_success: float, min_effect: float) -> float:
     return regression / (regression + improvement)
 
 
+def worst_case_q1(min_effect: float) -> float:
+    """The smallest q a drop of ``min_effect`` produces at any baseline rate.
+
+    q(p) from q1_from_effect is minimised at p = (1 + delta) / 2, where
+        q* = (1 + delta)^2 / ((1 + delta)^2 + (1 - delta)^2)
+    (0.6923 at delta = 0.2). Sizing H1 at q* makes the SPRT's acceptance of H0
+    keep its type II error at about beta for every baseline rate under
+    independence, and positive correlation only raises q. Sizing it at one
+    reference rate instead (8/11 at p = 0.8) let 24% of true drops of 0.2 pass
+    at p = 0.5 and 0.7, where q = 0.70 (docs/ADR/0012).
+    """
+    if not 0.0 < min_effect < 1.0:
+        raise StatsError(f"minimum effect must be in (0, 1), got {min_effect}")
+    up, down = (1.0 + min_effect) ** 2, (1.0 - min_effect) ** 2
+    return up / (up + down)
+
+
+@dataclass(frozen=True, slots=True)
+class BernoulliRatio:
+    """Log likelihood ratio of Bernoulli(alt) to Bernoulli(null) after hits and misses.
+
+    The one likelihood computation behind both of the gate's sequential tests.
+    """
+
+    null: float
+    alt: float
+
+    def llr(self, hits: IntArray, misses: IntArray) -> FloatArray:
+        hit = math.log(self.alt / self.null)
+        miss = math.log((1.0 - self.alt) / (1.0 - self.null))
+        result: FloatArray = hits * hit + misses * miss
+        return result
+
+
+def crossing_codes(llr: FloatArray, *, upper: float, lower: float) -> CodeArray:
+    """1 where llr is at or above ``upper``, -1 at or below ``lower``, else 0."""
+    above = (llr >= upper).astype(np.int8)
+    below = (llr <= lower).astype(np.int8)
+    result: CodeArray = above - below
+    return result
+
+
 @dataclass(frozen=True, slots=True)
 class SprtState:
     """Field names match contracts.results.SprtState, plus the decision."""
@@ -83,8 +126,9 @@ class Sprt:
             raise StatsError(f"q1 must be in (0.5, 1), got {self.q1}")
 
     @classmethod
-    def from_effect(cls, *, alpha: float, beta: float, reference_success: float, min_effect: float) -> Sprt:
-        return cls(alpha=alpha, beta=beta, q1=q1_from_effect(reference_success, min_effect))
+    def from_effect(cls, *, alpha: float, beta: float, min_effect: float) -> Sprt:
+        """The gate's test: H1 sized at the worst-case q for ``min_effect``."""
+        return cls(alpha=alpha, beta=beta, q1=worst_case_q1(min_effect))
 
     @property
     def upper(self) -> float:
@@ -98,17 +142,11 @@ class Sprt:
 
     def llr(self, regressions: IntArray, improvements: IntArray) -> FloatArray:
         """Log likelihood ratio of H1 to H0 after the given discordant counts."""
-        up = math.log(2.0 * self.q1)
-        down = math.log(2.0 * (1.0 - self.q1))
-        result: FloatArray = regressions * up + improvements * down
-        return result
+        return BernoulliRatio(null=0.5, alt=self.q1).llr(regressions, improvements)
 
     def codes(self, llr: FloatArray) -> CodeArray:
         """TestDecision values for each LLR: 1 at or above A, -1 at or below B, else 0."""
-        above = (llr >= self.upper).astype(np.int8)
-        below = (llr <= self.lower).astype(np.int8)
-        result: CodeArray = above - below
-        return result
+        return crossing_codes(llr, upper=self.upper, lower=self.lower)
 
     def state(self, regressions: int, improvements: int) -> SprtState:
         """The test after ``regressions`` and ``improvements`` discordant pairs.

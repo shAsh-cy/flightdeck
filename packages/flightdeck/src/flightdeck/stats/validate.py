@@ -1,4 +1,4 @@
-"""Monte Carlo validation of the truncated SPRT (docs/EXPERIMENTS.md, E3).
+"""Monte Carlo validation of the gate's truncated sequential test (docs/EXPERIMENTS.md, E3).
 
     python -m flightdeck.stats.validate --out results/stats-validation.json
         [--streams N] [--seed S] [--workers W]
@@ -27,10 +27,10 @@ from multiprocessing import get_context
 from pathlib import Path
 
 from flightdeck.stats.correlated import InfeasibleCorrelationError, pair_probabilities
+from flightdeck.stats.gatetest import GateTest
 from flightdeck.stats.intervals import Interval, z_value
 from flightdeck.stats.montecarlo import EMPTY, StreamCounts, simulate_streams
 from flightdeck.stats.rng import philox
-from flightdeck.stats.sprt import Sprt
 
 P_GRID = (0.5, 0.7, 0.9)
 EFFECT_GRID = (0.0, 0.1, 0.2, 0.3)
@@ -46,16 +46,10 @@ class GateParams:
     alpha: float = 0.05
     beta: float = 0.20
     min_effect: float = 0.20
-    reference_success: float = 0.80
     budget_trials: int = 400
 
-    def sprt(self) -> Sprt:
-        return Sprt.from_effect(
-            alpha=self.alpha,
-            beta=self.beta,
-            reference_success=self.reference_success,
-            min_effect=self.min_effect,
-        )
+    def test(self) -> GateTest:
+        return GateTest.from_effect(alpha=self.alpha, beta=self.beta, min_effect=self.min_effect)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,11 +68,19 @@ class WorkItem:
     streams: int
 
 
+VERDICT_RULE = (
+    "fail if any cell with effect 0 has a rejection rate above alpha by more than its Monte Carlo "
+    "95% half-width, or any cell with effect at least min_effect has a pass rate above beta by more "
+    "than its half-width; power below 1 - beta is reported, not a failure"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class CellResult:
-    """Field names match contracts.results.StatsCell (``rho`` is reported separately)."""
+    """Field names match contracts.results.StatsCell, then two extra fields."""
 
     p_baseline: float
+    rho: float
     effect: float
     discordance: float
     streams: int
@@ -87,6 +89,10 @@ class CellResult:
     mean_trials: float
     inconclusive_rate: float
     ok: bool
+    pass_rate: Interval
+    """Runs that decided pass, by either test, with the Monte Carlo interval."""
+    mean_trials_to_pass: float | None
+    """Mean candidate trials among runs that passed; None when none did."""
 
 
 type Mapper = Callable[[Callable[[WorkItem], StreamCounts], Iterable[WorkItem]], Iterator[StreamCounts]]
@@ -119,7 +125,7 @@ def run_item(item: WorkItem) -> StreamCounts:
     probabilities = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
     rng = philox(item.seed, "stats-validate", cell.p_baseline, cell.effect, cell.rho, item.chunk)
     return simulate_streams(
-        item.params.sprt(), probabilities, budget=item.params.budget_trials, streams=item.streams, rng=rng
+        item.params.test(), probabilities, budget=item.params.budget_trials, streams=item.streams, rng=rng
     )
 
 
@@ -138,33 +144,52 @@ def run_cells(
 
 
 def summarise(params: GateParams, cell: Cell, counts: StreamCounts) -> CellResult:
-    """Rejection rate with its Monte Carlo 95% half-width, and the cell's verdict.
+    """Rates with their Monte Carlo 95% intervals, and whether the cell meets its rule.
 
-    Type I cells (effect 0) are ok when the rate does not exceed alpha by more than
-    the half-width: the pre-registered E3 criterion. Power cells are ok when power
-    is within the half-width of 1 - beta or above; they never fail the run.
+    Effect 0 cells are ok when the rejection rate does not exceed alpha by more than
+    its half-width (pre-registered E3). Cells with effect at least min_effect are ok
+    when the pass rate does not exceed beta by more than its half-width (amendment
+    of 2026-12-19). Other cells have no enforced rule; their power is reported.
     """
-    rate = counts.rejections / counts.streams
-    half = z_value(0.95) * math.sqrt(rate * (1.0 - rate) / counts.streams)
-    nominal = params.alpha if cell.effect == 0.0 else 1.0 - params.beta
-    ok = rate <= nominal + half if cell.effect == 0.0 else rate >= nominal - half
+    rejection = monte_carlo_interval(counts.rejections, counts.streams)
+    passing = monte_carlo_interval(counts.acceptances, counts.streams)
     discordance = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho).discordance
     return CellResult(
         p_baseline=cell.p_baseline,
+        rho=cell.rho,
         effect=cell.effect,
         discordance=round(discordance, 6),
         streams=counts.streams,
-        rejection_rate=Interval(estimate=rate, lo=max(0.0, rate - half), hi=min(1.0, rate + half)),
-        nominal=nominal,
+        rejection_rate=rejection,
+        nominal=params.alpha if cell.effect == 0.0 else 1.0 - params.beta,
         mean_trials=counts.trials / counts.streams,
         inconclusive_rate=counts.inconclusive / counts.streams,
-        ok=ok,
+        ok=_meets_rule(params, cell, rejection, passing),
+        pass_rate=passing,
+        mean_trials_to_pass=counts.pass_trials / counts.acceptances if counts.acceptances else None,
     )
 
 
+def monte_carlo_interval(events: int, streams: int) -> Interval:
+    """Rate with its normal-approximation 95% half-width, clipped to [0, 1]."""
+    rate = events / streams
+    half = z_value(0.95) * math.sqrt(rate * (1.0 - rate) / streams)
+    return Interval(estimate=rate, lo=max(0.0, rate - half), hi=min(1.0, rate + half))
+
+
+def _meets_rule(params: GateParams, cell: Cell, rejection: Interval, passing: Interval) -> bool:
+    # hi - estimate is the half-width except where clipping at 1 shortened it,
+    # which only happens for rates whose rule is not near its limit.
+    if cell.effect == 0.0:
+        return rejection.estimate <= params.alpha + (rejection.hi - rejection.estimate)
+    if cell.effect >= params.min_effect:
+        return passing.estimate <= params.beta + (passing.hi - passing.estimate)
+    return True
+
+
 def verdict(results: Sequence[CellResult]) -> str:
-    """Only type I cells decide the verdict (E3); power is reported, not enforced."""
-    return "pass" if all(r.ok for r in results if r.effect == 0.0) else "fail"
+    """VERDICT_RULE: every cell with an enforced rule must meet it."""
+    return "pass" if all(r.ok for r in results) else "fail"
 
 
 def _candidate(cell: Cell) -> float:
@@ -173,28 +198,36 @@ def _candidate(cell: Cell) -> float:
 
 
 def document(
-    params: GateParams, results: Sequence[CellResult], *, seed: int, command: str
+    params: GateParams,
+    results: Sequence[CellResult],
+    skipped: Sequence[str],
+    *,
+    seed: int,
+    command: str,
 ) -> dict[str, object]:
     return {
+        "status": "measured",
         "alpha": params.alpha,
         "beta": params.beta,
         "min_effect": params.min_effect,
         "budget_trials": params.budget_trials,
         "seed": seed,
         "cells": [asdict(r) for r in results],
+        "skipped": list(skipped),
         "verdict": verdict(results),
+        "verdict_rule": VERDICT_RULE,
         "command": command,
     }
 
 
-def table(cells: Sequence[Cell], results: Sequence[CellResult]) -> str:
-    lines = ["    p  delta  rho  discord  reject   +-hw    nominal  mean_n  inconcl  ok"]
-    for cell, r in zip(cells, results, strict=True):
-        half = r.rejection_rate.hi - r.rejection_rate.estimate
+def table(results: Sequence[CellResult]) -> str:
+    lines = ["    p  delta  rho  discord  reject  pass    mean_n  to_pass  inconcl  ok"]
+    for r in results:
+        to_pass = "-" if r.mean_trials_to_pass is None else f"{r.mean_trials_to_pass:.1f}"
         lines.append(
-            f"{r.p_baseline:5.2f} {r.effect:6.2f} {cell.rho:4.1f} {r.discordance:8.4f} "
-            f"{r.rejection_rate.estimate:7.4f} {half:7.4f} {r.nominal:8.2f} {r.mean_trials:7.1f} "
-            f"{r.inconclusive_rate:8.4f}  {'yes' if r.ok else 'NO'}"
+            f"{r.p_baseline:5.2f} {r.effect:6.2f} {r.rho:4.1f} {r.discordance:8.4f} "
+            f"{r.rejection_rate.estimate:7.4f} {r.pass_rate.estimate:7.4f} {r.mean_trials:7.1f} "
+            f"{to_pass:>8} {r.inconclusive_rate:8.4f}  {'yes' if r.ok else 'NO'}"
         )
     return "\n".join(lines)
 
@@ -234,13 +267,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"python -m flightdeck.stats.validate --out {args.out.as_posix()} "
         f"--streams {args.streams} --seed {args.seed}"
     )
-    out = document(params, results, seed=args.seed, command=command)
+    reasons = [f"p={c.p_baseline} delta={c.effect} rho={c.rho}: {why}" for c, why in skipped]
+    out = document(params, results, reasons, seed=args.seed, command=command)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
-    sys.stdout.write(table(cells, results) + "\n")
-    for cell, reason in skipped:
-        sys.stdout.write(f"skipped p={cell.p_baseline} delta={cell.effect} rho={cell.rho}: {reason}\n")
-    sys.stdout.write(f"verdict: {out['verdict']}\n")
+    sys.stdout.write(table(results) + "\n")
+    for reason in reasons:
+        sys.stdout.write(f"skipped {reason}\n")
+    sys.stdout.write(f"verdict: {out['verdict']} ({VERDICT_RULE})\n")
     return 0 if out["verdict"] == "pass" else 1
 
 

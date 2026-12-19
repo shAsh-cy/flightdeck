@@ -1,9 +1,11 @@
-"""Vectorised simulation of the truncated SPRT, using the gate's own Sprt.
+"""Vectorised simulation of the gate's truncated sequential decision, using the
+gate's own GateTest (the discordant-pair SPRT and the no-regression test).
 
 A stream is one gate run: up to ``budget`` paired trials, each concordant,
 a regression or an improvement. The budget counts candidate trials, so
-concordant pairs spend budget without moving the LLR; the run stops at the
-first trial where the LLR crosses a bound, or is inconclusive at the budget.
+concordant pairs spend budget without moving the discordant-pair LLR (they do
+move the no-regression test). The run stops at the first trial where the
+combined test decides, or is inconclusive at the budget.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import numpy as np
 
 from flightdeck.stats.correlated import PairProbabilities
 from flightdeck.stats.decision import TestDecision
-from flightdeck.stats.sprt import Sprt
+from flightdeck.stats.gatetest import GateTest
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,9 +27,11 @@ class StreamCounts:
     rejections: int
     """Streams that crossed the upper bound (decided regression)."""
     acceptances: int
-    """Streams that crossed the lower bound (decided no regression)."""
+    """Streams that decided pass, by either test."""
     trials: int
     """Candidate trials used, summed over streams; inconclusive streams used the budget."""
+    pass_trials: int = 0
+    """Candidate trials used by the streams that passed, summed."""
 
     @property
     def inconclusive(self) -> int:
@@ -39,6 +43,7 @@ class StreamCounts:
             rejections=self.rejections + other.rejections,
             acceptances=self.acceptances + other.acceptances,
             trials=self.trials + other.trials,
+            pass_trials=self.pass_trials + other.pass_trials,
         )
 
 
@@ -46,15 +51,16 @@ EMPTY = StreamCounts(streams=0, rejections=0, acceptances=0, trials=0)
 
 
 def simulate_streams(
-    sprt: Sprt, cells: PairProbabilities, *, budget: int, streams: int, rng: np.random.Generator
+    test: GateTest, cells: PairProbabilities, *, budget: int, streams: int, rng: np.random.Generator
 ) -> StreamCounts:
-    """Run ``streams`` independent truncated SPRTs of at most ``budget`` trials each."""
+    """Run ``streams`` independent gate runs of at most ``budget`` trials each."""
     u = rng.random((streams, budget))
     regression = u < cells.regression
     improvement = (u >= cells.regression) & (u < cells.discordance)
     regressions = np.cumsum(regression, axis=1, dtype=np.int32)
     improvements = np.cumsum(improvement, axis=1, dtype=np.int32)
-    codes = sprt.codes(sprt.llr(regressions, improvements))
+    pairs = np.arange(1, budget + 1, dtype=np.int32)[np.newaxis, :]
+    codes = test.codes(regressions, improvements, pairs)
     decided = codes != TestDecision.UNDECIDED
     any_decided = decided.any(axis=1)
     # argmax returns the first True along the row: the trial at which the
@@ -62,9 +68,11 @@ def simulate_streams(
     first = decided.argmax(axis=1)
     final = codes[np.arange(streams), first] * any_decided
     used = np.where(any_decided, first + 1, budget)
+    passed = final == TestDecision.NO_REGRESSION
     return StreamCounts(
         streams=streams,
         rejections=int((final == TestDecision.REGRESSION).sum()),
-        acceptances=int((final == TestDecision.NO_REGRESSION).sum()),
+        acceptances=int(passed.sum()),
         trials=int(used.sum()),
+        pass_trials=int(used[passed].sum()),
     )

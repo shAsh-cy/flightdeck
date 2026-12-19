@@ -9,15 +9,31 @@ import pytest
 
 from flightdeck.stats.decision import TestDecision
 from flightdeck.stats.errors import StatsError
-from flightdeck.stats.sprt import Sprt, q1_from_effect
+from flightdeck.stats.sprt import Sprt, q1_from_effect, worst_case_q1
 
-GATE = Sprt.from_effect(alpha=0.05, beta=0.20, reference_success=0.80, min_effect=0.20)
+GATE = Sprt.from_effect(alpha=0.05, beta=0.20, min_effect=0.20)
 
 
-def test_q1_closed_form_at_the_gate_parameters() -> None:
+def test_q1_closed_form_at_a_reference_rate() -> None:
     # 0.8 * 0.4 / (0.8 * 0.4 + 0.2 * 0.6) = 0.32 / 0.44
     assert q1_from_effect(0.8, 0.2) == pytest.approx(8 / 11)
-    assert GATE.q1 == pytest.approx(8 / 11)
+
+
+def test_gate_q1_is_the_worst_case_over_baseline_rates() -> None:
+    # 1.44 / (1.44 + 0.64) = 9/13, reached at p = (1 + 0.2) / 2 = 0.6.
+    assert worst_case_q1(0.2) == pytest.approx(9 / 13)
+    assert GATE.q1 == pytest.approx(9 / 13)
+    assert q1_from_effect(0.6, 0.2) == pytest.approx(9 / 13)
+    for delta in (0.05, 0.1, 0.2, 0.3, 0.5):
+        grid = [delta + (1 - delta) * i / 2000 for i in range(1, 2000)]
+        assert min(q1_from_effect(p, delta) for p in grid) == pytest.approx(worst_case_q1(delta), abs=1e-6)
+        assert all(q1_from_effect(p, delta) >= worst_case_q1(delta) - 1e-12 for p in grid)
+
+
+@pytest.mark.parametrize("delta", [0.0, 1.0])
+def test_worst_case_q1_rejects_invalid_effects(delta: float) -> None:
+    with pytest.raises(StatsError):
+        worst_case_q1(delta)
 
 
 def test_q1_matches_the_conditional_probability_of_a_regression() -> None:
@@ -48,7 +64,7 @@ def test_invalid_test_parameters(alpha: float, beta: float, q1: float) -> None:
 
 
 def test_llr_steps() -> None:
-    up, down = math.log(16 / 11), math.log(6 / 11)
+    up, down = math.log(18 / 13), math.log(8 / 13)
     state = GATE.state(3, 2)
     assert state.llr == pytest.approx(3 * up + 2 * down)
     assert (state.regressions, state.improvements, state.q1) == (3, 2, GATE.q1)
@@ -56,12 +72,12 @@ def test_llr_steps() -> None:
 
 
 def test_decisions_at_the_first_crossing() -> None:
-    # log(16)/log(16/11) = 7.39, so 8 straight regressions reject and 7 do not.
-    assert GATE.state(7, 0).decision is TestDecision.UNDECIDED
-    assert GATE.state(8, 0).decision is TestDecision.REGRESSION
-    # log(0.2/0.95)/log(6/11) = 2.57, so 3 straight improvements accept H0.
-    assert GATE.state(0, 2).decision is TestDecision.UNDECIDED
-    assert GATE.state(0, 3).decision is TestDecision.NO_REGRESSION
+    # log(16)/log(18/13) = 8.52, so 9 straight regressions reject and 8 do not.
+    assert GATE.state(8, 0).decision is TestDecision.UNDECIDED
+    assert GATE.state(9, 0).decision is TestDecision.REGRESSION
+    # log(0.2/0.95)/log(8/13) = 3.21, so 4 straight improvements accept H0.
+    assert GATE.state(0, 3).decision is TestDecision.UNDECIDED
+    assert GATE.state(0, 4).decision is TestDecision.NO_REGRESSION
 
 
 def test_counts_cannot_be_negative() -> None:
@@ -109,6 +125,13 @@ def test_exact_type_one_error_respects_walds_inequality() -> None:
 def test_exact_power_at_q1_is_at_least_one_minus_beta() -> None:
     reject, _ = exact_error_rates(GATE, GATE.q1, 400)
     assert reject >= 0.8
+
+
+@pytest.mark.parametrize("p", [0.3, 0.5, 0.6, 0.7, 0.8, 0.9])
+def test_a_drop_of_min_effect_is_accepted_with_probability_at_most_beta_at_any_rate(p: float) -> None:
+    # q at any baseline rate is at least the worst case the test is sized for.
+    _, accept = exact_error_rates(GATE, q1_from_effect(p, 0.2), 400)
+    assert accept <= 0.2
 
 
 def test_truncation_never_raises_type_one_error() -> None:

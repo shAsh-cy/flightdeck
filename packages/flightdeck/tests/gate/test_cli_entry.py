@@ -42,7 +42,7 @@ BASE_ARGS = ["--baseline", "baseline", "--candidate", "candidate"]
 
 @pytest.mark.parametrize(
     ("candidate", "code"),
-    [(fail, ExitCode.REGRESSION), (ok, ExitCode.INCONCLUSIVE), (duplicate, ExitCode.REGRESSION)],
+    [(fail, ExitCode.REGRESSION), (ok, ExitCode.OK), (duplicate, ExitCode.REGRESSION)],
 )
 def test_exit_codes_follow_the_decision(candidate, code: ExitCode) -> None:
     deps = Deps(FakeExecutor(live=by_agent(ok, candidate)))
@@ -53,7 +53,12 @@ def test_exit_codes_follow_the_decision(candidate, code: ExitCode) -> None:
 def test_pass_exits_zero_and_prints_a_summary_line() -> None:
     deps = Deps(FakeExecutor(live=by_agent(fail, ok)))
     assert run_gate(BASE_ARGS, deps) == ExitCode.OK
-    assert deps.lines[0].startswith("pass: sequential-impact, 3 candidate trials, 30 tokens;")
+    assert deps.lines[0].startswith("pass: sequential-impact, 4 candidate trials, 40 tokens;")
+
+
+def test_budget_exhaustion_exits_two() -> None:
+    deps = Deps(FakeExecutor(live=by_agent(ok, ok)), config=GateConfig(budget_trials=5))
+    assert run_gate(BASE_ARGS, deps) == ExitCode.INCONCLUSIVE
 
 
 def test_exit_code_table_is_the_documented_one() -> None:
@@ -120,7 +125,7 @@ class MutantDepsFake:
         self.requests.append(request)
         executor = FakeExecutor(live=by_agent(ok, fail))
         strategy = build_strategy(request.strategy, GateSettings(mode=Mode.REPLAY))
-        keys = gate_keys(["a"], ["clean"], seed=1, trials=8)
+        keys = gate_keys(["a", "b"], ["clean"], seed=1, trials=8)
         return asyncio.run(strategy.decide(executor, "baseline", "candidate", keys))
 
     def output(self, text: str) -> None:

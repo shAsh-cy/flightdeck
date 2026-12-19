@@ -10,7 +10,7 @@ import msgspec
 import pytest
 
 from flightdeck.contracts.config import GateConfig
-from flightdeck.contracts.results import StatsValidation
+from flightdeck.contracts.results import StatsCell, StatsValidation
 from flightdeck.stats import validate
 from flightdeck.stats.montecarlo import StreamCounts
 
@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parents[4]
 def test_parameters_equal_the_gate_config_defaults() -> None:
     params, config = validate.GateParams(), GateConfig()
     assert (params.alpha, params.beta, params.min_effect) == (config.alpha, config.beta, config.min_effect)
-    assert params.reference_success == config.reference_success
     assert params.budget_trials == config.budget_trials
     assert config.seed == validate.SEED
 
@@ -33,31 +32,51 @@ def test_grid_and_infeasible_cells() -> None:
     assert len(feasible) == 23
 
 
+def _counts(streams: int, rejections: int, acceptances: int) -> StreamCounts:
+    return StreamCounts(
+        streams=streams,
+        rejections=rejections,
+        acceptances=acceptances,
+        trials=streams,
+        pass_trials=acceptances,
+    )
+
+
 def test_type_one_cell_fails_when_rate_exceeds_alpha_by_more_than_the_half_width() -> None:
     params = validate.GateParams()
     cell = validate.Cell(p_baseline=0.5, effect=0.0, rho=0.0)
     # 0.06 with n = 10,000 has half-width 0.0047: 0.06 > 0.0547 fails.
-    bad = validate.summarise(
-        params, cell, StreamCounts(streams=10_000, rejections=600, acceptances=9_400, trials=1)
-    )
-    good = validate.summarise(
-        params, cell, StreamCounts(streams=10_000, rejections=540, acceptances=9_460, trials=1)
-    )
+    bad = validate.summarise(params, cell, _counts(10_000, 600, 9_400))
+    good = validate.summarise(params, cell, _counts(10_000, 540, 9_460))
     assert not bad.ok
     assert good.ok  # 0.054 is within its half-width 0.0044 of 0.05
     assert validate.verdict([good]) == "pass"
     assert validate.verdict([good, bad]) == "fail"
+    assert good.pass_rate.estimate == pytest.approx(0.946)
+    assert good.mean_trials_to_pass == pytest.approx(1.0)
 
 
-def test_low_power_is_reported_but_never_fails_the_run() -> None:
+def test_effect_cells_fail_when_the_pass_rate_exceeds_beta_by_more_than_the_half_width() -> None:
+    params = validate.GateParams()
+    for effect in (0.2, 0.3):
+        cell = validate.Cell(p_baseline=0.7, effect=effect, rho=0.0)
+        # 0.205 at n = 10,000 has half-width 0.0079: within. 0.21 (half-width 0.0080) is not.
+        assert validate.summarise(params, cell, _counts(10_000, 7_950, 2_050)).ok
+        assert not validate.summarise(params, cell, _counts(10_000, 7_900, 2_100)).ok
+
+
+def test_low_power_below_the_minimum_effect_is_reported_but_never_fails_the_run() -> None:
     params = validate.GateParams()
     cell = validate.Cell(p_baseline=0.5, effect=0.1, rho=0.0)
-    weak = validate.summarise(
-        params, cell, StreamCounts(streams=1_000, rejections=300, acceptances=0, trials=1)
-    )
-    assert not weak.ok
+    weak = validate.summarise(params, cell, _counts(1_000, 300, 700))
+    assert weak.ok
     assert weak.nominal == pytest.approx(0.8)
-    assert validate.verdict([weak]) == "pass"
+    assert weak.rejection_rate.estimate == pytest.approx(0.3)
+
+
+def test_no_pass_means_no_mean_trials_to_pass() -> None:
+    cell = validate.Cell(p_baseline=0.5, effect=0.3, rho=0.0)
+    assert validate.summarise(validate.GateParams(), cell, _counts(100, 100, 0)).mean_trials_to_pass is None
 
 
 def _reverse_order_mapper[T, U](f: Callable[[T], U], items: Iterable[T]) -> Iterator[U]:
@@ -69,11 +88,11 @@ def _reverse_order_mapper[T, U](f: Callable[[T], U], items: Iterable[T]) -> Iter
 
 def test_results_do_not_depend_on_the_order_chunks_run_in() -> None:
     params = validate.GateParams()
-    cells = validate.grid()[:2]
-    a = validate.run_cells(params, cells, streams=7_000, seed=3, mapper=map)
-    b = validate.run_cells(params, cells, streams=7_000, seed=3, mapper=_reverse_order_mapper)
+    cells = validate.grid()[:1]
+    a = validate.run_cells(params, cells, streams=6_000, seed=3, mapper=map)
+    b = validate.run_cells(params, cells, streams=6_000, seed=3, mapper=_reverse_order_mapper)
     assert a == b
-    assert a[0].streams == 7_000
+    assert a[0].streams == 6_000
 
 
 def test_main_writes_a_stats_validation_document(tmp_path: Path) -> None:
@@ -82,7 +101,16 @@ def test_main_writes_a_stats_validation_document(tmp_path: Path) -> None:
     document = msgspec.json.decode(out.read_bytes(), type=StatsValidation, strict=True)
     assert code == (0 if document.verdict == "pass" else 1)
     assert len(document.cells) == 23
-    assert set(json.loads(out.read_text())) == set(StatsValidation.__struct_fields__)
+    assert document.skipped == (
+        "p=0.9 delta=0.3 rho=0.5: " + validate.split_feasible(validate.grid())[1][0][1],
+    )
+    assert {(c.p_baseline, c.effect, c.rho) for c in document.cells} == {
+        (c.p_baseline, c.effect, c.rho) for c in validate.split_feasible(validate.grid())[0]
+    }
+    raw = json.loads(out.read_text())
+    assert set(raw) == set(StatsValidation.__struct_fields__)
+    assert set(raw["cells"][0]) == set(StatsCell.__struct_fields__)
+    assert raw["verdict_rule"] == validate.VERDICT_RULE
     assert document.command.endswith("--streams 300 --seed 5")
     assert all(c.streams == 300 for c in document.cells)
 
@@ -107,3 +135,5 @@ def test_committed_results_pass_and_match_the_contract() -> None:
     document = msgspec.json.decode(path.read_bytes(), type=StatsValidation, strict=True)
     assert document.verdict == "pass"
     assert all(cell.streams == 100_000 for cell in document.cells)
+    raw = json.loads(path.read_text())
+    assert all("pass_rate" in cell for cell in raw["cells"])

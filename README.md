@@ -4,6 +4,12 @@ Flightdeck is a regression gate for tool-using LLM agents. It sits between an ag
 
 Status: under construction. See `docs/STATUS.md`.
 
+## Results
+
+<!-- RESULTS:BEGIN -->
+No results yet. `flightdeck report --readme` writes this section.
+<!-- RESULTS:END -->
+
 ## Licence
 
 Apache-2.0. See `LICENSE`.

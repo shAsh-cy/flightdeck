@@ -17,7 +17,6 @@ from flightdeck.gate.errors import MutantsFileError, WorkerError
 from flightdeck.gate.factory import build_strategy
 from flightdeck.gate.keys import gate_keys
 from flightdeck.gate.mutant_runner import (
-    NO_MISS_DECISION_NOTE,
     MutantRunner,
     SubprocessWorker,
     SuiteHeader,
@@ -119,8 +118,9 @@ def test_runs_every_tier_one_change_and_strategy_and_writes_a_gate_report(tmp_pa
         0,
         1,
     )
-    assert impact.inconclusive == 1  # the null change: no discordance, every key used
-    assert impact.median_tokens_per_decision == 80.0  # tokens 80, 80, 160 per run
+    # The null change passes through the no-regression test after 10 clean pairs.
+    assert impact.inconclusive == 0
+    assert impact.median_tokens_per_decision == 90.0  # tokens 90, 90 and 100 per run
     assert all(not path.parent.exists() for path in created)
     assert lines[0].startswith("M01 fixed-n: regression")
 
@@ -176,12 +176,8 @@ def test_row_fields_for_detected_missed_and_null_changes() -> None:
     assert (hit.detected, hit.prediction_held, hit.miss_decision) == (True, True, MissDecision.NONE)
     assert hit.trials == regression.trials
     miss = row_for(change("M02"), Strategy.SEQUENTIAL, unchanged)
-    assert (miss.detected, miss.prediction_held, miss.miss_decision) == (
-        False,
-        False,
-        MissDecision.FIX_HARNESS,
-    )
-    assert miss.note == NO_MISS_DECISION_NOTE
+    assert (miss.detected, miss.prediction_held, miss.miss_decision) == (False, False, MissDecision.PENDING)
+    assert miss.note == ""
     accepted = row_for(
         change("M03", miss_decision=MissDecision.ACCEPT, note="covered elsewhere"),
         Strategy.SEQUENTIAL,
@@ -192,10 +188,11 @@ def test_row_fields_for_detected_missed_and_null_changes() -> None:
     assert (null_ok.detected, null_ok.miss_decision, null_ok.decision) == (
         False,
         MissDecision.NONE,
-        Decision.INCONCLUSIVE,
+        Decision.PASS,
     )
+    assert null_ok.prediction_held
     false_alarm = row_for(change("N2", MutantKind.NULL), Strategy.SEQUENTIAL, regression)
-    assert (false_alarm.detected, false_alarm.miss_decision) == (True, MissDecision.FIX_HARNESS)
+    assert (false_alarm.detected, false_alarm.miss_decision) == (True, MissDecision.PENDING)
 
 
 PATCH = """\
@@ -230,7 +227,7 @@ def test_subprocess_worker_imports_the_patched_subjects(tmp_path: Path, monkeypa
     plain = SubprocessWorker().run(
         WorkerRequest(change("N1", MutantKind.NULL), Strategy.FIXED_N, unpatched, "fake_worker_factory:make")
     )
-    assert plain.decision is Decision.INCONCLUSIVE
+    assert plain.decision is Decision.PASS
 
 
 @pytest.mark.slow

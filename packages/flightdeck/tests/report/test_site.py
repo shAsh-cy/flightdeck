@@ -151,7 +151,9 @@ def write_results(directory: Path, *, overhead: bool = True) -> None:
     (directory / "mutants.json").write_bytes(msgspec.json.encode(gate_report()))
     (directory / "perf.json").write_bytes(msgspec.json.encode(perf_report(overhead)))
     (directory / "replay-fidelity.json").write_text(
-        '{"total": 744, "identical": 744, "simulated": true, "extra": 1}'
+        '{"replayed": 744, "matched": 744, "mismatches": [], "model_tokens": 0, '
+        '"tool_side_effects": 0, "simulated": true, "command": "flightdeck replay", '
+        '"extra": 1}'
     )
 
 
@@ -287,7 +289,7 @@ def test_headline_falls_back_to_the_first_strategy(tmp_path) -> None:
     assert build_evidence(ResultsDir(tmp_path)).items[1].value == "15 of 15"
 
 
-@pytest.mark.parametrize("content", ["{broken", '{"total": "many", "identical": 1, "simulated": true}'])
+@pytest.mark.parametrize("content", ["{broken", '{"replayed": "many", "matched": 1, "simulated": true}'])
 def test_malformed_results_file_is_an_error(tmp_path, content) -> None:
     (tmp_path / "replay-fidelity.json").write_text(content)
     with pytest.raises(ResultsFileError):

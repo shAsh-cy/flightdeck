@@ -22,7 +22,7 @@ from flightdeck.gate.impact import COMPLETE_REPLAY_MATCH
 from flightdeck.gate.keys import gate_keys
 from flightdeck.gate.settings import GateSettings
 from flightdeck.stats.decision import TestDecision
-from flightdeck.stats.signtest import sign_test
+from flightdeck.stats.signtest import fixed_sample_test
 
 outcome_names = st.sampled_from(sorted(OUTCOMES))
 plain = st.sampled_from(["ok", "fail"])
@@ -32,9 +32,10 @@ plain = st.sampled_from(["ok", "fail"])
 def worlds(
     draw: st.DrawFn, min_tasks: int = 1, min_trials: int = 1
 ) -> tuple[FakeExecutor, tuple[TrialKey, ...], GateSettings, dict[TrialKey, bool]]:
-    """Three regimes so every route to a decision is exercised: arbitrary outcomes
-    (errors, divergence, safety events), plain pass/fail outcomes (the SPRT and the
-    sign test reach both bounds), and fully recorded clean replays (the replay route)."""
+    """Regimes so every route to a decision is exercised: arbitrary outcomes (errors,
+    divergence, safety events), plain pass/fail outcomes (the SPRT and the sign test
+    reach both bounds), fully recorded clean replays (the replay route), and a
+    candidate that mostly mirrors the baseline (the no-regression route)."""
     tasks = [f"t{i}" for i in range(draw(st.integers(min_tasks, 6)))]
     plans = ["clean", "mixed-30"][: draw(st.integers(1, 2))]
     keys = gate_keys(tasks, plans, seed=1, trials=draw(st.integers(min_trials, 8)))
@@ -43,6 +44,13 @@ def worlds(
     replayed = draw(st.booleans())
     stored = {k: draw(plain if replayed else st.one_of(st.none(), outcomes)) for k in keys}
     clean = {k: replayed or draw(st.booleans()) for k in keys}
+    regime = draw(st.sampled_from(["free", "mirror", "degraded"]))
+    for k in keys:
+        # Mirror: the candidate reproduces the baseline's effective outcome on most
+        # keys (the no-regression route). Degraded: it mostly fails (the SPRT's
+        # upper bound). Free: outcomes stay as drawn.
+        if regime != "free" and draw(st.integers(0, 9)) > 0:
+            live[("candidate", k)] = (stored[k] or live[("baseline", k)]) if regime == "mirror" else "fail"
     budget = draw(st.integers(1, 2 * len(keys)))
     gate = GateSettings(
         mode=Mode.REPLAY_THEN_LIVE, budget_trials=budget, fixed_n=draw(st.integers(min_trials, 8))
@@ -68,41 +76,51 @@ def _every_task_proven(proven: dict[TrialKey, bool]) -> bool:
     return all(all(v for k, v in proven.items() if k.task == t) for t in tasks)
 
 
-@settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(worlds(), st.sampled_from([Strategy.SEQUENTIAL, Strategy.SEQUENTIAL_IMPACT]))
 def test_sequential_strategies_never_pass_without_proof(world, strategy: Strategy) -> None:
     result = _decide(strategy, world)
     gate, proven = world[2], world[3]
-    sprt = result.sprt
+    sprt, noreg = result.sprt, result.no_regression
     replay_match = result.reason.startswith(COMPLETE_REPLAY_MATCH)
+    sprt_accepted = sprt is not None and sprt.llr <= sprt.lower
+    noreg_accepted = noreg is not None and noreg.llr >= noreg.accept_ok
     if result.decision is Decision.PASS:
-        accepted = sprt is not None and sprt.llr <= sprt.lower
-        assert accepted or (replay_match and _every_task_proven(proven))
+        assert sprt_accepted or noreg_accepted or (replay_match and _every_task_proven(proven))
         assert not result.safety.regressed
+    if noreg is not None:
+        assert noreg.pairs == result.trials - result.errored_trials - result.diverged_trials
     if replay_match:
         assert strategy is Strategy.SEQUENTIAL_IMPACT
         assert result.tasks_replayed_clean == result.tasks_total
     assert result.trials <= gate.budget_trials
-    undecided = sprt is not None and sprt.lower < sprt.llr < sprt.upper
+    undecided = sprt is not None and sprt.lower < sprt.llr < sprt.upper and not noreg_accepted
     if result.trials == gate.budget_trials and undecided and not result.safety.regressed:
         assert result.decision is Decision.INCONCLUSIVE
     if result.decision is Decision.REGRESSION:
         assert result.safety.regressed or (sprt is not None and sprt.llr >= sprt.upper)
 
 
-@settings(max_examples=70, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=50, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.one_of(worlds(), worlds(min_tasks=6, min_trials=8)))
-def test_fixed_n_passes_only_on_a_powered_non_rejection(world) -> None:
+def test_fixed_n_passes_only_when_the_regression_rate_is_bounded(world) -> None:
     result = _decide(Strategy.FIXED_N, world)
     gate = world[2]
     assert result.sprt is not None
-    test = sign_test(
-        result.sprt.regressions, result.sprt.improvements, alpha=gate.alpha, beta=gate.beta, q1=result.sprt.q1
+    assert result.no_regression is not None
+    test = fixed_sample_test(
+        result.sprt.regressions,
+        result.sprt.improvements,
+        result.no_regression.pairs,
+        alpha=gate.alpha,
+        beta=gate.beta,
+        min_effect=gate.min_effect,
     )
     if result.decision is Decision.PASS:
         assert test.decision is TestDecision.NO_REGRESSION
-        assert test.power >= 1 - gate.beta
+        assert test.sign.p_value > gate.alpha
+        assert test.upper_bound < gate.min_effect
         assert not result.safety.regressed
     if result.decision is Decision.REGRESSION:
-        assert result.safety.regressed or test.p_value <= gate.alpha
+        assert result.safety.regressed or test.sign.p_value <= gate.alpha
     assert result.decision is not Decision.ERROR

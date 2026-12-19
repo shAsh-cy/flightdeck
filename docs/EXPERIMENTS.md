@@ -71,4 +71,4 @@ Results are appended in the "Results" section of each experiment with the date, 
 
 ## Amendments
 
-None.
+- 2026-12-19: E3 also measures P(pass | delta >= min_effect) for the no-regression route added to the gate; reason: without it a candidate with no discordant pairs could never pass.

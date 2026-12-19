@@ -190,6 +190,10 @@
         "simulated": {
           "type": "boolean"
         },
+        "status": {
+          "$ref": "#/$defs/RunStatus",
+          "default": "measured"
+        },
         "strategies": {
           "items": {
             "$ref": "#/$defs/StrategySummary"
@@ -679,6 +683,10 @@
             "type": "number"
           },
           "type": "object"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus",
+          "default": "measured"
         }
       },
       "required": [
@@ -1085,6 +1093,16 @@
         "mean_trials": {
           "type": "number"
         },
+        "mean_trials_to_pass": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "nominal": {
           "type": "number"
         },
@@ -1093,6 +1111,9 @@
         },
         "p_baseline": {
           "type": "number"
+        },
+        "pass_rate": {
+          "$ref": "#/$defs/Interval"
         },
         "rejection_rate": {
           "$ref": "#/$defs/Interval"
@@ -1114,7 +1135,9 @@
         "nominal",
         "mean_trials",
         "inconclusive_rate",
-        "ok"
+        "ok",
+        "pass_rate",
+        "mean_trials_to_pass"
       ],
       "title": "StatsCell",
       "type": "object"
@@ -1152,7 +1175,14 @@
           },
           "type": "array"
         },
+        "status": {
+          "$ref": "#/$defs/RunStatus",
+          "default": "measured"
+        },
         "verdict": {
+          "type": "string"
+        },
+        "verdict_rule": {
           "type": "string"
         }
       },
@@ -1164,6 +1194,7 @@
         "seed",
         "cells",
         "verdict",
+        "verdict_rule",
         "command"
       ],
       "title": "StatsValidation",

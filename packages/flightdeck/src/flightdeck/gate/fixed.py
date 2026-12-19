@@ -19,16 +19,17 @@ from flightdeck.gate.result import (
 from flightdeck.gate.sequential import task_count
 from flightdeck.gate.settings import GateSettings
 from flightdeck.gate.tally import Tally
-from flightdeck.stats.signtest import sign_test
+from flightdeck.stats.signtest import fixed_sample_test
 
 
 class FixedN:
-    """contracts.ports.GateStrategy: n paired trials per task and fault plan, then the
-    exact one-sided sign test on the discordant pairs.
+    """contracts.ports.GateStrategy: n paired trials per task and fault plan, then
+    fixed-sample tests (flightdeck.stats.signtest.fixed_sample_test).
 
-    The SPRT state in the result is descriptive (it carries the discordant counts);
-    the decision comes from the sign test, which passes only when it did not reject
-    and had power at least 1 - beta at q1 (flightdeck.stats.signtest).
+    Regression if the exact sign test on discordant pairs rejects; pass if it does
+    not and the Clopper-Pearson upper bound on the regression-pair rate is below
+    min_effect; otherwise inconclusive. The two SPRT states in the result are
+    descriptive: they carry the counts, not the decision.
     """
 
     def __init__(self, settings: GateSettings) -> None:
@@ -53,21 +54,29 @@ class FixedN:
         )
 
     def _conclude(self, tally: Tally) -> Conclusion:
-        sprt = self._settings.sprt()
-        state = sprt.state(tally.regressions, tally.improvements)
+        settings = self._settings
+        state = settings.test().state(tally.regressions, tally.improvements, tally.pairs)
         if tally.safety.regressed:
             return safety_conclusion(tally, state)
-        test = sign_test(
+        test = fixed_sample_test(
             tally.regressions,
             tally.improvements,
-            alpha=self._settings.alpha,
-            beta=self._settings.beta,
-            q1=sprt.q1,
+            tally.pairs,
+            alpha=settings.alpha,
+            beta=settings.beta,
+            min_effect=settings.min_effect,
         )
         decision = to_decision(test.decision)
         reason = (
-            f"exact sign test after {tally.trials} candidate trials: {test.regressions} regressions, "
-            f"{test.improvements} improvements, one-sided p {test.p_value:.4g}, power at q1 "
-            f"{test.power:.3f}; {tally.excluded_note}"
+            f"exact tests after {tally.trials} candidate trials: sign test on {test.sign.regressions} "
+            f"regressions and {test.sign.improvements} improvements, one-sided p {test.sign.p_value:.4g}; "
+            f"regression-pair rate upper bound {test.upper_bound:.4f} at level {1 - settings.beta:g} "
+            f"over {test.pairs} pairs"
         )
-        return Conclusion(decision=decision, reason=reason, driving=driving_for(decision, tally), sprt=state)
+        return Conclusion(
+            decision=decision,
+            reason=reason,
+            driving=driving_for(decision, tally),
+            sprt=state.discordant,
+            no_regression=state.no_regression,
+        )

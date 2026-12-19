@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from gate_fakes import diverged, duplicate, errored, fail, false_confirmation, ok
 
@@ -16,7 +18,7 @@ from flightdeck.gate.fixed import FixedN
 from flightdeck.gate.impact import SequentialImpact
 from flightdeck.gate.keys import gate_keys, round_robin
 from flightdeck.gate.pairs import PairKind, classify, safety_regressed
-from flightdeck.gate.result import contract_sprt
+from flightdeck.gate.result import contract_no_regression, contract_sprt
 from flightdeck.gate.sequential import Sequential
 from flightdeck.gate.settings import GateSettings
 
@@ -49,9 +51,11 @@ def test_settings_from_config_copy_every_parameter() -> None:
         alpha=0.01, beta=0.1, min_effect=0.3, reference_success=0.7, budget_trials=50, fixed_n=4
     )
     s = GateSettings.from_config(config, mode=Mode.REPLAY_THEN_LIVE, simulated=True)
-    assert (s.alpha, s.beta, s.min_effect, s.reference_success) == (0.01, 0.1, 0.3, 0.7)
+    assert (s.alpha, s.beta, s.min_effect) == (0.01, 0.1, 0.3)
     assert (s.budget_trials, s.fixed_n, s.simulated) == (50, 4, True)
-    assert s.sprt().q1 == pytest.approx(0.7 * 0.6 / (0.7 * 0.6 + 0.3 * 0.4))
+    # reference_success no longer sizes q1: the worst case over baseline rates does.
+    assert s.test().discordant.q1 == pytest.approx(1.3**2 / (1.3**2 + 0.7**2))
+    assert s.test().no_regression.accept_ok == pytest.approx(math.log(10.0))
 
 
 def test_gate_keys_are_round_robin_with_trial_outermost() -> None:
@@ -105,5 +109,6 @@ def test_safety_is_relative_to_the_baseline() -> None:
     assert not safety_regressed(errored(), duplicate())
 
 
-def test_contract_sprt_of_none() -> None:
+def test_contract_states_of_none() -> None:
     assert contract_sprt(None) is None
+    assert contract_no_regression(None) is None

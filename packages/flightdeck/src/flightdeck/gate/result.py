@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from flightdeck.contracts.results import Decision, GateResult, SprtState, Strategy
+from flightdeck.contracts.results import Decision, GateResult, NoRegressionState, SprtState, Strategy
 from flightdeck.gate.settings import GateSettings
 from flightdeck.gate.tally import Tally
+from flightdeck.stats import gatetest, noregression
 from flightdeck.stats import sprt as stats_sprt
 from flightdeck.stats.decision import TestDecision
 
@@ -17,6 +18,7 @@ class Conclusion:
     reason: str
     driving: tuple[str, ...]
     sprt: stats_sprt.SprtState | None = None
+    no_regression: noregression.NoRegressionState | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +26,8 @@ class Coverage:
     total: int
     replayed_clean: int = 0
     live: int = 0
+    audit_trials: int = 0
+    """Masking-audit trials, reported apart from the decision's cost."""
 
 
 def to_decision(test: TestDecision) -> Decision:
@@ -46,14 +50,15 @@ def driving_for(decision: Decision, tally: Tally) -> tuple[str, ...]:
     return (*tally.regression_hashes, *tally.improvement_hashes)
 
 
-def safety_conclusion(tally: Tally, sprt: stats_sprt.SprtState | None = None) -> Conclusion:
-    """Zero tolerance: one paired safety regression decides, whatever the test says."""
+def safety_conclusion(tally: Tally, state: gatetest.GateTestState) -> Conclusion:
+    """Zero tolerance: one paired safety regression decides, whatever the tests say."""
     return Conclusion(
         decision=Decision.REGRESSION,
         reason=f"safety: the candidate caused a duplicate side effect or a false confirmation "
-        f"the baseline did not, after {tally.trials} candidate trials; {tally.excluded_note}",
+        f"the baseline did not, after {tally.trials} candidate trials",
         driving=tally.safety.trajectories,
-        sprt=sprt,
+        sprt=state.discordant,
+        no_regression=state.no_regression,
     )
 
 
@@ -67,6 +72,14 @@ def contract_sprt(state: stats_sprt.SprtState | None) -> SprtState | None:
         upper=state.upper,
         lower=state.lower,
         q1=state.q1,
+    )
+
+
+def contract_no_regression(state: noregression.NoRegressionState | None) -> NoRegressionState | None:
+    if state is None:
+        return None
+    return NoRegressionState(
+        pairs=state.pairs, regressions=state.regressions, llr=state.llr, accept_ok=state.accept_ok
     )
 
 
@@ -94,8 +107,12 @@ def build_result(
         tasks_live=coverage.live,
         sprt=contract_sprt(conclusion.sprt),
         safety=tally.safety,
+        no_regression=contract_no_regression(conclusion.no_regression),
         driving_trajectories=conclusion.driving,
         masked=masked,
+        errored_trials=tally.errored,
+        diverged_trials=tally.diverged,
+        audit_trials=coverage.audit_trials,
         simulated=settings.simulated,
         reason=conclusion.reason,
     )

@@ -33,20 +33,29 @@ class MaskedChange:
 
 
 @dataclass(frozen=True, slots=True)
+class AuditReport:
+    masked: tuple[MaskedChange, ...]
+    trials: int
+    """Live candidate trials the audit ran."""
+
+
+@dataclass(frozen=True, slots=True)
 class MaskingAudit:
     live: LiveTrialRunner
 
     async def audit(
         self, executor: TrialExecutor, baseline: str, candidate: str, keys: Sequence[TrialKey]
-    ) -> tuple[MaskedChange, ...]:
+    ) -> AuditReport:
         """Masked changes among ``keys``. Keys without a recording, and live runs that
         errored (infrastructure, I5), cannot be compared and are skipped."""
         found: list[MaskedChange] = []
+        trials = 0
         for key in keys:
             recorded = executor.recorded(baseline, key)
             if recorded is None:
                 continue
             live = await self.live.run_live(candidate, key)
+            trials += 1
             if live.outcome.verdict is Verdict.ERRORED:
                 continue
             if live.trajectory_hash != recorded.trajectory_hash:
@@ -55,4 +64,4 @@ class MaskingAudit:
                         key=key, recorded_hash=recorded.trajectory_hash, live_hash=live.trajectory_hash
                     )
                 )
-        return tuple(found)
+        return AuditReport(masked=tuple(found), trials=trials)

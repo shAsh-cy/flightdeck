@@ -8,7 +8,7 @@ from typing import Final
 from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.config import GateConfig
 from flightdeck.gate.errors import ForbiddenModeError
-from flightdeck.stats.sprt import Sprt
+from flightdeck.stats.gatetest import GateTest
 
 GATE_MODES: Final = frozenset({Mode.REPLAY, Mode.REPLAY_THEN_LIVE})
 """Explore mode serves nearest-neighbour matches for changed requests, which would
@@ -22,7 +22,6 @@ class GateSettings:
     alpha: float = 0.05
     beta: float = 0.20
     min_effect: float = 0.20
-    reference_success: float = 0.80
     budget_trials: int = 400
     fixed_n: int = 8
     simulated: bool = False
@@ -40,16 +39,13 @@ class GateSettings:
             alpha=config.alpha,
             beta=config.beta,
             min_effect=config.min_effect,
-            reference_success=config.reference_success,
             budget_trials=config.budget_trials,
             fixed_n=config.fixed_n,
             simulated=simulated,
         )
 
-    def sprt(self) -> Sprt:
-        return Sprt.from_effect(
-            alpha=self.alpha,
-            beta=self.beta,
-            reference_success=self.reference_success,
-            min_effect=self.min_effect,
-        )
+    def test(self) -> GateTest:
+        """Both sequential tests. GateConfig.reference_success is not used: the
+        discordant-pair SPRT is sized at the worst-case baseline rate, so it holds
+        its error rates whatever the suite's success rate (docs/ADR/0012)."""
+        return GateTest.from_effect(alpha=self.alpha, beta=self.beta, min_effect=self.min_effect)

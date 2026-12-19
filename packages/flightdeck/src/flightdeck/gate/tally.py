@@ -60,9 +60,9 @@ class Tally:
         return self
 
     @property
-    def excluded_note(self) -> str:
-        """Excluded trials, for the result's reason (GateResult has no field for them)."""
-        return f"excluded {self.errored} errored and {self.diverged} diverged pairs"
+    def pairs(self) -> int:
+        """Pairs that count toward the tests: every trial except excluded ones (I5)."""
+        return self.trials - self.errored - self.diverged
 
 
 def _safety(current: SafetyCheck, pair: Pair) -> SafetyCheck:

@@ -33,8 +33,6 @@ from flightdeck.contracts.results import (
 from flightdeck.gate.errors import MutantsFileError, WorkerError
 from flightdeck.gate.mutants import Change, apply_patch
 
-NO_MISS_DECISION_NOTE = "missed; no decision recorded in mutants/mutants.toml yet"
-
 
 @dataclass(frozen=True, slots=True)
 class WorkerRequest:
@@ -157,11 +155,9 @@ def estimate_duration(runs: int, header: SuiteHeader, seconds_per_trial: float) 
 def row_for(change: Change, strategy: Strategy, result: GateResult) -> MutantRow:
     detected = result.decision is Decision.REGRESSION
     missed = detected if change.kind is MutantKind.NULL else not detected
-    miss = MissDecision.NONE
+    # A miss with no decision written in mutants.toml stays pending until one is.
+    miss = (change.miss_decision or MissDecision.PENDING) if missed else MissDecision.NONE
     note = change.note
-    if missed:
-        miss = change.miss_decision or MissDecision.FIX_HARNESS
-        note = change.note or (NO_MISS_DECISION_NOTE if change.miss_decision is None else "")
     return MutantRow(
         id=change.id,
         kind=change.kind,

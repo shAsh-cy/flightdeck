@@ -52,7 +52,8 @@ class GateConfig(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_field
     min_effect: Probability = 0.20
     """Minimum detectable absolute drop in per-trial success rate."""
     reference_success: Probability = 0.80
-    """Baseline success rate used to turn min_effect into the SPRT's q1."""
+    """Not read by the gate since the q1 change in ADR 0012 (q1 is the worst case over
+    baseline rates). Kept so existing configuration files still load."""
     budget_trials: PositiveInt = 400
     fixed_n: PositiveInt = 8
     fault_plans: tuple[str, ...] = ("clean", "mixed-30")

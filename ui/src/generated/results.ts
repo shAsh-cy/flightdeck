@@ -25,6 +25,7 @@ export type MissDecision = "accept" | "add-coverage" | "fix-harness" | "none" | 
  * via the `definition` "Strategy".
  */
 export type Strategy = "fixed-n" | "sequential" | "sequential-impact";
+export type RunStatus1 = "measured" | "not_run" | "smoke";
 /**
  * The status an agent declares at the end of a task.
  *
@@ -49,11 +50,13 @@ export type StepKind = "model_call" | "notification" | "other" | "tool_call";
  * via the `definition` "StepStatus".
  */
 export type StepStatus = "error" | "fault" | "ok";
+export type RunStatus2 = "measured" | "not_run" | "smoke";
 /**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
  * via the `definition` "AlignOp".
  */
 export type AlignOp = "base_only" | "cand_only" | "match";
+export type RunStatus3 = "measured" | "not_run" | "smoke";
 
 /**
  * Not a file: the union the schema export uses so every site file has a type.
@@ -103,6 +106,7 @@ export interface GateReport {
   min_effect: number;
   rows: MutantRow[];
   simulated: boolean;
+  status?: RunStatus1;
   strategies: StrategySummary[];
   tier: number;
 }
@@ -327,6 +331,7 @@ export interface PerfReport {
   stage_breakdown_us: {
     [k: string]: number;
   };
+  status?: RunStatus2;
 }
 /**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
@@ -488,7 +493,9 @@ export interface StatsValidation {
   min_effect: number;
   seed: number;
   skipped?: string[];
+  status?: RunStatus3;
   verdict: string;
+  verdict_rule: string;
 }
 /**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
@@ -499,9 +506,11 @@ export interface StatsCell {
   effect: number;
   inconclusive_rate: number;
   mean_trials: number;
+  mean_trials_to_pass: number | null;
   nominal: number;
   ok: boolean;
   p_baseline: number;
+  pass_rate: Interval;
   rejection_rate: Interval;
   rho: number;
   streams: number;
