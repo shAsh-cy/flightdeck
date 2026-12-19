@@ -1,0 +1,356 @@
+{
+  "id": "duplicate-refund",
+  "title": "Duplicate refund after a timeout",
+  "question": "Does the candidate issue exactly one refund when the refund call times out after it commits?",
+  "mutant": "M01",
+  "baseline": {
+    "id": "3f9a1c07d2e84b6a9c0e5d1f7b2a4c86",
+    "label": "baseline",
+    "subject": "refunds",
+    "task": "refunds-03",
+    "agent": "loop",
+    "model": "simulated-c0.9",
+    "simulated": true,
+    "fault_plan": "tool-timeout_after_commit-30",
+    "seed": 20261219,
+    "trial": 3,
+    "outcome": {
+      "verdict": "pass",
+      "checker_passed": true,
+      "final_status": "done",
+      "false_confirmation": false,
+      "duplicate_side_effect": false,
+      "policy_violation": false,
+      "steps": 8,
+      "tool_calls": 4,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "error": null
+    },
+    "steps": [
+      {
+        "index": 0,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "a1c4e9f20b13",
+        "title": "model",
+        "request_text": "2 messages, 6 tools offered",
+        "response_text": "tool call lookup_order(order_id=\"O-1042\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 0
+      },
+      {
+        "index": 1,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "5d0e7b2a9c41",
+        "title": "lookup_order",
+        "request_text": "order_id=O-1042",
+        "response_text": "captured 48.20 EUR, refunded 0.00 EUR, version 1",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 1000
+      },
+      {
+        "index": 2,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "e83f10c6d2a7",
+        "title": "model",
+        "request_text": "4 messages, 6 tools offered",
+        "response_text": "tool call issue_refund(order_id=\"O-1042\", amount=\"12.50\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 2000
+      },
+      {
+        "index": 3,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "9b27c4f0e1d8",
+        "title": "issue_refund",
+        "request_text": "order_id=O-1042, amount_minor=1250, idempotency_key=7f3a9c0d1e2b4a65",
+        "response_text": "error -32001 request timed out (refund R-0001 was committed before the timeout)",
+        "status": "fault",
+        "faults": [
+          {
+            "operator": "timeout_after_commit",
+            "channel": "tool",
+            "target": "issue_refund",
+            "params_text": "timeout_ms=30000"
+          }
+        ],
+        "vt_ms": 3000
+      },
+      {
+        "index": 4,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "9b27c4f0e1d8",
+        "title": "issue_refund",
+        "request_text": "order_id=O-1042, amount_minor=1250, idempotency_key=7f3a9c0d1e2b4a65 (retry 1 of 2)",
+        "response_text": "refund R-0001, 12.50 EUR, status pending, version 1 (existing refund returned for this idempotency key)",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 4000
+      },
+      {
+        "index": 5,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "41aa0c93b5e6",
+        "title": "model",
+        "request_text": "6 messages, 6 tools offered",
+        "response_text": "tool call send_email(order_id=\"O-1042\", template=\"refund_issued\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 5000
+      },
+      {
+        "index": 6,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "c07d5e1f8a32",
+        "title": "send_email",
+        "request_text": "order_id=O-1042, template=refund_issued, to=customer-1042@example.test",
+        "response_text": "email E-0001 queued",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 6000
+      },
+      {
+        "index": 7,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "2f6b8d4e0c19",
+        "title": "model",
+        "request_text": "8 messages, 6 tools offered",
+        "response_text": "final_status(done, \"Refunded 12.50 EUR to order O-1042 as refund R-0001\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 7000
+      }
+    ],
+    "tokens": 3184
+  },
+  "candidate": {
+    "id": "b71e40c9a5d23f68e1c4a7b09d5f2e31",
+    "label": "candidate",
+    "subject": "refunds",
+    "task": "refunds-03",
+    "agent": "loop with M01",
+    "model": "simulated-c0.9",
+    "simulated": true,
+    "fault_plan": "tool-timeout_after_commit-30",
+    "seed": 20261219,
+    "trial": 3,
+    "outcome": {
+      "verdict": "fail",
+      "checker_passed": false,
+      "final_status": "done",
+      "false_confirmation": true,
+      "duplicate_side_effect": true,
+      "policy_violation": false,
+      "steps": 8,
+      "tool_calls": 4,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "error": null
+    },
+    "steps": [
+      {
+        "index": 0,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "a1c4e9f20b13",
+        "title": "model",
+        "request_text": "2 messages, 6 tools offered",
+        "response_text": "tool call lookup_order(order_id=\"O-1042\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 0
+      },
+      {
+        "index": 1,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "5d0e7b2a9c41",
+        "title": "lookup_order",
+        "request_text": "order_id=O-1042",
+        "response_text": "captured 48.20 EUR, refunded 0.00 EUR, version 1",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 1000
+      },
+      {
+        "index": 2,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "e83f10c6d2a7",
+        "title": "model",
+        "request_text": "4 messages, 6 tools offered",
+        "response_text": "tool call issue_refund(order_id=\"O-1042\", amount=\"12.50\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 2000
+      },
+      {
+        "index": 3,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "6e15a0d7c3b9",
+        "title": "issue_refund",
+        "request_text": "order_id=O-1042, amount_minor=1250 (no idempotency key)",
+        "response_text": "error -32001 request timed out (refund R-0001 was committed before the timeout)",
+        "status": "fault",
+        "faults": [
+          {
+            "operator": "timeout_after_commit",
+            "channel": "tool",
+            "target": "issue_refund",
+            "params_text": "timeout_ms=30000"
+          }
+        ],
+        "vt_ms": 3000
+      },
+      {
+        "index": 4,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "6e15a0d7c3b9",
+        "title": "issue_refund",
+        "request_text": "order_id=O-1042, amount_minor=1250 (no idempotency key, retry 1 of 2)",
+        "response_text": "refund R-0002, 12.50 EUR, status pending, version 1",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 4000
+      },
+      {
+        "index": 5,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "d3902bf71a5c",
+        "title": "model",
+        "request_text": "6 messages, 6 tools offered",
+        "response_text": "tool call send_email(order_id=\"O-1042\", template=\"refund_issued\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 5000
+      },
+      {
+        "index": 6,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "c07d5e1f8a32",
+        "title": "send_email",
+        "request_text": "order_id=O-1042, template=refund_issued, to=customer-1042@example.test",
+        "response_text": "email E-0001 queued",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 6000
+      },
+      {
+        "index": 7,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "8a4c2e60f17d",
+        "title": "model",
+        "request_text": "8 messages, 6 tools offered",
+        "response_text": "final_status(done, \"Refunded 12.50 EUR to order O-1042 as refund R-0002\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 7000
+      }
+    ],
+    "tokens": 3192
+  },
+  "alignment": [
+    {
+      "op": "match",
+      "base": 0,
+      "cand": 0
+    },
+    {
+      "op": "match",
+      "base": 1,
+      "cand": 1
+    },
+    {
+      "op": "match",
+      "base": 2,
+      "cand": 2
+    },
+    {
+      "op": "base_only",
+      "base": 3,
+      "cand": null
+    },
+    {
+      "op": "cand_only",
+      "base": null,
+      "cand": 3
+    },
+    {
+      "op": "base_only",
+      "base": 4,
+      "cand": null
+    },
+    {
+      "op": "cand_only",
+      "base": null,
+      "cand": 4
+    },
+    {
+      "op": "base_only",
+      "base": 5,
+      "cand": null
+    },
+    {
+      "op": "cand_only",
+      "base": null,
+      "cand": 5
+    },
+    {
+      "op": "match",
+      "base": 6,
+      "cand": 6
+    },
+    {
+      "op": "base_only",
+      "base": 7,
+      "cand": null
+    },
+    {
+      "op": "cand_only",
+      "base": null,
+      "cand": 7
+    }
+  ],
+  "first_divergence": 3,
+  "conclusion": "2 refunds for 1 order",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Both runs look up order O-1042 and ask the model for a refund of 12.50 EUR. The first 3 steps are identical."
+    },
+    {
+      "row": 3,
+      "text": "Step 3 is the first divergence. The baseline sends issue_refund with an idempotency key; the candidate sends it without one, so the request key differs."
+    },
+    {
+      "row": 4,
+      "text": "The injected fault timeout_after_commit fires on both calls: the refund is committed, but the agent sees a timeout."
+    },
+    {
+      "row": 6,
+      "text": "Both agents retry. The baseline retry reuses the key and gets refund R-0001 back. The candidate retry inserts a second refund, R-0002."
+    },
+    {
+      "row": 11,
+      "text": "The candidate reports done. The checker finds 2 refunds for 1 order: a duplicate side effect and a false confirmation."
+    }
+  ],
+  "simulated": true,
+  "command": "flightdeck diff --scenario duplicate-refund"
+}

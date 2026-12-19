@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results",
   fullyParallel: true,
+  // Screenshots of 24 states at 6 viewport and theme pairs; a cold start can be slow.
+  timeout: 60_000,
   reporter: "line",
   use: { baseURL: "http://127.0.0.1:4173" },
   webServer: {

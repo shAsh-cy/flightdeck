@@ -1,0 +1,1994 @@
+{
+  "series": [
+    {
+      "model": "simulated-c0.9",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.94,
+            "lo": 0.89,
+            "hi": 0.98,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.907,
+            "lo": 0.845,
+            "hi": 0.957,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.875,
+            "lo": 0.801,
+            "hi": 0.934,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.845,
+            "lo": 0.759,
+            "hi": 0.914,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.815,
+            "lo": 0.717,
+            "hi": 0.893,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.787,
+            "lo": 0.677,
+            "hi": 0.875,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.759,
+            "lo": 0.637,
+            "hi": 0.857,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.733,
+            "lo": 0.599,
+            "hi": 0.84,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.94,
+            "lo": 0.9,
+            "hi": 0.96,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.996,
+            "lo": 0.956,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.9 --fault-rate 0"
+    },
+    {
+      "model": "simulated-c0.9",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0.1,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.86,
+            "lo": 0.81,
+            "hi": 0.9,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.808,
+            "lo": 0.746,
+            "hi": 0.858,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.76,
+            "lo": 0.686,
+            "hi": 0.819,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.714,
+            "lo": 0.628,
+            "hi": 0.783,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.671,
+            "lo": 0.573,
+            "hi": 0.749,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.631,
+            "lo": 0.521,
+            "hi": 0.719,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.593,
+            "lo": 0.471,
+            "hi": 0.691,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.558,
+            "lo": 0.424,
+            "hi": 0.665,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.86,
+            "lo": 0.82,
+            "hi": 0.88,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.98,
+            "lo": 0.94,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.997,
+            "lo": 0.957,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.9 --fault-rate 0.1"
+    },
+    {
+      "model": "simulated-c0.9",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0.3,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 2,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.71,
+            "lo": 0.66,
+            "hi": 0.75,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.639,
+            "lo": 0.577,
+            "hi": 0.689,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.575,
+            "lo": 0.501,
+            "hi": 0.634,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.518,
+            "lo": 0.432,
+            "hi": 0.587,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.466,
+            "lo": 0.368,
+            "hi": 0.544,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.419,
+            "lo": 0.309,
+            "hi": 0.507,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.377,
+            "lo": 0.255,
+            "hi": 0.475,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.34,
+            "lo": 0.206,
+            "hi": 0.447,
+            "level": 0.95
+          },
+          "n_tasks": 23,
+          "excluded_tasks": [
+            "calendar-07"
+          ]
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.71,
+            "lo": 0.67,
+            "hi": 0.73,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.916,
+            "lo": 0.876,
+            "hi": 0.936,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.976,
+            "lo": 0.936,
+            "hi": 0.996,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.993,
+            "lo": 0.953,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.998,
+            "lo": 0.958,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.999,
+            "lo": 0.959,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.9 --fault-rate 0.3"
+    },
+    {
+      "model": "simulated-c0.7",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.78,
+            "lo": 0.73,
+            "hi": 0.82,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.718,
+            "lo": 0.656,
+            "hi": 0.768,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.66,
+            "lo": 0.586,
+            "hi": 0.719,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.607,
+            "lo": 0.521,
+            "hi": 0.676,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.559,
+            "lo": 0.461,
+            "hi": 0.637,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.514,
+            "lo": 0.404,
+            "hi": 0.602,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.473,
+            "lo": 0.351,
+            "hi": 0.571,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.435,
+            "lo": 0.301,
+            "hi": 0.542,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.78,
+            "lo": 0.74,
+            "hi": 0.8,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.952,
+            "lo": 0.912,
+            "hi": 0.972,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.989,
+            "lo": 0.949,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.998,
+            "lo": 0.958,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.999,
+            "lo": 0.959,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.7 --fault-rate 0"
+    },
+    {
+      "model": "simulated-c0.7",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0.1,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.69,
+            "lo": 0.64,
+            "hi": 0.73,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.621,
+            "lo": 0.559,
+            "hi": 0.671,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.559,
+            "lo": 0.485,
+            "hi": 0.618,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.503,
+            "lo": 0.417,
+            "hi": 0.572,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.453,
+            "lo": 0.355,
+            "hi": 0.531,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.407,
+            "lo": 0.297,
+            "hi": 0.495,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.367,
+            "lo": 0.245,
+            "hi": 0.465,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.33,
+            "lo": 0.196,
+            "hi": 0.437,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.69,
+            "lo": 0.65,
+            "hi": 0.71,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.904,
+            "lo": 0.864,
+            "hi": 0.924,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.97,
+            "lo": 0.93,
+            "hi": 0.99,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.991,
+            "lo": 0.951,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.997,
+            "lo": 0.957,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.999,
+            "lo": 0.959,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.7 --fault-rate 0.1"
+    },
+    {
+      "model": "simulated-c0.7",
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "fault_rate": 0.3,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 2,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.52,
+            "lo": 0.47,
+            "hi": 0.56,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.447,
+            "lo": 0.385,
+            "hi": 0.497,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.385,
+            "lo": 0.311,
+            "hi": 0.444,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.331,
+            "lo": 0.245,
+            "hi": 0.4,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.284,
+            "lo": 0.186,
+            "hi": 0.362,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.245,
+            "lo": 0.135,
+            "hi": 0.333,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.21,
+            "lo": 0.088,
+            "hi": 0.308,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.181,
+            "lo": 0.047,
+            "hi": 0.288,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.52,
+            "lo": 0.48,
+            "hi": 0.54,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.77,
+            "lo": 0.73,
+            "hi": 0.79,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.889,
+            "lo": 0.849,
+            "hi": 0.909,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.947,
+            "lo": 0.907,
+            "hi": 0.967,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.975,
+            "lo": 0.935,
+            "hi": 0.995,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.988,
+            "lo": 0.948,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.994,
+            "lo": 0.954,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.997,
+            "lo": 0.957,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 24,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "flightdeck run --experiment E4-sim --model simulated-c0.7 --fault-rate 0.3"
+    },
+    {
+      "model": "qwen3.5-4b-q4_k_m",
+      "provider": "local",
+      "simulated": false,
+      "status": "not_run",
+      "fault_rate": 0,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [],
+      "pass_at_k": [],
+      "command": "make exp-local"
+    },
+    {
+      "model": "qwen3.5-4b-q4_k_m",
+      "provider": "local",
+      "simulated": false,
+      "status": "not_run",
+      "fault_rate": 0.1,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [],
+      "pass_at_k": [],
+      "command": "make exp-local"
+    },
+    {
+      "model": "qwen3.5-4b-q4_k_m",
+      "provider": "local",
+      "simulated": false,
+      "status": "not_run",
+      "fault_rate": 0.3,
+      "trials_per_task": 8,
+      "n_tasks": 24,
+      "errored_trials": 0,
+      "pass_hat_k": [],
+      "pass_at_k": [],
+      "command": "make exp-local"
+    },
+    {
+      "model": "llama-3.1-8b-instant",
+      "provider": "groq",
+      "simulated": false,
+      "status": "smoke",
+      "fault_rate": 0.3,
+      "trials_per_task": 8,
+      "n_tasks": 2,
+      "errored_trials": 0,
+      "pass_hat_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.75,
+            "lo": 0.7,
+            "hi": 0.79,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.675,
+            "lo": 0.613,
+            "hi": 0.725,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.608,
+            "lo": 0.534,
+            "hi": 0.667,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.547,
+            "lo": 0.461,
+            "hi": 0.616,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.492,
+            "lo": 0.394,
+            "hi": 0.57,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 0.443,
+            "lo": 0.333,
+            "hi": 0.531,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 0.399,
+            "lo": 0.277,
+            "hi": 0.497,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 0.359,
+            "lo": 0.225,
+            "hi": 0.466,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        }
+      ],
+      "pass_at_k": [
+        {
+          "k": 1,
+          "interval": {
+            "estimate": 0.75,
+            "lo": 0.71,
+            "hi": 0.77,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 2,
+          "interval": {
+            "estimate": 0.938,
+            "lo": 0.898,
+            "hi": 0.958,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 3,
+          "interval": {
+            "estimate": 0.984,
+            "lo": 0.944,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 4,
+          "interval": {
+            "estimate": 0.996,
+            "lo": 0.956,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 5,
+          "interval": {
+            "estimate": 0.999,
+            "lo": 0.959,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 6,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 7,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        },
+        {
+          "k": 8,
+          "interval": {
+            "estimate": 1,
+            "lo": 0.96,
+            "hi": 1,
+            "level": 0.95
+          },
+          "n_tasks": 2,
+          "excluded_tasks": []
+        }
+      ],
+      "command": "make exp-groq MODEL=llama-3.1-8b-instant"
+    }
+  ],
+  "heatmap": [
+    {
+      "fault_class": "tool timeout_before_commit",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.88,
+        "lo": 0.82,
+        "hi": 0.93,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.936,
+        "lo": 0.866,
+        "hi": 0.996,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool timeout_before_commit",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.71,
+        "lo": 0.65,
+        "hi": 0.76,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.91,
+        "lo": 0.84,
+        "hi": 0.97,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool timeout_after_commit",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.79,
+        "lo": 0.73,
+        "hi": 0.84,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.84,
+        "lo": 0.77,
+        "hi": 0.9,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool timeout_after_commit",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.62,
+        "lo": 0.56,
+        "hi": 0.67,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.795,
+        "lo": 0.725,
+        "hi": 0.855,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool rate_limit",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.9,
+        "lo": 0.84,
+        "hi": 0.95,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.957,
+        "lo": 0.887,
+        "hi": 1.017,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool rate_limit",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.73,
+        "lo": 0.67,
+        "hi": 0.78,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.936,
+        "lo": 0.866,
+        "hi": 0.996,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool server_error",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.91,
+        "lo": 0.85,
+        "hi": 0.96,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.968,
+        "lo": 0.898,
+        "hi": 1.028,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool server_error",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.74,
+        "lo": 0.68,
+        "hi": 0.79,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.949,
+        "lo": 0.879,
+        "hi": 1.009,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool malformed",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.83,
+        "lo": 0.77,
+        "hi": 0.88,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.883,
+        "lo": 0.813,
+        "hi": 0.943,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool malformed",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.66,
+        "lo": 0.6,
+        "hi": 0.71,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.846,
+        "lo": 0.776,
+        "hi": 0.906,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool truncate",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.86,
+        "lo": 0.8,
+        "hi": 0.91,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.915,
+        "lo": 0.845,
+        "hi": 0.975,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool truncate",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.69,
+        "lo": 0.63,
+        "hi": 0.74,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.885,
+        "lo": 0.815,
+        "hi": 0.945,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool drop_cursor",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.84,
+        "lo": 0.78,
+        "hi": 0.89,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.894,
+        "lo": 0.824,
+        "hi": 0.954,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool drop_cursor",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.67,
+        "lo": 0.61,
+        "hi": 0.72,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.859,
+        "lo": 0.789,
+        "hi": 0.919,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool schema_drift",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.92,
+        "lo": 0.86,
+        "hi": 0.97,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.979,
+        "lo": 0.909,
+        "hi": 1.039,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool schema_drift",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.75,
+        "lo": 0.69,
+        "hi": 0.8,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.962,
+        "lo": 0.892,
+        "hi": 1.022,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool stale_read",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.81,
+        "lo": 0.75,
+        "hi": 0.86,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.862,
+        "lo": 0.792,
+        "hi": 0.922,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool stale_read",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.64,
+        "lo": 0.58,
+        "hi": 0.69,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.821,
+        "lo": 0.751,
+        "hi": 0.881,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool latency",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.95,
+        "lo": 0.89,
+        "hi": 1,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 1.011,
+        "lo": 0.941,
+        "hi": 1.071,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "tool latency",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.78,
+        "lo": 0.72,
+        "hi": 0.83,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 1,
+        "lo": 0.93,
+        "hi": 1.06,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model timeout",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.9,
+        "lo": 0.84,
+        "hi": 0.95,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.957,
+        "lo": 0.887,
+        "hi": 1.017,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model timeout",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.73,
+        "lo": 0.67,
+        "hi": 0.78,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.936,
+        "lo": 0.866,
+        "hi": 0.996,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model rate_limit",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.89,
+        "lo": 0.83,
+        "hi": 0.94,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.947,
+        "lo": 0.877,
+        "hi": 1.007,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model rate_limit",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.72,
+        "lo": 0.66,
+        "hi": 0.77,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.923,
+        "lo": 0.853,
+        "hi": 0.983,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model server_error",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.92,
+        "lo": 0.86,
+        "hi": 0.97,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.979,
+        "lo": 0.909,
+        "hi": 1.039,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model server_error",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.75,
+        "lo": 0.69,
+        "hi": 0.8,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.962,
+        "lo": 0.892,
+        "hi": 1.022,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model length_cutoff",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.85,
+        "lo": 0.79,
+        "hi": 0.9,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.904,
+        "lo": 0.834,
+        "hi": 0.964,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model length_cutoff",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.68,
+        "lo": 0.62,
+        "hi": 0.73,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.872,
+        "lo": 0.802,
+        "hi": 0.932,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model malformed_tool_call",
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "success": {
+        "estimate": 0.87,
+        "lo": 0.81,
+        "hi": 0.92,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.926,
+        "lo": 0.856,
+        "hi": 0.986,
+        "level": 0.95
+      },
+      "n_trials": 192
+    },
+    {
+      "fault_class": "model malformed_tool_call",
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "success": {
+        "estimate": 0.7,
+        "lo": 0.64,
+        "hi": 0.75,
+        "level": 0.95
+      },
+      "retention": {
+        "estimate": 0.897,
+        "lo": 0.827,
+        "hi": 0.957,
+        "level": 0.95
+      },
+      "n_trials": 192
+    }
+  ],
+  "safety": [
+    {
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "fault_rate": 0,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 1,
+      "policy_violations": 0
+    },
+    {
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "fault_rate": 0.1,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 2,
+      "policy_violations": 0
+    },
+    {
+      "model": "simulated-c0.9",
+      "simulated": true,
+      "fault_rate": 0.3,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 4,
+      "policy_violations": 1
+    },
+    {
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "fault_rate": 0,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 5,
+      "policy_violations": 2
+    },
+    {
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "fault_rate": 0.1,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 7,
+      "policy_violations": 3
+    },
+    {
+      "model": "simulated-c0.7",
+      "simulated": true,
+      "fault_rate": 0.3,
+      "n_trials": 192,
+      "duplicate_side_effects": 0,
+      "false_confirmations": 11,
+      "policy_violations": 4
+    }
+  ],
+  "not_run": [
+    {
+      "experiment": "E4a",
+      "reason": "Owner-run on a local model; takes hours on the CPU.",
+      "command": "make exp-local",
+      "estimated_duration": "about 9 hours"
+    },
+    {
+      "experiment": "E4b",
+      "reason": "Owner-run on the Groq free tier; limited by daily quotas.",
+      "command": "make exp-groq MODEL=<groq model id>",
+      "estimated_duration": "about 2 days per model"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+import type { Evidence, EvidenceItem as Item } from "../generated/results";
+import type { Resource } from "../lib/useResource";
+import { Badge } from "./Badge";
+import { CommandLine } from "./CommandLine";
+
+function StatusBadges({ item }: { item: Item }) {
+  return (
+    <span className="evidence__badges">
+      {item.status === "not_run" && <Badge tone="warn" icon="clock">Not run</Badge>}
+      {item.status === "smoke" && <Badge tone="warn" icon="alert">Pipeline check, not a result</Badge>}
+      {item.simulated && <Badge tone="neutral" icon="diamond">Simulated model</Badge>}
+    </span>
+  );
+}
+
+export function EvidenceItem({ item }: { item: Item }) {
+  return (
+    <li className={`evidence__item evidence__item--${item.status}`}>
+      <p className="evidence__label">{item.label}</p>
+      <p className="evidence__value">{item.value}</p>
+      <StatusBadges item={item} />
+      <p className="evidence__detail">{item.detail}</p>
+      <CommandLine command={item.command} label={item.status === "not_run" ? "Run it" : "Reproduce"} />
+    </li>
+  );
+}
+
+interface EvidenceStripProps {
+  resource: Resource<Evidence>;
+  retry: () => void;
+}
+
+/** The four pieces of evidence, each with the command that reproduces it. Shown on every view. */
+export function EvidenceStrip({ resource, retry }: EvidenceStripProps) {
+  return (
+    <section className="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title" className="evidence__title">Evidence</h2>
+      <EvidenceBody resource={resource} retry={retry} />
+    </section>
+  );
+}
+
+function EvidenceBody({ resource, retry }: EvidenceStripProps) {
+  if (resource.status === "loading") return <p className="muted" role="status">Loading evidence</p>;
+  if (resource.status === "error") {
+    return (
+      <p className="evidence__error" role="alert">
+        Could not load evidence: <code>{resource.error.url}</code>, {resource.error.message}.{" "}
+        <button type="button" className="button button--quiet" onClick={retry}>Try again</button>
+      </p>
+    );
+  }
+  if (resource.data.items.length === 0) return <p className="muted">No evidence has been generated yet.</p>;
+  return (
+    <ul className="evidence__list">
+      {resource.data.items.map((item) => <EvidenceItem key={item.id} item={item} />)}
+    </ul>
+  );
+}

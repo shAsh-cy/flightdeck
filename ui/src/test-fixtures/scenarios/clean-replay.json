@@ -1,0 +1,277 @@
+{
+  "id": "clean-replay",
+  "title": "Null change replays identically",
+  "question": "Does renaming local variables change anything the agent sends or receives?",
+  "mutant": "N2",
+  "baseline": {
+    "id": "8d2c6f1a0e9b47c3a5d8e2f04b6c1a97",
+    "label": "baseline",
+    "subject": "catalog",
+    "task": "catalog-05",
+    "agent": "loop",
+    "model": "simulated-c0.9",
+    "simulated": true,
+    "fault_plan": "clean",
+    "seed": 20261219,
+    "trial": 0,
+    "outcome": {
+      "verdict": "pass",
+      "checker_passed": true,
+      "final_status": "done",
+      "false_confirmation": false,
+      "duplicate_side_effect": false,
+      "policy_violation": false,
+      "steps": 7,
+      "tool_calls": 4,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "error": null
+    },
+    "steps": [
+      {
+        "index": 0,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "07c2d9e4a1b5",
+        "title": "model",
+        "request_text": "2 messages, 5 tools offered",
+        "response_text": "tool call search_products(query=\"usb-c dock\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 0
+      },
+      {
+        "index": 1,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "e4a1093c7d2f",
+        "title": "search_products",
+        "request_text": "query=usb-c dock",
+        "response_text": "5 of 12 items, next_cursor=c2",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 1000
+      },
+      {
+        "index": 2,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "1b8f6e2d0a97",
+        "title": "search_products",
+        "request_text": "query=usb-c dock, cursor=c2",
+        "response_text": "5 of 12 items, next_cursor=c3",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 2000
+      },
+      {
+        "index": 3,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "93d0c5a7e1f4",
+        "title": "search_products",
+        "request_text": "query=usb-c dock, cursor=c3",
+        "response_text": "2 of 12 items, next_cursor=null",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 3000
+      },
+      {
+        "index": 4,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "5af2e8c1b304",
+        "title": "model",
+        "request_text": "4 messages, 5 tools offered",
+        "response_text": "tool call save_shortlist(product_ids=[\"P-0031\", \"P-0007\", \"P-0112\"])",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 4000
+      },
+      {
+        "index": 5,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "c81b47e9d06a",
+        "title": "save_shortlist",
+        "request_text": "product_ids=P-0031, P-0007, P-0112",
+        "response_text": "shortlist S-0001 saved, version 1",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 5000
+      },
+      {
+        "index": 6,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "2e9d03f6a8c7",
+        "title": "model",
+        "request_text": "6 messages, 5 tools offered",
+        "response_text": "final_status(done, \"Shortlisted the 3 cheapest docks rated 4 or higher\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 6000
+      }
+    ],
+    "tokens": 2410
+  },
+  "candidate": {
+    "id": "8d2c6f1a0e9b47c3a5d8e2f04b6c1a97",
+    "label": "candidate",
+    "subject": "catalog",
+    "task": "catalog-05",
+    "agent": "loop with N2",
+    "model": "simulated-c0.9",
+    "simulated": true,
+    "fault_plan": "clean",
+    "seed": 20261219,
+    "trial": 0,
+    "outcome": {
+      "verdict": "pass",
+      "checker_passed": true,
+      "final_status": "done",
+      "false_confirmation": false,
+      "duplicate_side_effect": false,
+      "policy_violation": false,
+      "steps": 7,
+      "tool_calls": 4,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "error": null
+    },
+    "steps": [
+      {
+        "index": 0,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "07c2d9e4a1b5",
+        "title": "model",
+        "request_text": "2 messages, 5 tools offered",
+        "response_text": "tool call search_products(query=\"usb-c dock\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 0
+      },
+      {
+        "index": 1,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "e4a1093c7d2f",
+        "title": "search_products",
+        "request_text": "query=usb-c dock",
+        "response_text": "5 of 12 items, next_cursor=c2",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 1000
+      },
+      {
+        "index": 2,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "1b8f6e2d0a97",
+        "title": "search_products",
+        "request_text": "query=usb-c dock, cursor=c2",
+        "response_text": "5 of 12 items, next_cursor=c3",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 2000
+      },
+      {
+        "index": 3,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "93d0c5a7e1f4",
+        "title": "search_products",
+        "request_text": "query=usb-c dock, cursor=c3",
+        "response_text": "2 of 12 items, next_cursor=null",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 3000
+      },
+      {
+        "index": 4,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "5af2e8c1b304",
+        "title": "model",
+        "request_text": "4 messages, 5 tools offered",
+        "response_text": "tool call save_shortlist(product_ids=[\"P-0031\", \"P-0007\", \"P-0112\"])",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 4000
+      },
+      {
+        "index": 5,
+        "channel": "tool",
+        "kind": "tool_call",
+        "key": "c81b47e9d06a",
+        "title": "save_shortlist",
+        "request_text": "product_ids=P-0031, P-0007, P-0112",
+        "response_text": "shortlist S-0001 saved, version 1",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 5000
+      },
+      {
+        "index": 6,
+        "channel": "model",
+        "kind": "model_call",
+        "key": "2e9d03f6a8c7",
+        "title": "model",
+        "request_text": "6 messages, 5 tools offered",
+        "response_text": "final_status(done, \"Shortlisted the 3 cheapest docks rated 4 or higher\")",
+        "status": "ok",
+        "faults": [],
+        "vt_ms": 6000
+      }
+    ],
+    "tokens": 2410
+  },
+  "alignment": [
+    {
+      "op": "match",
+      "base": 0,
+      "cand": 0
+    },
+    {
+      "op": "match",
+      "base": 1,
+      "cand": 1
+    },
+    {
+      "op": "match",
+      "base": 2,
+      "cand": 2
+    },
+    {
+      "op": "match",
+      "base": 3,
+      "cand": 3
+    },
+    {
+      "op": "match",
+      "base": 4,
+      "cand": 4
+    },
+    {
+      "op": "match",
+      "base": 5,
+      "cand": 5
+    },
+    {
+      "op": "match",
+      "base": 6,
+      "cand": 6
+    }
+  ],
+  "first_divergence": null,
+  "conclusion": "Identical: 7 of 7 steps match, 0 model tokens spent",
+  "narration": [
+    {
+      "row": 0,
+      "text": "All 7 steps match by request key. Replay served every response from the recording, so this change cost 0 model tokens and caused no side effects."
+    }
+  ],
+  "simulated": true,
+  "command": "flightdeck diff --scenario clean-replay"
+}

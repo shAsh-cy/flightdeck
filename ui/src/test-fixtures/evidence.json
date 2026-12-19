@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "replay-fidelity",
+      "label": "Replay fidelity",
+      "value": "744 of 744",
+      "detail": "Recorded trajectories replayed with the same hash chain, final state and verdict, at 0 model tokens.",
+      "command": "flightdeck replay --corpus sim --all --json",
+      "source": "results/replay-fidelity.json",
+      "status": "measured",
+      "simulated": true
+    },
+    {
+      "id": "gate-teeth",
+      "label": "Mutants detected",
+      "value": "14 of 15",
+      "detail": "Sequential gate with impact selection, 0 false alarms on 5 null changes, 0 masked changes.",
+      "command": "make mutants",
+      "source": "results/mutants-tier1.json",
+      "status": "measured",
+      "simulated": true
+    },
+    {
+      "id": "sprt-validity",
+      "label": "Type I error within alpha",
+      "value": "18 of 18 cells",
+      "detail": "Truncated SPRT on discordant pairs, 100,000 simulated streams per cell.",
+      "command": "make stats-validate",
+      "source": "results/stats-validation.json",
+      "status": "measured",
+      "simulated": false
+    },
+    {
+      "id": "reliability-local",
+      "label": "pass^8 on a local model",
+      "value": "not run",
+      "detail": "Owner-run experiment E4a: 24 tasks, 3 fault rates, 8 trials each.",
+      "command": "make exp-local",
+      "source": "results/reliability-local.json",
+      "status": "not_run",
+      "simulated": false
+    }
+  ]
+}

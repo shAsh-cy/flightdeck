@@ -1,0 +1,79 @@
+import type { ReactNode } from "react";
+import type { LoadError } from "../lib/load";
+import { CommandLine } from "./CommandLine";
+import { Icon, type IconName } from "./Icon";
+
+type PanelKind = "loading" | "empty" | "error" | "not-run" | "notice";
+
+const ICONS: Record<PanelKind, IconName> = {
+  loading: "clock",
+  empty: "circle",
+  error: "alert",
+  "not-run": "clock",
+  notice: "alert",
+};
+
+interface StatePanelProps {
+  kind: PanelKind;
+  title: string;
+  children?: ReactNode;
+  command?: string | undefined;
+  commandLabel?: string | undefined;
+  action?: ReactNode;
+}
+
+/** One designed state of a view: loading, empty, error, not run, or a notice. */
+export function StatePanel({ kind, title, children, command, commandLabel, action }: StatePanelProps) {
+  const role = kind === "error" ? "alert" : kind === "loading" ? "status" : undefined;
+  return (
+    <div className={`state state--${kind}`} role={role}>
+      <Icon name={ICONS[kind]} />
+      <div className="state__body">
+        <p className="state__title">{title}</p>
+        {children !== undefined && <div className="state__detail">{children}</div>}
+        {command !== undefined && <CommandLine command={command} label={commandLabel} />}
+        {action}
+      </div>
+    </div>
+  );
+}
+
+export function LoadingPanel({ what }: { what: string }) {
+  return (
+    <StatePanel kind="loading" title={`Loading ${what}`}>
+      <div className="skeleton" aria-hidden="true">
+        <span className="skeleton__bar" />
+        <span className="skeleton__bar skeleton__bar--short" />
+        <span className="skeleton__bar" />
+      </div>
+    </StatePanel>
+  );
+}
+
+interface ErrorPanelProps {
+  what: string;
+  error: LoadError;
+  retry: () => void;
+  regenerate: string;
+}
+
+export function ErrorPanel({ what, error, retry, regenerate }: ErrorPanelProps) {
+  const fetchFailed = error.kind === "fetch";
+  return (
+    <StatePanel
+      kind="error"
+      title={fetchFailed ? `Could not load ${what}` : `The ${what} data is not valid`}
+      command={regenerate}
+      commandLabel="Regenerate"
+      action={
+        <button type="button" className="button" onClick={retry}>
+          Try again
+        </button>
+      }
+    >
+      <p>
+        <code>{error.url}</code>: {error.message}.
+      </p>
+    </StatePanel>
+  );
+}

@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { Scenario } from "../../generated/results";
+import { visualRows } from "../../lib/alignment";
+import { directionOf, ignoreShortcut } from "../../lib/keys";
+import { prefersReducedMotion } from "../../lib/theme";
+import { HeroHead } from "./HeroHead";
+import { LaneHead } from "./LaneHead";
+import { VisualRowView, type LaneContext } from "./Lanes";
+import { Narration } from "./Narration";
+import { goToStep, initialSelection, selectRow, stepSelection, type Selection } from "./selection";
+
+/** Scrolls the lanes, and only the lanes, so the selected row is visible. */
+function scrollRowIntoView(container: HTMLElement | null, row: number | null): void {
+  if (container === null || row === null) return;
+  const element = container.querySelector(`[data-rows~="${String(row)}"]`);
+  if (element === null) return;
+  const box = container.getBoundingClientRect();
+  const target = element.getBoundingClientRect();
+  const delta = target.top < box.top ? target.top - box.top - 48 : target.bottom > box.bottom ? target.bottom - box.bottom + 16 : 0;
+  if (delta !== 0 && typeof container.scrollBy === "function") {
+    container.scrollBy({ top: delta, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+}
+
+function useNarrationKeys(scenario: Scenario, setSelection: (update: (s: Selection) => Selection) => void): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const direction = directionOf(event.key);
+      if (direction === null || ignoreShortcut(event)) return;
+      event.preventDefault();
+      setSelection((s) => stepSelection(scenario, s, direction));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [scenario, setSelection]);
+}
+
+function useRunToggle(): [ReadonlySet<number>, (first: number) => void] {
+  const [runs, setRuns] = useState<ReadonlySet<number>>(() => new Set());
+  const toggle = (first: number) => {
+    setRuns((current) => {
+      const next = new Set(current);
+      if (!next.delete(first)) next.add(first);
+      return next;
+    });
+  };
+  return [runs, toggle];
+}
+
+function useScrollToRow(ref: RefObject<HTMLDivElement | null>, row: number | null): void {
+  useEffect(() => {
+    scrollRowIntoView(ref.current, row);
+  }, [ref, row]);
+}
+
+/** The hero: one scenario, its aligned lanes, the conclusion and the walkthrough. */
+export function ScenarioDiff({ scenario, notice }: { scenario: Scenario; notice: string }) {
+  const [selection, setSelection] = useState(() => initialSelection(scenario));
+  const [expandedRuns, toggleRun] = useRunToggle();
+  const lanesRef = useRef<HTMLDivElement>(null);
+  useNarrationKeys(scenario, setSelection);
+  useScrollToRow(lanesRef, selection.row);
+  const ctx: LaneContext = {
+    scenario,
+    selected: selection.row,
+    onSelect: (row) => {
+      setSelection((s) => (s.row === row ? { ...s, row: null } : selectRow(scenario, s, row)));
+    },
+    expandedRuns,
+    onToggleRun: toggleRun,
+  };
+  return (
+    <section className="hero" aria-labelledby="hero-question">
+      <HeroHead scenario={scenario} notice={notice} />
+      <div className="hero__body">
+        <div className="lanes" ref={lanesRef} role="region" tabIndex={0} aria-label="Aligned steps, baseline and candidate">
+          <div className="lanes__head">
+            <span className="gutter" aria-hidden="true" />
+            <LaneHead lane="Baseline" trajectory={scenario.baseline} />
+            <LaneHead lane="Candidate" trajectory={scenario.candidate} />
+          </div>
+          <ol className="lanes__rows">
+            {visualRows(scenario.alignment).map((visual, i) => <VisualRowView key={i} ctx={ctx} visual={visual} />)}
+          </ol>
+        </div>
+        <Narration steps={scenario.narration} current={selection.step} onGo={(step) => { setSelection((s) => goToStep(scenario, step, s)); }} />
+      </div>
+    </section>
+  );
+}
