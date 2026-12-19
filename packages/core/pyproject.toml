@@ -1,0 +1,17 @@
+[project]
+name = "flightdeck-core"
+version = "0.1.0"
+description = "Frame types, MCP framing for both protocol eras, transports and the interceptor pipeline."
+requires-python = ">=3.13,<3.14"
+license = "Apache-2.0"
+dependencies = ["msgspec>=0.23"]
+
+[project.optional-dependencies]
+sdk = ["mcp>=2.4"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flightdeck_core"]

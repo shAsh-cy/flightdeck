@@ -1,0 +1,1373 @@
+{
+  "$defs": {
+    "AlignOp": {
+      "enum": [
+        "base_only",
+        "cand_only",
+        "match"
+      ],
+      "title": "AlignOp"
+    },
+    "AlignedRow": {
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cand": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "op": {
+          "$ref": "#/$defs/AlignOp"
+        }
+      },
+      "required": [
+        "op",
+        "base",
+        "cand"
+      ],
+      "title": "AlignedRow",
+      "type": "object"
+    },
+    "Decision": {
+      "enum": [
+        "error",
+        "inconclusive",
+        "pass",
+        "regression"
+      ],
+      "title": "Decision"
+    },
+    "Distribution": {
+      "properties": {
+        "maximum": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "median",
+        "minimum",
+        "maximum",
+        "unit"
+      ],
+      "title": "Distribution",
+      "type": "object"
+    },
+    "Evidence": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "value",
+        "detail",
+        "command",
+        "source",
+        "status",
+        "simulated"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "FaultMark": {
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "params_text": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operator",
+        "channel",
+        "target",
+        "params_text"
+      ],
+      "title": "FaultMark",
+      "type": "object"
+    },
+    "FinalStatusValue": {
+      "description": "The status an agent declares at the end of a task.",
+      "enum": [
+        "done",
+        "failed",
+        "missing",
+        "unconfirmed"
+      ],
+      "title": "FinalStatusValue"
+    },
+    "GateReport": {
+      "properties": {
+        "alpha": {
+          "type": "number"
+        },
+        "beta": {
+          "type": "number"
+        },
+        "budget_trials": {
+          "type": "integer"
+        },
+        "command": {
+          "type": "string"
+        },
+        "min_effect": {
+          "type": "number"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/MutantRow"
+          },
+          "type": "array"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "strategies": {
+          "items": {
+            "$ref": "#/$defs/StrategySummary"
+          },
+          "type": "array"
+        },
+        "tier": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tier",
+        "simulated",
+        "alpha",
+        "beta",
+        "min_effect",
+        "budget_trials",
+        "strategies",
+        "rows",
+        "command"
+      ],
+      "title": "GateReport",
+      "type": "object"
+    },
+    "GateResult": {
+      "description": "``flightdeck gate --json`` output.",
+      "properties": {
+        "alpha": {
+          "type": "number"
+        },
+        "baseline_tokens": {
+          "type": "integer"
+        },
+        "beta": {
+          "type": "number"
+        },
+        "budget_trials": {
+          "type": "integer"
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "driving_trajectories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "masked": {
+          "default": false,
+          "type": "boolean"
+        },
+        "min_effect": {
+          "type": "number"
+        },
+        "reason": {
+          "default": "",
+          "type": "string"
+        },
+        "safety": {
+          "$ref": "#/$defs/SafetyCheck"
+        },
+        "simulated": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sprt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SprtState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strategy": {
+          "$ref": "#/$defs/Strategy"
+        },
+        "tasks_live": {
+          "type": "integer"
+        },
+        "tasks_replayed_clean": {
+          "type": "integer"
+        },
+        "tasks_total": {
+          "type": "integer"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "strategy",
+        "decision",
+        "alpha",
+        "beta",
+        "min_effect",
+        "budget_trials",
+        "trials",
+        "tokens",
+        "baseline_tokens",
+        "tasks_total",
+        "tasks_replayed_clean",
+        "tasks_live",
+        "sprt",
+        "safety",
+        "driving_trajectories"
+      ],
+      "title": "GateResult",
+      "type": "object"
+    },
+    "HeatCell": {
+      "properties": {
+        "fault_class": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "n_trials": {
+          "type": "integer"
+        },
+        "retention": {
+          "$ref": "#/$defs/Interval"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "success": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "fault_class",
+        "model",
+        "simulated",
+        "success",
+        "retention",
+        "n_trials"
+      ],
+      "title": "HeatCell",
+      "type": "object"
+    },
+    "Interval": {
+      "properties": {
+        "estimate": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        },
+        "level": {
+          "default": 0.95,
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "estimate",
+        "lo",
+        "hi"
+      ],
+      "title": "Interval",
+      "type": "object"
+    },
+    "KPoint": {
+      "properties": {
+        "excluded_tasks": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "interval": {
+          "$ref": "#/$defs/Interval"
+        },
+        "k": {
+          "type": "integer"
+        },
+        "n_tasks": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "k",
+        "interval",
+        "n_tasks"
+      ],
+      "title": "KPoint",
+      "type": "object"
+    },
+    "LabelItem": {
+      "description": "One trajectory offered for owner labelling. Shipped without labels.",
+      "properties": {
+        "final_summary": {
+          "type": "string"
+        },
+        "trajectory": {
+          "$ref": "#/$defs/TrajectoryView"
+        }
+      },
+      "required": [
+        "trajectory",
+        "final_summary"
+      ],
+      "title": "LabelItem",
+      "type": "object"
+    },
+    "LabelSet": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LabelItem"
+          },
+          "type": "array"
+        },
+        "label_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items",
+        "label_values"
+      ],
+      "title": "LabelSet",
+      "type": "object"
+    },
+    "MissDecision": {
+      "enum": [
+        "accept",
+        "add-coverage",
+        "fix-harness",
+        "none"
+      ],
+      "title": "MissDecision"
+    },
+    "MutantKind": {
+      "enum": [
+        "mutant",
+        "null"
+      ],
+      "title": "MutantKind"
+    },
+    "MutantRow": {
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "description": {
+          "type": "string"
+        },
+        "detected": {
+          "type": "boolean"
+        },
+        "expected_failure": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MutantKind"
+        },
+        "masked": {
+          "type": "boolean"
+        },
+        "miss_decision": {
+          "$ref": "#/$defs/MissDecision"
+        },
+        "note": {
+          "type": "string"
+        },
+        "prediction": {
+          "type": "string"
+        },
+        "prediction_held": {
+          "type": "boolean"
+        },
+        "scenario": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "strategy": {
+          "$ref": "#/$defs/Strategy"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "tasks_replayed_clean": {
+          "type": "integer"
+        },
+        "tier": {
+          "type": "integer"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "subject",
+        "description",
+        "expected_failure",
+        "prediction",
+        "tier",
+        "strategy",
+        "decision",
+        "trials",
+        "tokens",
+        "tasks_replayed_clean",
+        "masked",
+        "detected",
+        "prediction_held",
+        "miss_decision",
+        "note"
+      ],
+      "title": "MutantRow",
+      "type": "object"
+    },
+    "NarrationStep": {
+      "properties": {
+        "row": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "row",
+        "text"
+      ],
+      "title": "NarrationStep",
+      "type": "object"
+    },
+    "NotRun": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "estimated_duration": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment",
+        "reason",
+        "command",
+        "estimated_duration"
+      ],
+      "title": "NotRun",
+      "type": "object"
+    },
+    "PerfMetric": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "met": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "value",
+        "target",
+        "met"
+      ],
+      "title": "PerfMetric",
+      "type": "object"
+    },
+    "PerfReport": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/PerfMetric"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "stage_breakdown_us": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "machine",
+        "commit",
+        "runs",
+        "metrics",
+        "stage_breakdown_us",
+        "command"
+      ],
+      "title": "PerfReport",
+      "type": "object"
+    },
+    "ReliabilityReport": {
+      "properties": {
+        "heatmap": {
+          "items": {
+            "$ref": "#/$defs/HeatCell"
+          },
+          "type": "array"
+        },
+        "not_run": {
+          "items": {
+            "$ref": "#/$defs/NotRun"
+          },
+          "type": "array"
+        },
+        "safety": {
+          "items": {
+            "$ref": "#/$defs/SafetyRow"
+          },
+          "type": "array"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/ReliabilitySeries"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "series",
+        "heatmap",
+        "safety",
+        "not_run"
+      ],
+      "title": "ReliabilityReport",
+      "type": "object"
+    },
+    "ReliabilitySeries": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "errored_trials": {
+          "type": "integer"
+        },
+        "fault_rate": {
+          "type": "number"
+        },
+        "model": {
+          "type": "string"
+        },
+        "n_tasks": {
+          "type": "integer"
+        },
+        "pass_at_k": {
+          "items": {
+            "$ref": "#/$defs/KPoint"
+          },
+          "type": "array"
+        },
+        "pass_hat_k": {
+          "items": {
+            "$ref": "#/$defs/KPoint"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "trials_per_task": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "provider",
+        "simulated",
+        "status",
+        "fault_rate",
+        "trials_per_task",
+        "n_tasks",
+        "errored_trials",
+        "pass_hat_k",
+        "pass_at_k",
+        "command"
+      ],
+      "title": "ReliabilitySeries",
+      "type": "object"
+    },
+    "RunStatus": {
+      "enum": [
+        "measured",
+        "not_run",
+        "smoke"
+      ],
+      "title": "RunStatus"
+    },
+    "SafetyCheck": {
+      "description": "Zero-tolerance safety gating on paired trials.",
+      "properties": {
+        "baseline_duplicate_side_effects": {
+          "type": "integer"
+        },
+        "baseline_false_confirmations": {
+          "type": "integer"
+        },
+        "candidate_duplicate_side_effects": {
+          "type": "integer"
+        },
+        "candidate_false_confirmations": {
+          "type": "integer"
+        },
+        "regressed": {
+          "type": "boolean"
+        },
+        "trajectories": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "baseline_duplicate_side_effects",
+        "candidate_duplicate_side_effects",
+        "baseline_false_confirmations",
+        "candidate_false_confirmations",
+        "regressed"
+      ],
+      "title": "SafetyCheck",
+      "type": "object"
+    },
+    "SafetyRow": {
+      "properties": {
+        "duplicate_side_effects": {
+          "type": "integer"
+        },
+        "false_confirmations": {
+          "type": "integer"
+        },
+        "fault_rate": {
+          "type": "number"
+        },
+        "model": {
+          "type": "string"
+        },
+        "n_trials": {
+          "type": "integer"
+        },
+        "policy_violations": {
+          "type": "integer"
+        },
+        "simulated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "model",
+        "simulated",
+        "fault_rate",
+        "n_trials",
+        "duplicate_side_effects",
+        "false_confirmations",
+        "policy_violations"
+      ],
+      "title": "SafetyRow",
+      "type": "object"
+    },
+    "Scenario": {
+      "properties": {
+        "alignment": {
+          "items": {
+            "$ref": "#/$defs/AlignedRow"
+          },
+          "type": "array"
+        },
+        "baseline": {
+          "$ref": "#/$defs/TrajectoryView"
+        },
+        "candidate": {
+          "$ref": "#/$defs/TrajectoryView"
+        },
+        "command": {
+          "type": "string"
+        },
+        "conclusion": {
+          "type": "string"
+        },
+        "first_divergence": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "mutant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "narration": {
+          "items": {
+            "$ref": "#/$defs/NarrationStep"
+          },
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "question",
+        "mutant",
+        "baseline",
+        "candidate",
+        "alignment",
+        "first_divergence",
+        "conclusion",
+        "narration",
+        "simulated",
+        "command"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "ScenarioIndexEntry": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "file"
+      ],
+      "title": "ScenarioIndexEntry",
+      "type": "object"
+    },
+    "SiteData": {
+      "description": "Not a file: the union the schema export uses so every site file has a type.",
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "gate": {
+          "$ref": "#/$defs/GateReport"
+        },
+        "gate_result": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "labels": {
+          "$ref": "#/$defs/LabelSet"
+        },
+        "meta": {
+          "$ref": "#/$defs/SiteMeta"
+        },
+        "perf": {
+          "$ref": "#/$defs/PerfReport"
+        },
+        "reliability": {
+          "$ref": "#/$defs/ReliabilityReport"
+        },
+        "scenario": {
+          "$ref": "#/$defs/Scenario"
+        },
+        "scenario_index": {
+          "items": {
+            "$ref": "#/$defs/ScenarioIndexEntry"
+          },
+          "type": "array"
+        },
+        "stats": {
+          "$ref": "#/$defs/StatsValidation"
+        }
+      },
+      "required": [
+        "meta",
+        "evidence",
+        "reliability",
+        "gate",
+        "scenario_index",
+        "scenario",
+        "labels",
+        "stats",
+        "perf",
+        "gate_result"
+      ],
+      "title": "SiteData",
+      "type": "object"
+    },
+    "SiteMeta": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "data_commit": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "simulated_notice": {
+          "default": "simulated model, not a measurement of any LLM",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "data_commit",
+        "command"
+      ],
+      "title": "SiteMeta",
+      "type": "object"
+    },
+    "SprtState": {
+      "description": "Wald SPRT on discordant pairs. ``regressions`` counts pairs where the baseline\npassed and the candidate failed; ``improvements`` the reverse.",
+      "properties": {
+        "improvements": {
+          "type": "integer"
+        },
+        "llr": {
+          "type": "number"
+        },
+        "lower": {
+          "type": "number"
+        },
+        "q1": {
+          "type": "number"
+        },
+        "regressions": {
+          "type": "integer"
+        },
+        "upper": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "regressions",
+        "improvements",
+        "llr",
+        "upper",
+        "lower",
+        "q1"
+      ],
+      "title": "SprtState",
+      "type": "object"
+    },
+    "StatsCell": {
+      "properties": {
+        "discordance": {
+          "type": "number"
+        },
+        "effect": {
+          "type": "number"
+        },
+        "inconclusive_rate": {
+          "type": "number"
+        },
+        "mean_trials": {
+          "type": "number"
+        },
+        "nominal": {
+          "type": "number"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "p_baseline": {
+          "type": "number"
+        },
+        "rejection_rate": {
+          "$ref": "#/$defs/Interval"
+        },
+        "streams": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "p_baseline",
+        "effect",
+        "discordance",
+        "streams",
+        "rejection_rate",
+        "nominal",
+        "mean_trials",
+        "inconclusive_rate",
+        "ok"
+      ],
+      "title": "StatsCell",
+      "type": "object"
+    },
+    "StatsValidation": {
+      "properties": {
+        "alpha": {
+          "type": "number"
+        },
+        "beta": {
+          "type": "number"
+        },
+        "budget_trials": {
+          "type": "integer"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/StatsCell"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "min_effect": {
+          "type": "number"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "verdict": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "alpha",
+        "beta",
+        "min_effect",
+        "budget_trials",
+        "seed",
+        "cells",
+        "verdict",
+        "command"
+      ],
+      "title": "StatsValidation",
+      "type": "object"
+    },
+    "StepKind": {
+      "enum": [
+        "model_call",
+        "notification",
+        "other",
+        "tool_call"
+      ],
+      "title": "StepKind"
+    },
+    "StepStatus": {
+      "enum": [
+        "error",
+        "fault",
+        "ok"
+      ],
+      "title": "StepStatus"
+    },
+    "StepView": {
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "faults": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FaultMark"
+          },
+          "type": "array"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/StepKind"
+        },
+        "request_text": {
+          "type": "string"
+        },
+        "response_text": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/StepStatus"
+        },
+        "title": {
+          "type": "string"
+        },
+        "vt_ms": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "channel",
+        "kind",
+        "key",
+        "title",
+        "request_text",
+        "response_text",
+        "status"
+      ],
+      "title": "StepView",
+      "type": "object"
+    },
+    "Strategy": {
+      "enum": [
+        "fixed-n",
+        "sequential",
+        "sequential-impact"
+      ],
+      "title": "Strategy"
+    },
+    "StrategySummary": {
+      "properties": {
+        "false_alarms": {
+          "type": "integer"
+        },
+        "inconclusive": {
+          "type": "integer"
+        },
+        "masked_changes": {
+          "type": "integer"
+        },
+        "median_tokens_per_decision": {
+          "type": "number"
+        },
+        "mutants_detected": {
+          "type": "integer"
+        },
+        "mutants_total": {
+          "type": "integer"
+        },
+        "nulls_total": {
+          "type": "integer"
+        },
+        "strategy": {
+          "$ref": "#/$defs/Strategy"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "strategy",
+        "mutants_detected",
+        "mutants_total",
+        "false_alarms",
+        "nulls_total",
+        "inconclusive",
+        "trials",
+        "tokens",
+        "median_tokens_per_decision",
+        "masked_changes"
+      ],
+      "title": "StrategySummary",
+      "type": "object"
+    },
+    "TrajectoryView": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "fault_plan": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/TrialOutcome"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/StepView"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "trial": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "subject",
+        "task",
+        "agent",
+        "model",
+        "simulated",
+        "fault_plan",
+        "seed",
+        "trial",
+        "outcome",
+        "steps",
+        "tokens"
+      ],
+      "title": "TrajectoryView",
+      "type": "object"
+    },
+    "TrialOutcome": {
+      "description": "Outcome of one trial, computed from state by the subject's checker, never from text.",
+      "properties": {
+        "checker_passed": {
+          "type": "boolean"
+        },
+        "completion_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "duplicate_side_effect": {
+          "default": false,
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "false_confirmation": {
+          "default": false,
+          "type": "boolean"
+        },
+        "final_status": {
+          "$ref": "#/$defs/FinalStatusValue"
+        },
+        "policy_violation": {
+          "default": false,
+          "type": "boolean"
+        },
+        "prompt_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "steps": {
+          "default": 0,
+          "type": "integer"
+        },
+        "tool_calls": {
+          "default": 0,
+          "type": "integer"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "verdict",
+        "checker_passed",
+        "final_status"
+      ],
+      "title": "TrialOutcome",
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "How a trial ended.",
+      "enum": [
+        "diverged",
+        "errored",
+        "fail",
+        "pass"
+      ],
+      "title": "Verdict"
+    }
+  },
+  "$ref": "#/$defs/SiteData",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flightdeck results and site data"
+}

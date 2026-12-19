@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "Channel": {
+      "description": "Which dependency of the agent a frame travels to.",
+      "enum": [
+        "model",
+        "tool"
+      ],
+      "title": "Channel"
+    },
+    "FaultPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:*/-]+$",
+          "type": "string"
+        },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FaultRule"
+          },
+          "type": "array"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "FaultPlan",
+      "type": "object"
+    },
+    "FaultRule": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "operator": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:*/-]+$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "description": "any JSON value"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "period": {
+          "default": 2,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "persistence": {
+          "$ref": "#/$defs/Persistence",
+          "default": "transient"
+        },
+        "probability": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "target": {
+          "default": "*",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:*/-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "operator",
+        "probability"
+      ],
+      "title": "FaultRule",
+      "type": "object"
+    },
+    "Persistence": {
+      "enum": [
+        "intermittent",
+        "permanent",
+        "transient"
+      ],
+      "title": "Persistence"
+    }
+  },
+  "$ref": "#/$defs/FaultPlan",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flightdeck fault plan"
+}

@@ -286,7 +286,7 @@ name = "flightdeck"
 version = "0.1.0"
 source = { editable = "packages/flightdeck" }
 dependencies = [
-    { name = "flightdeck-core" },
+    { name = "flightdeck-core", extra = ["sdk"] },
     { name = "httpx", extra = ["http2"] },
     { name = "msgspec" },
     { name = "numpy" },
@@ -296,7 +296,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "flightdeck-core", editable = "packages/core" },
+    { name = "flightdeck-core", extras = ["sdk"], editable = "packages/core" },
     { name = "httpx", extras = ["http2"], specifier = ">=0.29" },
     { name = "msgspec", specifier = ">=0.23" },
     { name = "numpy", specifier = ">=2.3" },
@@ -312,8 +312,17 @@ dependencies = [
     { name = "msgspec" },
 ]
 
+[package.optional-dependencies]
+sdk = [
+    { name = "mcp" },
+]
+
 [package.metadata]
-requires-dist = [{ name = "msgspec", specifier = ">=0.23" }]
+requires-dist = [
+    { name = "mcp", marker = "extra == 'sdk'", specifier = ">=2.4" },
+    { name = "msgspec", specifier = ">=0.23" },
+]
+provides-extras = ["sdk"]
 
 [[package]]
 name = "flightdeck-subjects"

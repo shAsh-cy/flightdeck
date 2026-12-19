@@ -1,0 +1,244 @@
+{
+  "$defs": {
+    "Body": {
+      "description": "A message body. Exactly one of text, b64 or blob is set.\n\n``text`` holds the exact bytes when they are valid UTF-8, so replay can serve\nthe same bytes that were recorded (canonical JSON of the record escapes it).",
+      "properties": {
+        "b64": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blob": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "type": "integer"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "title": "Body",
+      "type": "object"
+    },
+    "Channel": {
+      "description": "Which dependency of the agent a frame travels to.",
+      "enum": [
+        "model",
+        "tool"
+      ],
+      "title": "Channel"
+    },
+    "Era": {
+      "description": "The protocol revision a frame belongs to.",
+      "enum": [
+        "2025-11-25",
+        "2026-07-28",
+        "openai-chat"
+      ],
+      "title": "Era"
+    },
+    "FrameKind": {
+      "description": "What a frame is, as far as framing can tell without understanding its method.",
+      "enum": [
+        "notification",
+        "request",
+        "response",
+        "unknown"
+      ],
+      "title": "FrameKind"
+    },
+    "InjectedFault": {
+      "description": "A fault that Flightdeck injected, with the coordinates that produced it.\n\nRecorded in the cassette next to the frame it affected, so replay can\nre-apply it exactly and the UI can mark it.",
+      "properties": {
+        "attempt": {
+          "default": 0,
+          "type": "integer"
+        },
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "draw": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "ordinal": {
+          "default": 0,
+          "type": "integer"
+        },
+        "params": {
+          "additionalProperties": {
+            "description": "any JSON value"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "rule": {
+          "default": 0,
+          "type": "integer"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operator",
+        "channel",
+        "target"
+      ],
+      "title": "InjectedFault",
+      "type": "object"
+    },
+    "Message": {
+      "description": "One recorded frame without its channel (the step carries that).",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Body"
+        },
+        "headers": {
+          "default": [],
+          "items": {
+            "items": false,
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/FrameKind"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "body"
+      ],
+      "title": "Message",
+      "type": "object"
+    },
+    "StepRecord": {
+      "description": "One exchange: a request and its response (None for notifications).\n\n``hash`` is sha256 hex of canonical JSON of this record with ``hash`` removed.\nIt covers ``prev``, so the last hash identifies the whole trajectory.",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "era": {
+          "$ref": "#/$defs/Era"
+        },
+        "faults": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/InjectedFault"
+          },
+          "type": "array"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "occurrence": {
+          "type": "integer"
+        },
+        "prev": {
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/Message"
+        },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Message"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "step": {
+          "type": "integer"
+        },
+        "vt_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "channel",
+        "era",
+        "key",
+        "occurrence",
+        "vt_ms",
+        "request",
+        "prev",
+        "hash"
+      ],
+      "title": "StepRecord",
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StepRecord",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flightdeck cassette step record"
+}

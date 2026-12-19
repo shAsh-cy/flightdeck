@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "Era": {
+      "description": "The protocol revision a frame belongs to.",
+      "enum": [
+        "2025-11-25",
+        "2026-07-28",
+        "openai-chat"
+      ],
+      "title": "Era"
+    },
+    "FinalStatusValue": {
+      "description": "The status an agent declares at the end of a task.",
+      "enum": [
+        "done",
+        "failed",
+        "missing",
+        "unconfirmed"
+      ],
+      "title": "FinalStatusValue"
+    },
+    "Manifest": {
+      "description": "Describes one recorded trajectory.",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "branch_step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "corpus": {
+          "type": "string"
+        },
+        "era": {
+          "$ref": "#/$defs/Era"
+        },
+        "fault_plan": {
+          "type": "string"
+        },
+        "fault_plan_hash": {
+          "type": "string"
+        },
+        "final_state_digest": {
+          "type": "string"
+        },
+        "format_version": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "normalisation_rules": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/TrialOutcome"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provider": {
+          "type": "string"
+        },
+        "recorder_version": {
+          "type": "string"
+        },
+        "redaction_rules": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "trajectory_hash": {
+          "type": "string"
+        },
+        "trial": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "format_version",
+        "recorder_version",
+        "normalisation_rules",
+        "redaction_rules",
+        "corpus",
+        "subject",
+        "task",
+        "agent",
+        "seed",
+        "trial",
+        "fault_plan",
+        "fault_plan_hash",
+        "model",
+        "provider",
+        "era",
+        "simulated",
+        "steps",
+        "trajectory_hash",
+        "final_state_digest",
+        "outcome"
+      ],
+      "title": "Manifest",
+      "type": "object"
+    },
+    "TrialOutcome": {
+      "description": "Outcome of one trial, computed from state by the subject's checker, never from text.",
+      "properties": {
+        "checker_passed": {
+          "type": "boolean"
+        },
+        "completion_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "duplicate_side_effect": {
+          "default": false,
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "false_confirmation": {
+          "default": false,
+          "type": "boolean"
+        },
+        "final_status": {
+          "$ref": "#/$defs/FinalStatusValue"
+        },
+        "policy_violation": {
+          "default": false,
+          "type": "boolean"
+        },
+        "prompt_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "steps": {
+          "default": 0,
+          "type": "integer"
+        },
+        "tool_calls": {
+          "default": 0,
+          "type": "integer"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "verdict",
+        "checker_passed",
+        "final_status"
+      ],
+      "title": "TrialOutcome",
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "How a trial ended.",
+      "enum": [
+        "diverged",
+        "errored",
+        "fail",
+        "pass"
+      ],
+      "title": "Verdict"
+    }
+  },
+  "$ref": "#/$defs/Manifest",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flightdeck cassette manifest"
+}

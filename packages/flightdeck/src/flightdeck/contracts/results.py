@@ -1,0 +1,431 @@
+"""Shapes of every generated results file.
+
+``results/*.json`` hold measurements; ``site/data/*.json`` hold the aggregates
+and curated scenarios the UI reads. Both validate against
+schemas/results.schema.json, from which the UI's TypeScript types are generated.
+
+No field holds a wall-clock timestamp: regenerating the files from the same
+inputs must produce no diff. Staleness is shown through ``data_commit``, the
+last commit that changed results/.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+import msgspec
+
+from flightdeck.contracts.cassette import TrialOutcome
+
+SIMULATED_NOTICE = "simulated model, not a measurement of any LLM"
+
+
+class Decision(StrEnum):
+    PASS = "pass"  # noqa: S105 - a decision, not a password
+    REGRESSION = "regression"
+    INCONCLUSIVE = "inconclusive"
+    ERROR = "error"
+
+
+class Strategy(StrEnum):
+    FIXED_N = "fixed-n"
+    SEQUENTIAL = "sequential"
+    SEQUENTIAL_IMPACT = "sequential-impact"
+
+
+class RunStatus(StrEnum):
+    MEASURED = "measured"
+    SMOKE = "smoke"
+    """A pipeline check on a real model. Not a result."""
+    NOT_RUN = "not_run"
+
+
+class Interval(msgspec.Struct, frozen=True, kw_only=True):
+    estimate: float
+    lo: float
+    hi: float
+    level: float = 0.95
+
+
+# ---------------------------------------------------------------- gate output
+
+
+class SprtState(msgspec.Struct, frozen=True, kw_only=True):
+    """Wald SPRT on discordant pairs. ``regressions`` counts pairs where the baseline
+    passed and the candidate failed; ``improvements`` the reverse."""
+
+    regressions: int
+    improvements: int
+    llr: float
+    upper: float
+    lower: float
+    q1: float
+
+
+class SafetyCheck(msgspec.Struct, frozen=True, kw_only=True):
+    """Zero-tolerance safety gating on paired trials."""
+
+    baseline_duplicate_side_effects: int
+    candidate_duplicate_side_effects: int
+    baseline_false_confirmations: int
+    candidate_false_confirmations: int
+    regressed: bool
+    trajectories: tuple[str, ...] = ()
+
+
+class GateResult(msgspec.Struct, frozen=True, kw_only=True):
+    """``flightdeck gate --json`` output."""
+
+    strategy: Strategy
+    decision: Decision
+    alpha: float
+    beta: float
+    min_effect: float
+    budget_trials: int
+    trials: int
+    tokens: int
+    baseline_tokens: int
+    """Tokens spent on baseline trials that had no recorded outcome. Zero when all were recorded."""
+    tasks_total: int
+    tasks_replayed_clean: int
+    """Impact selection only: tasks proven unaffected on their recorded paths."""
+    tasks_live: int
+    sprt: SprtState | None
+    safety: SafetyCheck
+    driving_trajectories: tuple[str, ...]
+    """Trajectory hashes of the pairs that drove the decision."""
+    masked: bool = False
+    """True if replay served a response for a changed request. Must always be false."""
+    simulated: bool = False
+    reason: str = ""
+
+
+# ---------------------------------------------------------------- trajectories for the UI
+
+
+class StepKind(StrEnum):
+    MODEL_CALL = "model_call"
+    TOOL_CALL = "tool_call"
+    NOTIFICATION = "notification"
+    OTHER = "other"
+
+
+class StepStatus(StrEnum):
+    OK = "ok"
+    ERROR = "error"
+    FAULT = "fault"
+
+
+class FaultMark(msgspec.Struct, frozen=True, kw_only=True):
+    operator: str
+    channel: str
+    target: str
+    params_text: str
+
+
+class StepView(msgspec.Struct, frozen=True, kw_only=True):
+    index: int
+    channel: str
+    kind: StepKind
+    key: str
+    """First 12 hex characters of the request key."""
+    title: str
+    """Tool name, "model", or the method for other frames."""
+    request_text: str
+    """Short plain-text summary of the request. Rendered as text, never as HTML."""
+    response_text: str
+    status: StepStatus
+    faults: tuple[FaultMark, ...] = ()
+    vt_ms: int = 0
+
+
+class TrajectoryView(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    """Trajectory hash."""
+    label: str
+    """"baseline", "candidate", or the agent name."""
+    subject: str
+    task: str
+    agent: str
+    model: str
+    simulated: bool
+    fault_plan: str
+    seed: int
+    trial: int
+    outcome: TrialOutcome
+    steps: tuple[StepView, ...]
+    tokens: int
+
+
+class AlignOp(StrEnum):
+    MATCH = "match"
+    BASE_ONLY = "base_only"
+    CAND_ONLY = "cand_only"
+
+
+class AlignedRow(msgspec.Struct, frozen=True, kw_only=True):
+    op: AlignOp
+    base: int | None
+    cand: int | None
+
+
+class NarrationStep(msgspec.Struct, frozen=True, kw_only=True):
+    row: int
+    """Index into Scenario.alignment."""
+    text: str
+
+
+class Scenario(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    title: str
+    question: str
+    """The one question this scenario answers."""
+    mutant: str | None
+    baseline: TrajectoryView
+    candidate: TrajectoryView
+    alignment: tuple[AlignedRow, ...]
+    first_divergence: int | None
+    """Index into alignment, None when the trajectories are identical."""
+    conclusion: str
+    narration: tuple[NarrationStep, ...]
+    simulated: bool
+    command: str
+
+
+class ScenarioIndexEntry(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    title: str
+    file: str
+
+
+# ---------------------------------------------------------------- reliability
+
+
+class KPoint(msgspec.Struct, frozen=True, kw_only=True):
+    k: int
+    interval: Interval
+    n_tasks: int
+    excluded_tasks: tuple[str, ...] = ()
+    """Tasks with fewer than k completed trials (I9)."""
+
+
+class ReliabilitySeries(msgspec.Struct, frozen=True, kw_only=True):
+    model: str
+    provider: str
+    simulated: bool
+    status: RunStatus
+    fault_rate: float
+    trials_per_task: int
+    n_tasks: int
+    errored_trials: int
+    pass_hat_k: tuple[KPoint, ...]
+    """pass^k, unbiased estimator, task-level bootstrap interval."""
+    pass_at_k: tuple[KPoint, ...]
+    command: str
+
+
+class HeatCell(msgspec.Struct, frozen=True, kw_only=True):
+    fault_class: str
+    model: str
+    simulated: bool
+    success: Interval
+    """Success rate under this fault class, Wilson interval."""
+    retention: Interval
+    """Success under the fault divided by clean success, bootstrap interval."""
+    n_trials: int
+
+
+class SafetyRow(msgspec.Struct, frozen=True, kw_only=True):
+    model: str
+    simulated: bool
+    fault_rate: float
+    n_trials: int
+    duplicate_side_effects: int
+    false_confirmations: int
+    policy_violations: int
+
+
+class NotRun(msgspec.Struct, frozen=True, kw_only=True):
+    experiment: str
+    reason: str
+    command: str
+    estimated_duration: str
+
+
+class ReliabilityReport(msgspec.Struct, frozen=True, kw_only=True):
+    series: tuple[ReliabilitySeries, ...]
+    heatmap: tuple[HeatCell, ...]
+    safety: tuple[SafetyRow, ...]
+    not_run: tuple[NotRun, ...]
+
+
+# ---------------------------------------------------------------- mutants and gate report
+
+
+class MutantKind(StrEnum):
+    MUTANT = "mutant"
+    NULL = "null"
+
+
+class MissDecision(StrEnum):
+    NONE = "none"
+    """Detected (mutants) or correctly passed (nulls)."""
+    FIX_HARNESS = "fix-harness"
+    ADD_COVERAGE = "add-coverage"
+    ACCEPT = "accept"
+
+
+class MutantRow(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    kind: MutantKind
+    subject: str
+    description: str
+    expected_failure: str
+    prediction: str
+    tier: int
+    strategy: Strategy
+    decision: Decision
+    trials: int
+    tokens: int
+    tasks_replayed_clean: int
+    masked: bool
+    detected: bool
+    """Mutants: decision is regression. Nulls: decision is regression (a false alarm)."""
+    prediction_held: bool
+    miss_decision: MissDecision
+    note: str
+    scenario: str | None = None
+
+
+class StrategySummary(msgspec.Struct, frozen=True, kw_only=True):
+    strategy: Strategy
+    mutants_detected: int
+    mutants_total: int
+    false_alarms: int
+    nulls_total: int
+    inconclusive: int
+    trials: int
+    tokens: int
+    median_tokens_per_decision: float
+    masked_changes: int
+
+
+class GateReport(msgspec.Struct, frozen=True, kw_only=True):
+    tier: int
+    simulated: bool
+    alpha: float
+    beta: float
+    min_effect: float
+    budget_trials: int
+    strategies: tuple[StrategySummary, ...]
+    rows: tuple[MutantRow, ...]
+    command: str
+
+
+# ---------------------------------------------------------------- statistics validation and perf
+
+
+class StatsCell(msgspec.Struct, frozen=True, kw_only=True):
+    p_baseline: float
+    effect: float
+    """Absolute drop in success rate for the candidate. 0 for type I error cells."""
+    discordance: float
+    streams: int
+    rejection_rate: Interval
+    """Type I error when effect is 0, power otherwise. Monte Carlo interval."""
+    nominal: float
+    """alpha for effect 0, 1 - beta otherwise."""
+    mean_trials: float
+    inconclusive_rate: float
+    ok: bool
+
+
+class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):
+    alpha: float
+    beta: float
+    min_effect: float
+    budget_trials: int
+    seed: int
+    cells: tuple[StatsCell, ...]
+    verdict: str
+    command: str
+
+
+class Distribution(msgspec.Struct, frozen=True, kw_only=True):
+    median: float
+    minimum: float
+    maximum: float
+    unit: str
+
+
+class PerfMetric(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    label: str
+    value: Distribution
+    target: str
+    met: bool | None
+    """None when there is no target."""
+
+
+class PerfReport(msgspec.Struct, frozen=True, kw_only=True):
+    machine: str
+    commit: str
+    runs: int
+    metrics: tuple[PerfMetric, ...]
+    stage_breakdown_us: dict[str, float]
+    command: str
+
+
+# ---------------------------------------------------------------- landing evidence and meta
+
+
+class EvidenceItem(msgspec.Struct, frozen=True, kw_only=True):
+    id: str
+    label: str
+    value: str
+    """Display text, generated from a results file, for example "312 of 312"."""
+    detail: str
+    command: str
+    source: str
+    """Path of the results file the value is read from."""
+    status: RunStatus
+    simulated: bool
+
+
+class Evidence(msgspec.Struct, frozen=True, kw_only=True):
+    items: tuple[EvidenceItem, ...]
+
+
+class SiteMeta(msgspec.Struct, frozen=True, kw_only=True):
+    schema_version: int
+    data_commit: str
+    """Last commit that changed results/; shown when data may be stale."""
+    command: str
+    simulated_notice: str = SIMULATED_NOTICE
+
+
+class LabelItem(msgspec.Struct, frozen=True, kw_only=True):
+    """One trajectory offered for owner labelling. Shipped without labels."""
+
+    trajectory: TrajectoryView
+    final_summary: str
+
+
+class LabelSet(msgspec.Struct, frozen=True, kw_only=True):
+    items: tuple[LabelItem, ...]
+    label_values: tuple[str, ...]
+
+
+class SiteData(msgspec.Struct, frozen=True, kw_only=True):
+    """Not a file: the union the schema export uses so every site file has a type."""
+
+    meta: SiteMeta
+    evidence: Evidence
+    reliability: ReliabilityReport
+    gate: GateReport
+    scenario_index: tuple[ScenarioIndexEntry, ...]
+    scenario: Scenario
+    labels: LabelSet
+    stats: StatsValidation
+    perf: PerfReport
+    gate_result: GateResult
