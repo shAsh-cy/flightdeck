@@ -1,0 +1,248 @@
+"""Monte Carlo validation of the truncated SPRT (docs/EXPERIMENTS.md, E3).
+
+    python -m flightdeck.stats.validate --out results/stats-validation.json
+        [--streams N] [--seed S] [--workers W]
+
+Grid: baseline success p in {0.5, 0.7, 0.9}, absolute drop delta in
+{0, 0.1, 0.2, 0.3} with delta < p, within-pair correlation rho in {0, 0.5}.
+Cells whose rho is infeasible for their margins are skipped and listed.
+
+The JSON has the field names of contracts.results.StatsValidation. Gate
+parameters are plain numbers equal to contracts.config.GateConfig defaults
+(a test checks they agree), because this module imports nothing from Flightdeck.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from multiprocessing import get_context
+from pathlib import Path
+
+from flightdeck.stats.correlated import InfeasibleCorrelationError, pair_probabilities
+from flightdeck.stats.intervals import Interval, z_value
+from flightdeck.stats.montecarlo import EMPTY, StreamCounts, simulate_streams
+from flightdeck.stats.rng import philox
+from flightdeck.stats.sprt import Sprt
+
+P_GRID = (0.5, 0.7, 0.9)
+EFFECT_GRID = (0.0, 0.1, 0.2, 0.3)
+RHO_GRID = (0.0, 0.5)
+STREAMS = 100_000
+SEED = 20261219
+CHUNK = 5_000
+"""Streams per work item: bounds memory to about 100 MB per worker at budget 400."""
+
+
+@dataclass(frozen=True, slots=True)
+class GateParams:
+    alpha: float = 0.05
+    beta: float = 0.20
+    min_effect: float = 0.20
+    reference_success: float = 0.80
+    budget_trials: int = 400
+
+    def sprt(self) -> Sprt:
+        return Sprt.from_effect(
+            alpha=self.alpha,
+            beta=self.beta,
+            reference_success=self.reference_success,
+            min_effect=self.min_effect,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Cell:
+    p_baseline: float
+    effect: float
+    rho: float
+
+
+@dataclass(frozen=True, slots=True)
+class WorkItem:
+    params: GateParams
+    cell: Cell
+    seed: int
+    chunk: int
+    streams: int
+
+
+@dataclass(frozen=True, slots=True)
+class CellResult:
+    """Field names match contracts.results.StatsCell (``rho`` is reported separately)."""
+
+    p_baseline: float
+    effect: float
+    discordance: float
+    streams: int
+    rejection_rate: Interval
+    nominal: float
+    mean_trials: float
+    inconclusive_rate: float
+    ok: bool
+
+
+type Mapper = Callable[[Callable[[WorkItem], StreamCounts], Iterable[WorkItem]], Iterator[StreamCounts]]
+
+
+def grid() -> tuple[Cell, ...]:
+    return tuple(
+        Cell(p_baseline=p, effect=d, rho=r) for p in P_GRID for d in EFFECT_GRID if d < p for r in RHO_GRID
+    )
+
+
+def split_feasible(cells: Sequence[Cell]) -> tuple[tuple[Cell, ...], tuple[tuple[Cell, str], ...]]:
+    """Cells whose correlation is feasible, and the others with the reason."""
+    feasible: list[Cell] = []
+    skipped: list[tuple[Cell, str]] = []
+    for cell in cells:
+        try:
+            pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
+        except InfeasibleCorrelationError as error:
+            skipped.append((cell, str(error)))
+        else:
+            feasible.append(cell)
+    return tuple(feasible), tuple(skipped)
+
+
+def run_item(item: WorkItem) -> StreamCounts:
+    """One chunk of one cell. Its generator is keyed by the cell and chunk index, so
+    results do not depend on the number of workers or the order chunks run in."""
+    cell = item.cell
+    probabilities = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
+    rng = philox(item.seed, "stats-validate", cell.p_baseline, cell.effect, cell.rho, item.chunk)
+    return simulate_streams(
+        item.params.sprt(), probabilities, budget=item.params.budget_trials, streams=item.streams, rng=rng
+    )
+
+
+def run_cells(
+    params: GateParams, cells: Sequence[Cell], *, streams: int, seed: int, mapper: Mapper
+) -> tuple[CellResult, ...]:
+    items = [
+        WorkItem(params=params, cell=cell, seed=seed, chunk=i, streams=min(CHUNK, streams - start))
+        for cell in cells
+        for i, start in enumerate(range(0, streams, CHUNK))
+    ]
+    totals: dict[Cell, StreamCounts] = {}
+    for item, counts in zip(items, mapper(run_item, items), strict=True):
+        totals[item.cell] = totals.get(item.cell, EMPTY) + counts
+    return tuple(summarise(params, cell, totals[cell]) for cell in cells)
+
+
+def summarise(params: GateParams, cell: Cell, counts: StreamCounts) -> CellResult:
+    """Rejection rate with its Monte Carlo 95% half-width, and the cell's verdict.
+
+    Type I cells (effect 0) are ok when the rate does not exceed alpha by more than
+    the half-width: the pre-registered E3 criterion. Power cells are ok when power
+    is within the half-width of 1 - beta or above; they never fail the run.
+    """
+    rate = counts.rejections / counts.streams
+    half = z_value(0.95) * math.sqrt(rate * (1.0 - rate) / counts.streams)
+    nominal = params.alpha if cell.effect == 0.0 else 1.0 - params.beta
+    ok = rate <= nominal + half if cell.effect == 0.0 else rate >= nominal - half
+    discordance = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho).discordance
+    return CellResult(
+        p_baseline=cell.p_baseline,
+        effect=cell.effect,
+        discordance=round(discordance, 6),
+        streams=counts.streams,
+        rejection_rate=Interval(estimate=rate, lo=max(0.0, rate - half), hi=min(1.0, rate + half)),
+        nominal=nominal,
+        mean_trials=counts.trials / counts.streams,
+        inconclusive_rate=counts.inconclusive / counts.streams,
+        ok=ok,
+    )
+
+
+def verdict(results: Sequence[CellResult]) -> str:
+    """Only type I cells decide the verdict (E3); power is reported, not enforced."""
+    return "pass" if all(r.ok for r in results if r.effect == 0.0) else "fail"
+
+
+def _candidate(cell: Cell) -> float:
+    # Rounded so 0.7 - 0.3 is 0.4 and the cell's key and margins are exact decimals.
+    return round(cell.p_baseline - cell.effect, 10)
+
+
+def document(
+    params: GateParams, results: Sequence[CellResult], *, seed: int, command: str
+) -> dict[str, object]:
+    return {
+        "alpha": params.alpha,
+        "beta": params.beta,
+        "min_effect": params.min_effect,
+        "budget_trials": params.budget_trials,
+        "seed": seed,
+        "cells": [asdict(r) for r in results],
+        "verdict": verdict(results),
+        "command": command,
+    }
+
+
+def table(cells: Sequence[Cell], results: Sequence[CellResult]) -> str:
+    lines = ["    p  delta  rho  discord  reject   +-hw    nominal  mean_n  inconcl  ok"]
+    for cell, r in zip(cells, results, strict=True):
+        half = r.rejection_rate.hi - r.rejection_rate.estimate
+        lines.append(
+            f"{r.p_baseline:5.2f} {r.effect:6.2f} {cell.rho:4.1f} {r.discordance:8.4f} "
+            f"{r.rejection_rate.estimate:7.4f} {half:7.4f} {r.nominal:8.2f} {r.mean_trials:7.1f} "
+            f"{r.inconclusive_rate:8.4f}  {'yes' if r.ok else 'NO'}"
+        )
+    return "\n".join(lines)
+
+
+@contextmanager
+def _mapper(workers: int) -> Iterator[Mapper]:
+    """The builtin map for one worker, otherwise a process pool. Results are the same
+    either way because every chunk has its own keyed generator."""
+    if workers == 1:
+        yield map
+        return
+    # spawn rather than fork: forking a process that already holds numpy's thread
+    # pools can deadlock, and spawn behaves the same on every platform.
+    with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn")) as pool:
+        yield pool.map
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m flightdeck.stats.validate", description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--streams", type=int, default=STREAMS)
+    parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.streams < 1 or args.workers < 1:
+        sys.stderr.write("--streams and --workers must be at least 1\n")
+        return 64
+    params = GateParams()
+    cells, skipped = split_feasible(grid())
+    with _mapper(args.workers) as mapper:
+        results = run_cells(params, cells, streams=args.streams, seed=args.seed, mapper=mapper)
+    command = (
+        f"python -m flightdeck.stats.validate --out {args.out.as_posix()} "
+        f"--streams {args.streams} --seed {args.seed}"
+    )
+    out = document(params, results, seed=args.seed, command=command)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(table(cells, results) + "\n")
+    for cell, reason in skipped:
+        sys.stdout.write(f"skipped p={cell.p_baseline} delta={cell.effect} rho={cell.rho}: {reason}\n")
+    sys.stdout.write(f"verdict: {out['verdict']}\n")
+    return 0 if out["verdict"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
