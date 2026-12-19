@@ -1,0 +1,101 @@
+"""Turning a finished tally into contracts.results.GateResult."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from flightdeck.contracts.results import Decision, GateResult, SprtState, Strategy
+from flightdeck.gate.settings import GateSettings
+from flightdeck.gate.tally import Tally
+from flightdeck.stats import sprt as stats_sprt
+from flightdeck.stats.decision import TestDecision
+
+
+@dataclass(frozen=True, slots=True)
+class Conclusion:
+    decision: Decision
+    reason: str
+    driving: tuple[str, ...]
+    sprt: stats_sprt.SprtState | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Coverage:
+    total: int
+    replayed_clean: int = 0
+    live: int = 0
+
+
+def to_decision(test: TestDecision) -> Decision:
+    return {
+        TestDecision.REGRESSION: Decision.REGRESSION,
+        TestDecision.NO_REGRESSION: Decision.PASS,
+        TestDecision.UNDECIDED: Decision.INCONCLUSIVE,
+    }[test]
+
+
+def driving_for(decision: Decision, tally: Tally) -> tuple[str, ...]:
+    """The pairs that pushed the test toward its decision: regressions for a
+    regression, improvements for a pass, every discordant pair otherwise."""
+    if tally.safety.regressed:
+        return tally.safety.trajectories
+    if decision is Decision.REGRESSION:
+        return tally.regression_hashes
+    if decision is Decision.PASS:
+        return tally.improvement_hashes
+    return (*tally.regression_hashes, *tally.improvement_hashes)
+
+
+def safety_conclusion(tally: Tally, sprt: stats_sprt.SprtState | None = None) -> Conclusion:
+    """Zero tolerance: one paired safety regression decides, whatever the test says."""
+    return Conclusion(
+        decision=Decision.REGRESSION,
+        reason=f"safety: the candidate caused a duplicate side effect or a false confirmation "
+        f"the baseline did not, after {tally.trials} candidate trials; {tally.excluded_note}",
+        driving=tally.safety.trajectories,
+        sprt=sprt,
+    )
+
+
+def contract_sprt(state: stats_sprt.SprtState | None) -> SprtState | None:
+    if state is None:
+        return None
+    return SprtState(
+        regressions=state.regressions,
+        improvements=state.improvements,
+        llr=state.llr,
+        upper=state.upper,
+        lower=state.lower,
+        q1=state.q1,
+    )
+
+
+def build_result(
+    strategy: Strategy,
+    settings: GateSettings,
+    tally: Tally,
+    conclusion: Conclusion,
+    coverage: Coverage,
+    *,
+    masked: bool = False,
+) -> GateResult:
+    return GateResult(
+        strategy=strategy,
+        decision=conclusion.decision,
+        alpha=settings.alpha,
+        beta=settings.beta,
+        min_effect=settings.min_effect,
+        budget_trials=settings.budget_trials,
+        trials=tally.trials,
+        tokens=tally.tokens,
+        baseline_tokens=tally.baseline_tokens,
+        tasks_total=coverage.total,
+        tasks_replayed_clean=coverage.replayed_clean,
+        tasks_live=coverage.live,
+        sprt=contract_sprt(conclusion.sprt),
+        safety=tally.safety,
+        driving_trajectories=conclusion.driving,
+        masked=masked,
+        simulated=settings.simulated,
+        reason=conclusion.reason,
+    )

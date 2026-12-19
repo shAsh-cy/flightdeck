@@ -1,0 +1,35 @@
+# Injected regressions and null changes for E2 (docs/EXPERIMENTS.md,
+# docs/SUBJECTS.md section 6). Loaded by flightdeck.gate.mutants.load_changes.
+#
+# Each [[change]] has:
+#   id                unique, for example "M01" or "N1"
+#   kind              "mutant" or "null"
+#   subject           "refunds", "catalog" or "calendar"
+#   description       what the change does
+#   expected_failure  the failure it should cause (nulls: "none")
+#   prediction        the decision predicted for every strategy before Tier 1 runs:
+#                     "regression", "pass" or "inconclusive". Never edited afterwards.
+#   tier              1: run with the simulated model; 2: only with the local model
+#   patch             optional; unified diff made from the repository root
+#                     (git diff, paths a/subjects/...), relative to this directory.
+#                     It is applied to a temporary copy of subjects/, never in place.
+#   miss_decision     optional; "fix-harness", "add-coverage" or "accept" when the
+#                     gate misses the change
+#   note              optional; the reason for the miss decision
+#   [change.overrides] optional configuration overrides, for example competence = 0.6
+#
+# Example:
+#
+#   [[change]]
+#   id = "M16"
+#   kind = "mutant"
+#   subject = "refunds"
+#   description = "weaker model or lower competence"
+#   expected_failure = "lower success, no code change"
+#   prediction = "regression"
+#   tier = 1
+#
+#   [change.overrides]
+#   competence = 0.6
+
+version = 1
