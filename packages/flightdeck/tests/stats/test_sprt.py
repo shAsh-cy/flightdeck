@@ -49,9 +49,10 @@ def test_q1_rejects_invalid_parameters(p: float, delta: float) -> None:
         q1_from_effect(p, delta)
 
 
-def test_wald_bounds() -> None:
-    assert GATE.upper == pytest.approx(math.log(16.0))
-    assert GATE.lower == pytest.approx(math.log(0.2 / 0.95))
+def test_ville_bounds() -> None:
+    # Ville's thresholds: exp(-A) = alpha and exp(B) = beta.
+    assert GATE.upper == pytest.approx(math.log(20.0))
+    assert GATE.lower == pytest.approx(math.log(0.2))
 
 
 @pytest.mark.parametrize(
@@ -72,10 +73,10 @@ def test_llr_steps() -> None:
 
 
 def test_decisions_at_the_first_crossing() -> None:
-    # log(16)/log(18/13) = 8.52, so 9 straight regressions reject and 8 do not.
-    assert GATE.state(8, 0).decision is TestDecision.UNDECIDED
-    assert GATE.state(9, 0).decision is TestDecision.REGRESSION
-    # log(0.2/0.95)/log(8/13) = 3.21, so 4 straight improvements accept H0.
+    # log(20)/log(18/13) = 9.2, so 10 straight regressions reject and 9 do not.
+    assert GATE.state(9, 0).decision is TestDecision.UNDECIDED
+    assert GATE.state(10, 0).decision is TestDecision.REGRESSION
+    # log(0.2)/log(8/13) = 3.3, so 4 straight improvements accept H0.
     assert GATE.state(0, 3).decision is TestDecision.UNDECIDED
     assert GATE.state(0, 4).decision is TestDecision.NO_REGRESSION
 
@@ -113,12 +114,10 @@ def exact_error_rates(sprt: Sprt, q: float, max_pairs: int) -> tuple[float, floa
     return reject, accept
 
 
-def test_exact_type_one_error_respects_walds_inequality() -> None:
-    # Wald: alpha' <= exp(-A) (1 - beta') <= alpha / (1 - beta) = 0.0625. With
-    # overshoot the realised value is below alpha itself for these parameters.
+def test_exact_type_one_error_when_stopping_at_either_bound() -> None:
+    # Stopping at the first crossing of either bound, exp(-A) = alpha bounds it.
     reject, accept = exact_error_rates(GATE, 0.5, 400)
-    assert reject + accept == pytest.approx(1.0, abs=1e-9)
-    assert reject <= 0.05 / 0.8
+    assert reject + accept == pytest.approx(1.0, abs=1e-6)
     assert reject <= 0.05
 
 
@@ -138,3 +137,33 @@ def test_truncation_never_raises_type_one_error() -> None:
     # Truncating can only turn would-be rejections into inconclusive runs.
     rates = [exact_error_rates(GATE, 0.5, n)[0] for n in (5, 10, 20, 40, 400)]
     assert rates == sorted(rates)
+
+
+def ever_crosses(sprt: Sprt, q: float, max_pairs: int, *, upper: bool) -> float:
+    """Exact P(the LLR ever reaches one bound within ``max_pairs`` discordant pairs)
+    when the other bound does not stop the walk: the gate's deferred pass keeps
+    watching after an acceptance, so this is the event its error bounds must cover."""
+    hit = 0.0
+    states = {(0, 0): 1.0}
+    for _ in range(max_pairs):
+        nxt: dict[tuple[int, int], float] = {}
+        for (r, i), mass in states.items():
+            for state, weight in (((r + 1, i), q), ((r, i + 1), 1 - q)):
+                llr = sprt.state(*state).llr
+                if (llr >= sprt.upper) if upper else (llr <= sprt.lower):
+                    hit += mass * weight
+                else:
+                    nxt[state] = nxt.get(state, 0.0) + mass * weight
+        states = nxt
+    return hit
+
+
+def test_villes_inequality_bounds_rejection_under_continuation() -> None:
+    # Continuing past the lower bound cannot push type I error above alpha.
+    assert ever_crosses(GATE, 0.5, 150, upper=True) <= 0.05
+
+
+@pytest.mark.parametrize("p", [0.5, 0.6, 0.8, 0.9])
+def test_villes_inequality_bounds_false_acceptance_under_continuation(p: float) -> None:
+    # Continuing past the upper bound cannot push P(accept H0 | drop of min_effect) above beta.
+    assert ever_crosses(GATE, q1_from_effect(p, 0.2), 150, upper=False) <= 0.2

@@ -118,9 +118,10 @@ def test_runs_every_tier_one_change_and_strategy_and_writes_a_gate_report(tmp_pa
         0,
         1,
     )
-    # The null change passes through the no-regression test after 10 clean pairs.
+    # Each mutant is rejected after 10 regressions; the null change passes through the
+    # no-regression test after 10 clean pairs, by which point both tasks were tried.
     assert impact.inconclusive == 0
-    assert impact.median_tokens_per_decision == 90.0  # tokens 90, 90 and 100 per run
+    assert impact.median_tokens_per_decision == 100.0  # 10 candidate trials of 10 tokens per run
     assert all(not path.parent.exists() for path in created)
     assert lines[0].startswith("M01 fixed-n: regression")
 

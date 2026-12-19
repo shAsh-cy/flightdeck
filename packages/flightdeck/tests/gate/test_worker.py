@@ -40,7 +40,7 @@ async def test_run_worker_builds_the_requested_strategy() -> None:
     result = await run_worker(spec, fake_worker_factory.make)
     assert result.strategy is Strategy.SEQUENTIAL
     assert result.decision is Decision.REGRESSION
-    assert result.tokens == 9 * 3
+    assert result.tokens == 10 * 3
 
 
 def test_main_prints_a_gate_result(capsys: pytest.CaptureFixture[str]) -> None:

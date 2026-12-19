@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from flightdeck.contracts.ports import TrialExecutor, TrialKey
 from flightdeck.contracts.results import GateResult, Strategy
-from flightdeck.gate.keys import round_robin
+from flightdeck.gate.keys import sampling_order
 from flightdeck.gate.pairs import run_pair
 from flightdeck.gate.result import (
     Conclusion,
@@ -42,7 +42,9 @@ class FixedN:
     async def decide(
         self, executor: TrialExecutor, baseline: str, candidate: str, keys: Sequence[TrialKey]
     ) -> GateResult:
-        selected = round_robin([k for k in keys if k.trial < self._settings.fixed_n])
+        selected = sampling_order(
+            [k for k in keys if k.trial < self._settings.fixed_n], seed=self._settings.seed
+        )
         tally = Tally()
         for key in selected:
             tally = tally.add(await run_pair(executor, baseline, candidate, key))

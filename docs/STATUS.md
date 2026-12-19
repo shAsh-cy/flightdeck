@@ -7,7 +7,7 @@ Phase: 1 (parallel workstreams). Phase 0 contracts are tagged `phase0`. Updated 
 <!-- GATES:BEGIN -->
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
-| check | fail | 42 | a4d0bdd | 2026-12-19 21:29 |
+| check | fail | 290 | 88e0cfa | 2026-12-19 22:14 |
 | check-fast | pass | 19 | e85246f | 2026-12-19 21:07 |
 <!-- GATES:END -->
 

@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 
 import pytest
 from gate_fakes import diverged, duplicate, errored, fail, false_confirmation, ok
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.config import GateConfig
 from flightdeck.contracts.errors import ConfigError
-from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Strategy
 from flightdeck.gate.errors import ForbiddenModeError
 from flightdeck.gate.factory import build_strategy
 from flightdeck.gate.fixed import FixedN
 from flightdeck.gate.impact import SequentialImpact
-from flightdeck.gate.keys import gate_keys, round_robin
+from flightdeck.gate.keys import gate_keys, sampling_order, strata
 from flightdeck.gate.pairs import PairKind, classify, safety_regressed
 from flightdeck.gate.result import contract_no_regression, contract_sprt
 from flightdeck.gate.sequential import Sequential
@@ -48,17 +50,17 @@ def test_factory_builds_each_class() -> None:
 
 def test_settings_from_config_copy_every_parameter() -> None:
     config = GateConfig(
-        alpha=0.01, beta=0.1, min_effect=0.3, reference_success=0.7, budget_trials=50, fixed_n=4
+        alpha=0.01, beta=0.1, min_effect=0.3, reference_success=0.7, budget_trials=50, fixed_n=4, seed=11
     )
     s = GateSettings.from_config(config, mode=Mode.REPLAY_THEN_LIVE, simulated=True)
     assert (s.alpha, s.beta, s.min_effect) == (0.01, 0.1, 0.3)
-    assert (s.budget_trials, s.fixed_n, s.simulated) == (50, 4, True)
+    assert (s.budget_trials, s.fixed_n, s.seed, s.simulated) == (50, 4, 11, True)
     # reference_success no longer sizes q1: the worst case over baseline rates does.
     assert s.test().discordant.q1 == pytest.approx(1.3**2 / (1.3**2 + 0.7**2))
     assert s.test().no_regression.accept_ok == pytest.approx(math.log(10.0))
 
 
-def test_gate_keys_are_round_robin_with_trial_outermost() -> None:
+def test_gate_keys_cover_tasks_by_plans_by_trials() -> None:
     keys = gate_keys(["a", "b"], ["clean", "mixed-30"], seed=7, trials=2)
     assert [(k.trial, k.fault_plan, k.task) for k in keys] == [
         (0, "clean", "a"),
@@ -71,13 +73,45 @@ def test_gate_keys_are_round_robin_with_trial_outermost() -> None:
         (1, "mixed-30", "b"),
     ]
     assert all(k.seed == 7 for k in keys)
-    assert round_robin(sorted(keys, key=lambda k: -k.trial)) == keys
-    assert round_robin(keys) == keys
+    assert strata(keys) == {("a", "clean"), ("b", "clean"), ("a", "mixed-30"), ("b", "mixed-30")}
 
 
-def test_round_robin_keeps_first_appearance_order_of_tasks() -> None:
-    keys = [TrialKey(task=t, fault_plan="p", seed=1, trial=i) for i in (1, 0) for t in ("z", "a")]
-    assert [(k.trial, k.task) for k in round_robin(keys)] == [(0, "z"), (0, "a"), (1, "z"), (1, "a")]
+@settings(max_examples=100, deadline=None)
+@given(
+    tasks=st.integers(min_value=1, max_value=12),
+    plans=st.integers(min_value=1, max_value=3),
+    trials=st.integers(min_value=1, max_value=4),
+    seed=st.integers(min_value=0, max_value=2**32),
+)
+def test_sampling_order_visits_each_stratum_once_per_round(tasks, plans, trials, seed) -> None:
+    keys = gate_keys([f"t{i}" for i in range(tasks)], [f"p{j}" for j in range(plans)], seed=1, trials=trials)
+    order = sampling_order(keys, seed=seed)
+    width = tasks * plans
+    assert sorted(order, key=repr) == sorted(keys, key=repr)
+    for t in range(trials):
+        block = order[t * width : (t + 1) * width]
+        assert {k.trial for k in block} == {t}
+        assert strata(block) == strata(keys)
+    # Deterministic for a seed, and independent of the order keys are given in.
+    assert sampling_order(tuple(reversed(keys)), seed=seed) == order
+
+
+def test_sampling_order_depends_on_the_seed_and_the_round() -> None:
+    keys = gate_keys([f"t{i}" for i in range(24)], ["clean", "mixed-30"], seed=1, trials=2)
+    first, second = sampling_order(keys, seed=1), sampling_order(keys, seed=2)
+    assert first != second
+    assert [(k.task, k.fault_plan) for k in first[:48]] != [(k.task, k.fault_plan) for k in first[48:]]
+    # The old fixed order put all 24 clean keys first; a shuffled first half has both plans.
+    assert {k.fault_plan for k in first[:24]} == {"clean", "mixed-30"}
+
+
+def test_sampling_order_is_a_uniform_permutation() -> None:
+    # Fisher-Yates over three strata: each of the 6 orders should get about 1/6 of
+    # 6000 seeds. 6 sigma of a binomial(6000, 1/6) count is about 173.
+    keys = gate_keys(["a", "b", "c"], ["p"], seed=0, trials=1)
+    counts = Counter(tuple(k.task for k in sampling_order(keys, seed=seed)) for seed in range(6000))
+    assert len(counts) == 6
+    assert all(abs(n - 1000) < 173 for n in counts.values())
 
 
 @pytest.mark.parametrize(

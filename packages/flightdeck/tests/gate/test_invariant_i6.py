@@ -1,6 +1,7 @@
 """I6: the gate never returns pass without a complete replay match for every
 affected task or a completed sequential test at the stated error rates, and
-budget exhaustion is inconclusive, never pass.
+budget exhaustion is inconclusive, never pass. A sequential pass also needs
+coverage: every (task, fault plan) stratum under test has a counted pair.
 
 Executors are arbitrary: every (agent, key) outcome, whether the baseline is
 recorded, and whether each key replays clean are drawn by Hypothesis.
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 
-from gate_fakes import BASE, OUTCOMES, FakeExecutor
+from gate_fakes import BASE, CAND, OUTCOMES, FakeExecutor
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -19,7 +20,8 @@ from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Decision, GateResult, Strategy
 from flightdeck.gate.factory import build_strategy
 from flightdeck.gate.impact import COMPLETE_REPLAY_MATCH
-from flightdeck.gate.keys import gate_keys
+from flightdeck.gate.keys import gate_keys, strata
+from flightdeck.gate.pairs import PairKind, classify
 from flightdeck.gate.settings import GateSettings
 from flightdeck.stats.decision import TestDecision
 from flightdeck.stats.signtest import fixed_sample_test
@@ -71,6 +73,24 @@ def _decide(
     return asyncio.run(build_strategy(strategy, gate).decide(executor, "baseline", "candidate", keys))
 
 
+def _tested_strata(strategy: Strategy, proven: dict[TrialKey, bool]) -> frozenset[tuple[str, str]]:
+    """Every stratum for Sequential; for SequentialImpact, those of the affected tasks."""
+    affected = {k.task for k, v in proven.items() if not v}
+    keys = [k for k in proven if strategy is Strategy.SEQUENTIAL or k.task in affected]
+    return strata(keys)
+
+
+def _counted_strata(executor: FakeExecutor) -> frozenset[tuple[str, str]]:
+    """Strata with a candidate run whose pair entered the tests (not excluded by I5)."""
+    counted = set()
+    for agent, key in executor.runs:
+        baseline = executor.stored(BASE, key) or executor.live(BASE, key)
+        kind = classify(baseline, executor.live(CAND, key))
+        if agent == CAND and kind not in {PairKind.ERRORED, PairKind.DIVERGED}:
+            counted.add((key.task, key.fault_plan))
+    return frozenset(counted)
+
+
 def _every_task_proven(proven: dict[TrialKey, bool]) -> bool:
     tasks = {k.task for k in proven}
     return all(all(v for k, v in proven.items() if k.task == t) for t in tasks)
@@ -88,6 +108,10 @@ def test_sequential_strategies_never_pass_without_proof(world, strategy: Strateg
     if result.decision is Decision.PASS:
         assert sprt_accepted or noreg_accepted or (replay_match and _every_task_proven(proven))
         assert not result.safety.regressed
+    if result.decision is Decision.PASS and not replay_match:
+        tested = _tested_strata(strategy, proven)
+        assert tested <= _counted_strata(world[0])
+        assert result.trials >= len(tested)
     if noreg is not None:
         assert noreg.pairs == result.trials - result.errored_trials - result.diverged_trials
     if replay_match:

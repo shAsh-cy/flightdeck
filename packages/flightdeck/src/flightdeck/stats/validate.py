@@ -1,7 +1,7 @@
 """Monte Carlo validation of the gate's truncated sequential test (docs/EXPERIMENTS.md, E3).
 
     python -m flightdeck.stats.validate --out results/stats-validation.json
-        [--streams N] [--seed S] [--workers W]
+        [--streams N] [--seed S] [--workers W] [--min-pairs-before-pass M]
 
 Grid: baseline success p in {0.5, 0.7, 0.9}, absolute drop delta in
 {0, 0.1, 0.2, 0.3} with delta < p, within-pair correlation rho in {0, 0.5}.
@@ -47,6 +47,8 @@ class GateParams:
     beta: float = 0.20
     min_effect: float = 0.20
     budget_trials: int = 400
+    min_pairs_before_pass: int = 48
+    """One full round of the gate's strata: 24 tasks x 2 gate fault plans."""
 
     def test(self) -> GateTest:
         return GateTest.from_effect(alpha=self.alpha, beta=self.beta, min_effect=self.min_effect)
@@ -125,7 +127,12 @@ def run_item(item: WorkItem) -> StreamCounts:
     probabilities = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
     rng = philox(item.seed, "stats-validate", cell.p_baseline, cell.effect, cell.rho, item.chunk)
     return simulate_streams(
-        item.params.test(), probabilities, budget=item.params.budget_trials, streams=item.streams, rng=rng
+        item.params.test(),
+        probabilities,
+        budget=item.params.budget_trials,
+        streams=item.streams,
+        rng=rng,
+        min_pairs_before_pass=item.params.min_pairs_before_pass,
     )
 
 
@@ -212,6 +219,7 @@ def document(
         "min_effect": params.min_effect,
         "budget_trials": params.budget_trials,
         "seed": seed,
+        "min_pairs_before_pass": params.min_pairs_before_pass,
         "cells": [asdict(r) for r in results],
         "skipped": list(skipped),
         "verdict": verdict(results),
@@ -251,21 +259,22 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--streams", type=int, default=STREAMS)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--min-pairs-before-pass", type=int, default=GateParams().min_pairs_before_pass)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.streams < 1 or args.workers < 1:
-        sys.stderr.write("--streams and --workers must be at least 1\n")
+    if args.streams < 1 or args.workers < 1 or args.min_pairs_before_pass < 0:
+        sys.stderr.write("--streams and --workers must be at least 1, --min-pairs-before-pass at least 0\n")
         return 64
-    params = GateParams()
+    params = GateParams(min_pairs_before_pass=args.min_pairs_before_pass)
     cells, skipped = split_feasible(grid())
     with _mapper(args.workers) as mapper:
         results = run_cells(params, cells, streams=args.streams, seed=args.seed, mapper=mapper)
     command = (
         f"python -m flightdeck.stats.validate --out {args.out.as_posix()} "
-        f"--streams {args.streams} --seed {args.seed}"
+        f"--streams {args.streams} --seed {args.seed} --min-pairs-before-pass {args.min_pairs_before_pass}"
     )
     reasons = [f"p={c.p_baseline} delta={c.effect} rho={c.rho}: {why}" for c, why in skipped]
     out = document(params, results, reasons, seed=args.seed, command=command)

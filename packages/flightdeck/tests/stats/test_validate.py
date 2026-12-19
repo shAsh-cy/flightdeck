@@ -108,10 +108,12 @@ def test_main_writes_a_stats_validation_document(tmp_path: Path) -> None:
         (c.p_baseline, c.effect, c.rho) for c in validate.split_feasible(validate.grid())[0]
     }
     raw = json.loads(out.read_text())
+    # The pass floor is written beside the contract's fields; decoding ignores it.
     assert set(raw) == set(StatsValidation.__struct_fields__)
+    assert raw["min_pairs_before_pass"] == 48
     assert set(raw["cells"][0]) == set(StatsCell.__struct_fields__)
     assert raw["verdict_rule"] == validate.VERDICT_RULE
-    assert document.command.endswith("--streams 300 --seed 5")
+    assert document.command.endswith("--streams 300 --seed 5 --min-pairs-before-pass 48")
     assert all(c.streams == 300 for c in document.cells)
 
 

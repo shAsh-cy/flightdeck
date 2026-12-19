@@ -21,30 +21,41 @@ from flightdeck.contracts.ports import GateStrategy, TrialKey
 from flightdeck.contracts.results import Decision, Strategy
 from flightdeck.gate.fixed import FixedN
 from flightdeck.gate.impact import COMPLETE_REPLAY_MATCH, SequentialImpact
-from flightdeck.gate.keys import gate_keys
+from flightdeck.gate.keys import gate_keys, sampling_order
 from flightdeck.gate.masking import MaskingAudit
 from flightdeck.gate.sequential import Sequential
 from flightdeck.gate.settings import GateSettings
 
 SETTINGS = GateSettings(mode=Mode.REPLAY_THEN_LIVE)
 KEYS = gate_keys([f"t{i}" for i in range(24)], ["clean", "mixed-30"], seed=20261219, trials=8)
+ORDER = sampling_order(KEYS, seed=SETTINGS.seed)
+ROUND = 48  # one full round: 24 tasks x 2 fault plans
 
 
-async def test_a_candidate_that_always_fails_is_a_regression_after_nine_trials() -> None:
+def first_position(task: str, order=ORDER) -> int:
+    return next(n for n, key in enumerate(order) if key.task == task)
+
+
+async def test_a_candidate_that_always_fails_is_a_regression_after_ten_trials() -> None:
     executor = FakeExecutor(live=by_agent(ok, fail))
     result = await Sequential(SETTINGS).decide(executor, BASE, CAND, KEYS)
-    # log(16) / log(18/13) = 8.5: the ninth straight regression crosses A.
+    # log(20) / log(18/13) = 9.2: the tenth straight regression crosses A. A
+    # regression is never deferred, so it stops well inside the first round.
     assert result.decision is Decision.REGRESSION
-    assert result.trials == 9
+    assert result.trials == 10
     assert result.sprt is not None
-    assert (result.sprt.regressions, result.sprt.improvements) == (9, 0)
+    assert (result.sprt.regressions, result.sprt.improvements) == (10, 0)
     assert result.sprt.llr >= result.sprt.upper
     assert result.no_regression is not None
-    assert (result.no_regression.pairs, result.no_regression.regressions) == (9, 9)
-    assert result.tokens == 90
-    assert result.baseline_tokens == 90
-    assert result.driving_trajectories[:2] == (trajectory_hash(BASE, KEYS[0]), trajectory_hash(CAND, KEYS[0]))
-    assert len(result.driving_trajectories) == 18
+    assert (result.no_regression.pairs, result.no_regression.regressions) == (10, 10)
+    assert result.tokens == 100
+    assert result.baseline_tokens == 100
+    assert result.driving_trajectories[:2] == (
+        trajectory_hash(BASE, ORDER[0]),
+        trajectory_hash(CAND, ORDER[0]),
+    )
+    assert len(result.driving_trajectories) == 20
+    assert [key for _, key in executor.runs[1::2]] == list(ORDER[:10])
     assert (result.errored_trials, result.diverged_trials, result.audit_trials) == (0, 0, 0)
     assert result.strategy is Strategy.SEQUENTIAL
     assert result.tasks_total == result.tasks_live == 24
@@ -57,24 +68,29 @@ async def test_recorded_baselines_cost_nothing() -> None:
     assert all(agent == CAND for agent, _ in executor.runs)
 
 
-async def test_a_better_candidate_passes_after_four_improvements() -> None:
+async def test_a_better_candidate_passes_only_after_a_full_round() -> None:
+    # Four improvements cross B, but the pass waits until every task has been
+    # tried under every fault plan.
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=by_agent(fail, ok)), BASE, CAND, KEYS)
     assert result.decision is Decision.PASS
-    assert result.trials == 4
+    assert result.trials == ROUND
     assert result.sprt is not None
     assert result.sprt.llr <= result.sprt.lower
     assert "lower bound" in result.reason
+    assert "first met after 4 candidate trials" in result.reason
 
 
 @pytest.mark.parametrize("outcome", [ok, fail])
 async def test_an_unchanged_candidate_passes_by_the_no_regression_test(outcome) -> None:
     # No discordant pairs: the SPRT never moves, but ten pairs without a
     # regression give log(5) / log(0.95 / 0.8) = 9.4 and the second test accepts.
-    result = await Sequential(SETTINGS).decide(
-        FakeExecutor(live=by_agent(outcome, outcome)), BASE, CAND, KEYS
-    )
+    # The pass is deferred to the end of the first round.
+    executor = FakeExecutor(live=by_agent(outcome, outcome))
+    result = await Sequential(SETTINGS).decide(executor, BASE, CAND, KEYS)
     assert result.decision is Decision.PASS
-    assert result.trials == 10
+    assert result.trials == ROUND
+    assert {(key.task, key.fault_plan) for _, key in executor.runs} == {(k.task, k.fault_plan) for k in KEYS}
+    assert "first met after 10 candidate trials" in result.reason
     assert result.no_regression is not None
     assert result.no_regression.llr >= result.no_regression.accept_ok
     assert result.sprt is not None
@@ -88,6 +104,25 @@ async def test_budget_exhaustion_is_inconclusive_never_pass() -> None:
     assert result.decision is Decision.INCONCLUSIVE
     assert result.trials == 9
     assert "budget of 9 candidate trials spent" in result.reason
+
+
+async def test_an_accept_before_coverage_is_recorded_but_does_not_pass() -> None:
+    settings = GateSettings(mode=Mode.REPLAY, budget_trials=ROUND - 1)
+    result = await Sequential(settings).decide(FakeExecutor(live=by_agent(ok, ok)), BASE, CAND, KEYS)
+    assert result.decision is Decision.INCONCLUSIVE
+    assert result.no_regression is not None
+    assert result.no_regression.llr >= result.no_regression.accept_ok
+    assert result.reason.endswith("; 1 of 48 task and fault plan strata untested")
+
+
+async def test_a_change_seen_only_under_faults_is_caught() -> None:
+    # The flaw this order fixes: a fixed order ran every task clean first, and the
+    # no-regression test passed before any faulted trial.
+    def live(agent: str, key: TrialKey):
+        return fail() if agent == CAND and key.fault_plan == "mixed-30" else ok()
+
+    result = await Sequential(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
+    assert result.decision is Decision.REGRESSION
 
 
 async def test_running_out_of_keys_is_inconclusive() -> None:
@@ -106,13 +141,17 @@ async def test_errored_and_diverged_pairs_are_excluded_but_counted() -> None:
 
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
     assert result.decision is Decision.REGRESSION
-    # t0 and t1 come first in round-robin order and cost two trials without moving either test.
-    assert result.trials == 11
+    # t0 and t1 keys cost a trial each without moving either test.
+    used = ORDER[: result.trials]
+    excluded = [key for key in used if key.task in {"t0", "t1"}]
+    assert result.trials - len(excluded) == 10
+    assert used[-1].task not in {"t0", "t1"}
     assert result.sprt is not None
-    assert result.sprt.regressions == 9
+    assert result.sprt.regressions == 10
     assert result.no_regression is not None
-    assert result.no_regression.pairs == 9
-    assert (result.errored_trials, result.diverged_trials) == (1, 1)
+    assert result.no_regression.pairs == 10
+    assert result.errored_trials == sum(key.task == "t0" for key in excluded)
+    assert result.diverged_trials == sum(key.task == "t1" for key in excluded)
     assert "excluded" not in result.reason
 
 
@@ -121,12 +160,13 @@ async def test_a_safety_regression_decides_immediately() -> None:
         return duplicate() if agent == CAND and key.task == "t3" else ok()
 
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
+    at = first_position("t3")
     assert result.decision is Decision.REGRESSION
-    assert result.trials == 4
+    assert result.trials == at + 1
     assert result.safety.regressed
     assert result.safety.candidate_duplicate_side_effects == 1
     assert result.safety.baseline_duplicate_side_effects == 0
-    assert result.safety.trajectories == (trajectory_hash(BASE, KEYS[3]), trajectory_hash(CAND, KEYS[3]))
+    assert result.safety.trajectories == (trajectory_hash(BASE, ORDER[at]), trajectory_hash(CAND, ORDER[at]))
     assert result.driving_trajectories == result.safety.trajectories
     assert result.reason.startswith("safety")
 
@@ -178,7 +218,7 @@ async def test_fixed_n_stops_on_a_safety_regression() -> None:
 
     result = await FixedN(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
     assert result.decision is Decision.REGRESSION
-    assert result.trials == 3
+    assert result.trials == first_position("t2") + 1
     assert result.safety.regressed
 
 

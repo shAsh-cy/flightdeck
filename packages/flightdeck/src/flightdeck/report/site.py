@@ -84,6 +84,7 @@ def stats_report(inputs: SiteInputs) -> StatsValidation:
         beta=gate.beta,
         min_effect=gate.min_effect,
         budget_trials=gate.budget_trials,
+        min_pairs_before_pass=0,
         seed=gate.seed,
         cells=(),
         verdict=NOT_RUN_VERDICT,

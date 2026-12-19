@@ -16,7 +16,7 @@ import numpy as np
 
 from flightdeck.stats.correlated import PairProbabilities
 from flightdeck.stats.decision import TestDecision
-from flightdeck.stats.gatetest import GateTest
+from flightdeck.stats.gatetest import GateTest, defer_pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,16 +51,26 @@ EMPTY = StreamCounts(streams=0, rejections=0, acceptances=0, trials=0)
 
 
 def simulate_streams(
-    test: GateTest, cells: PairProbabilities, *, budget: int, streams: int, rng: np.random.Generator
+    test: GateTest,
+    cells: PairProbabilities,
+    *,
+    budget: int,
+    streams: int,
+    rng: np.random.Generator,
+    min_pairs_before_pass: int = 0,
 ) -> StreamCounts:
-    """Run ``streams`` independent gate runs of at most ``budget`` trials each."""
+    """Run ``streams`` independent gate runs of at most ``budget`` trials each.
+
+    A pass is deferred until ``min_pairs_before_pass`` pairs, as the gate defers it
+    until one full round of strata (pairs here are exchangeable, so only the count
+    matters)."""
     u = rng.random((streams, budget))
     regression = u < cells.regression
     improvement = (u >= cells.regression) & (u < cells.discordance)
     regressions = np.cumsum(regression, axis=1, dtype=np.int32)
     improvements = np.cumsum(improvement, axis=1, dtype=np.int32)
     pairs = np.arange(1, budget + 1, dtype=np.int32)[np.newaxis, :]
-    codes = test.codes(regressions, improvements, pairs)
+    codes = defer_pass(test.codes(regressions, improvements, pairs), pairs >= min_pairs_before_pass)
     decided = codes != TestDecision.UNDECIDED
     any_decided = decided.any(axis=1)
     # argmax returns the first True along the row: the trial at which the

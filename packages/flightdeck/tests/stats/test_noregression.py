@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from flightdeck.stats.correlated import InfeasibleCorrelationError, pair_probabilities
 from flightdeck.stats.decision import TestDecision
 from flightdeck.stats.errors import StatsError
-from flightdeck.stats.gatetest import GateTest
+from flightdeck.stats.gatetest import GateTest, defer_pass
 from flightdeck.stats.noregression import NoRegressionSprt
 
 TEST = NoRegressionSprt(beta=0.2, min_effect=0.2)
@@ -87,9 +87,9 @@ def test_a_drop_implies_a_regression_rate_at_least_as_large(pb: float, drop: flo
 
 
 def test_combined_codes_put_regression_first() -> None:
-    regressions = np.array([9, 0, 0, 9])
+    regressions = np.array([10, 0, 0, 10])
     improvements = np.array([0, 4, 0, 0])
-    pairs = np.array([9, 4, 10, 9])
+    pairs = np.array([10, 4, 10, 10])
     codes = GATE.codes(regressions, improvements, pairs)
     assert codes.tolist() == [1, -1, -1, 1]
 
@@ -103,3 +103,9 @@ def test_scalar_and_array_paths_agree() -> None:
                 assert state.decision == code
                 assert state.discordant.regressions == r
                 assert state.no_regression.pairs == n
+
+
+def test_defer_pass_only_touches_passes() -> None:
+    codes = np.array([1, -1, 0, -1], dtype=np.int8)
+    allowed = np.array([False, False, False, True])
+    assert defer_pass(codes, allowed).tolist() == [1, 0, 0, -1]

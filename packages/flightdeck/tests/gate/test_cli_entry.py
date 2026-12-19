@@ -53,7 +53,8 @@ def test_exit_codes_follow_the_decision(candidate, code: ExitCode) -> None:
 def test_pass_exits_zero_and_prints_a_summary_line() -> None:
     deps = Deps(FakeExecutor(live=by_agent(fail, ok)))
     assert run_gate(BASE_ARGS, deps) == ExitCode.OK
-    assert deps.lines[0].startswith("pass: sequential-impact, 4 candidate trials, 40 tokens;")
+    # Four improvements cross B; the pass waits for one full round of 24 x 2 strata.
+    assert deps.lines[0].startswith("pass: sequential-impact, 48 candidate trials, 480 tokens;")
 
 
 def test_budget_exhaustion_exits_two() -> None:

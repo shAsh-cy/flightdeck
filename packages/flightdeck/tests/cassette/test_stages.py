@@ -517,3 +517,26 @@ def test_stages_satisfy_the_runtime_protocols() -> None:
 
     assert isinstance(RecordStage(ListWriter()), Interceptor)
     assert isinstance(ReplayUpstream(), Upstream)
+
+
+# ---------------------------------------------------------------- virtual time
+
+
+async def test_strict_replay_diverges_when_the_same_request_comes_at_another_time(tmp_path: Path) -> None:
+    """An agent that stops waiting out Retry-After sends identical bytes earlier."""
+    reader = await record(tmp_path, [(call(1, a=1), result(1, "one"))])
+    ctx = Steps().ctx(call(1, a=1))
+    early = ctx.__replace__(virtual_time_ms=ctx.virtual_time_ms + 2000)
+    with pytest.raises(ReplayDivergenceError) as info:
+        await ReplayStage(reader).on_request(early, call(1, a=1))
+    assert info.value.diff["timing"] == {"recorded_vt_ms": 0, "actual_vt_ms": 2000}
+    on_time = await ReplayStage(reader).on_request(ctx, call(1, a=1))
+    assert isinstance(on_time, Respond)
+
+
+async def test_replay_then_live_branches_on_a_timing_difference(tmp_path: Path) -> None:
+    reader = await record(tmp_path, [(call(1, a=1), result(1, "one"))])
+    stage = ReplayThenLiveStage(reader, ListWriter())
+    ctx = Steps().ctx(call(1, a=1)).__replace__(virtual_time_ms=7)
+    assert await stage.on_request(ctx, call(1, a=1)) is FORWARD
+    assert stage.branch_step == 0

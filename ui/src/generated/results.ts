@@ -491,6 +491,7 @@ export interface StatsValidation {
   cells: StatsCell[];
   command: string;
   min_effect: number;
+  min_pairs_before_pass: number;
   seed: number;
   skipped?: string[];
   status?: RunStatus3;

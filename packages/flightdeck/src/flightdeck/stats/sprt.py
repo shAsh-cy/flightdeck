@@ -1,4 +1,4 @@
-"""Wald's sequential probability ratio test on discordant pairs.
+"""A sequential probability ratio test on discordant pairs.
 
 A pair is (baseline outcome, candidate outcome) for one trial key. Concordant
 pairs (both pass, both fail) carry no information about which agent is better.
@@ -13,9 +13,16 @@ H1 is q = q1 > 0.5, derived from the minimum detectable effect at the baseline
 rate where it is hardest to see (worst_case_q1).
 After r regressions and i improvements the log likelihood ratio is
     llr = r log(2 q1) + i log(2 (1 - q1)).
-Wald's bounds A = log((1 - beta) / alpha) and B = log(beta / (1 - alpha)) give
-type I error at most about alpha / (1 - beta) without overshoot; overshoot past
-a bound (each step is a fixed jump) only lowers the realised error rates.
+The bounds are A = log(1 / alpha) and B = log(beta), not Wald's
+log((1 - beta) / alpha) and log(beta / (1 - alpha)). The gate defers a pass until
+every stratum has been sampled and keeps watching for a rejection meanwhile, so
+it does not stop at the first crossing. Under H0 the likelihood ratio is a
+nonnegative martingale, and Ville's inequality gives
+    P(llr ever reaches A | H0) <= exp(-A) = alpha
+for any stopping, continuation or truncation. Under any q >= q1 the inverse ratio
+is a nonnegative supermartingale, so P(llr ever reaches B) <= exp(B) = beta.
+Wald's bounds only give alpha / (1 - beta) and beta / (1 - alpha) under such
+continuation; E3 measured type I error of 0.050 with them and deferred passes.
 
 Every function here accepts numpy arrays, so the Monte Carlo validation runs
 this code itself on (streams, trials) arrays instead of a copy of it.
@@ -132,13 +139,13 @@ class Sprt:
 
     @property
     def upper(self) -> float:
-        """A: crossing it rejects H0 (regression)."""
-        return math.log((1.0 - self.beta) / self.alpha)
+        """A = log(1 / alpha): crossing it rejects H0 (regression)."""
+        return math.log(1.0 / self.alpha)
 
     @property
     def lower(self) -> float:
-        """B: crossing it accepts H0 (no regression)."""
-        return math.log(self.beta / (1.0 - self.alpha))
+        """B = log(beta): crossing it accepts H0 (no regression)."""
+        return math.log(self.beta)
 
     def llr(self, regressions: IntArray, improvements: IntArray) -> FloatArray:
         """Log likelihood ratio of H1 to H0 after the given discordant counts."""

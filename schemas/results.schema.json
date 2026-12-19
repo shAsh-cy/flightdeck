@@ -1165,6 +1165,9 @@
         "min_effect": {
           "type": "number"
         },
+        "min_pairs_before_pass": {
+          "type": "integer"
+        },
         "seed": {
           "type": "integer"
         },
@@ -1191,6 +1194,7 @@
         "beta",
         "min_effect",
         "budget_trials",
+        "min_pairs_before_pass",
         "seed",
         "cells",
         "verdict",

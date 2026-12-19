@@ -24,6 +24,8 @@ class GateSettings:
     min_effect: float = 0.20
     budget_trials: int = 400
     fixed_n: int = 8
+    seed: int = 20261219
+    """Gate seed (GateConfig.seed); keys the sampling order."""
     simulated: bool = False
     """Results come from the simulated model; carried into GateResult for labelling."""
 
@@ -41,6 +43,7 @@ class GateSettings:
             min_effect=config.min_effect,
             budget_trials=config.budget_trials,
             fixed_n=config.fixed_n,
+            seed=config.seed,
             simulated=simulated,
         )
 

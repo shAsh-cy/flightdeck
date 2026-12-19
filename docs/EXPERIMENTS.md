@@ -72,3 +72,4 @@ Results are appended in the "Results" section of each experiment with the date, 
 ## Amendments
 
 - 2026-12-19: E3 also measures P(pass | delta >= min_effect) for the no-regression route added to the gate; reason: without it a candidate with no discordant pairs could never pass.
+- 2026-12-19: E3 defers every pass until 48 pairs (`min_pairs_before_pass`, one round of 24 tasks by 2 gate fault plans), and the discordant-pair SPRT uses Ville's bounds A = log(1 / alpha) and B = log(beta) in place of Wald's; reason: the gate visited every task under the clean plan before any faulted key and could pass after 10 clean pairs, so it now samples strata in seeded random rounds and passes only after a full round (docs/ADR/0012-gate-tests.md), and with passes deferred Wald's A no longer bounds the type I error by alpha.

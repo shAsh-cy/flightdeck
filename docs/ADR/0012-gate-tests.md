@@ -1,6 +1,6 @@
 # ADR 0012: Statistical tests of the gate
 
-Status: accepted, 2026-12-19. Amended 2026-12-19: second test (no regression), q1 sized at the worst-case baseline rate, Clopper-Pearson rule for fixed-n.
+Status: accepted, 2026-12-19. Amended 2026-12-19: second test (no regression), q1 sized at the worst-case baseline rate, Clopper-Pearson rule for fixed-n. Amended again 2026-12-19: seeded sampling order, one full round of strata before a pass, and Ville bounds A = log(1 / alpha) and B = log(beta) for the discordant-pair test.
 
 ## Context
 
@@ -12,7 +12,9 @@ The gate decides whether a candidate agent regressed against a baseline. Trial o
 
 A candidate trial is paired with the baseline trial that has the same task, fault plan, seed and trial index, so both face the same fault schedule. Pairs where both pass or both fail say nothing about which agent is better. Conditional on a pair being discordant, let q be the probability that it is a regression (baseline passed, candidate failed). With no regression q = 0.5, whatever the task's success rate, the fault plan or the within-pair correlation: correlation moves the same mass out of both discordant cells (`flightdeck/stats/correlated.py`). So H0 q = 0.5 has a single null distribution across tasks and plans, which lets one pair of bounds serve the whole gate. This is the sequential form of McNemar's test.
 
-Wald's SPRT tests H0 q = 0.5 against H1 q = q1. After r regressions and i improvements the log likelihood ratio is r log(2 q1) + i log(2 (1 - q1)). The test reaches a decision at the first trial where the LLR reaches A = log((1 - beta) / alpha) (regression) or B = log(beta / (1 - alpha)) (no regression). Wald's inequality bounds the type I error by alpha / (1 - beta); each step is a fixed jump, so the test overshoots the bound and the realised rate is lower.
+A sequential probability ratio test tests H0 q = 0.5 against H1 q = q1. After r regressions and i improvements the log likelihood ratio is r log(2 q1) + i log(2 (1 - q1)). Regression is decided when the LLR reaches A = log(1 / alpha); the no-regression bound is B = log(beta).
+
+These are Ville's thresholds, not Wald's A = log((1 - beta) / alpha) and B = log(beta / (1 - alpha)). Wald's bounds assume the run stops at the first crossing of either bound. The gate does not: a crossing of B before coverage is complete (below) is recorded and the run continues, so the LLR may later reach A. The bound used is Ville's inequality. Under H0 the likelihood ratio of the discordant pairs is a nonnegative martingale with mean 1, so P(the LLR ever reaches log(1 / alpha)) <= alpha, over any number of pairs and whatever the stopping rule. For q >= q1 the inverse ratio is a nonnegative supermartingale, so P(the LLR ever reaches log(beta)) <= beta. With Wald's A = log 16, Ville gives only 1/16 = 0.0625, and E3 measured 0.0504 at p = 0.5 with deferred passes. `packages/flightdeck/tests/stats/test_sprt.py` checks both bounds by exact enumeration over 150 pairs with no stop at the other boundary. Each step is a fixed jump, so the LLR overshoots the bound and the realised rates are lower.
 
 ### q1 from the minimum detectable effect
 
@@ -26,7 +28,7 @@ q(p) depends on the baseline rate. The first version sized H1 at a reference rat
 
     q1 = (1 + delta)^2 / ((1 + delta)^2 + (1 - delta)^2)
 
-which is 9/13 = 0.692 at delta = 0.2 (`worst_case_q1`). Every baseline rate then gives q >= q1 for a drop of delta under independence, and positive within-pair correlation raises q further (0.869 at p = 0.5 and 0.7 with rho = 0.5). With q1 = 9/13, A = log 16 and B = log(0.2 / 0.95): nine regressions in a row reject, and four improvements in a row accept. `GateConfig.reference_success` no longer affects the test.
+which is 9/13 = 0.692 at delta = 0.2 (`worst_case_q1`). Every baseline rate then gives q >= q1 for a drop of delta under independence, and positive within-pair correlation raises q further (0.869 at p = 0.5 and 0.7 with rho = 0.5). With q1 = 9/13, A = log 20 and B = log 0.2: ten regressions in a row reject, and four improvements in a row reach the no-regression bound. `GateConfig.reference_success` no longer affects the test.
 
 ### The no-regression test
 
@@ -38,19 +40,42 @@ whatever the baseline rate and whatever the correlation. The test is an SPRT on 
 
 The threshold is exact. For any r >= min_effect, the likelihood ratio is a nonnegative supermartingale: the expected step factor is r (r_ok / r_reg) + (1 - r) (1 - r_ok) / (1 - r_reg), which equals 1 at r = r_reg and falls as r grows. By Ville's inequality, P(the LLR ever reaches log(1 / beta)) <= beta, with any stopping rule and any truncation. Wald's two-boundary value log((1 - alpha) / beta) would only bound this by beta / (1 - alpha) = 0.21, so it is not used. The cost of the exact threshold is under one third of a clean pair. An unchanged candidate reaches it after 10 pairs: log 5 / log(0.95 / 0.8) = 9.4. `packages/flightdeck/tests/stats/test_noregression.py` checks the bound by exact enumeration at r = 0.2, 0.25 and 0.4.
 
-The test only adds pass decisions. Stopping a run early can only remove rejections, so it cannot raise the type I error of the regression test.
+The test only adds pass decisions. Stopping a run early can only remove rejections, so it cannot raise the type I error of the regression test. Like B, its threshold holds under continuation: the run may go on after it is first reached.
 
 ### The combined decision
 
 At each paired trial, after the safety rule:
 
 - regression if the discordant-pair SPRT reaches A;
-- otherwise pass if the discordant-pair SPRT reaches B or the no-regression test accepts H_ok;
+- otherwise pass if the discordant-pair SPRT is at or below B or the no-regression test accepts H_ok at this trial, and coverage is complete;
 - otherwise continue.
 
-At the budget the result is inconclusive (I6). Regression is checked first, so a step that crosses both is never a pass. `flightdeck/stats/gatetest.py` holds this rule. The gate calls it once per pair, and the Monte Carlo validation calls the same `codes` method on arrays of shape (streams, trials). Both tests share one Bernoulli likelihood-ratio implementation.
+At the budget the result is inconclusive (I6). Regression is checked first, so a step that crosses both is never a pass. `flightdeck/stats/gatetest.py` holds this rule and `defer_pass`, which turns a pass into a continue until coverage is complete. The gate calls them once per pair, and the Monte Carlo validation calls the same `codes` method on arrays of shape (streams, trials). Both tests share one Bernoulli likelihood-ratio implementation.
 
 A pass can come from either route, so the chance of passing a regression is bounded by the sum of the two routes' error rates, not by beta alone. E3 measures the combined rate directly and must find it at most beta.
+
+### Sampling order
+
+The sequential tests treat the pairs seen so far as a sample from the key population. The previous order visited trial 0 under the first fault plan (`clean`) for every task before any `mixed-30` key. The no-regression test accepts an unchanged agent after 10 pairs, so a run could pass after 10 clean pairs on the first 10 tasks, and a change that showed only under faults or on other tasks passed without being exercised.
+
+`flightdeck/gate/keys.py` visits keys in rounds. Round t holds every (task, fault plan) stratum once, with trial index t. Within a round the order is a Fisher-Yates shuffle driven by `flightdeck.canonical.seeds.uniform(seed, "gate-order", t, i)`, where seed is the gate seed. Any prefix of a round is therefore a uniform random sample of strata without replacement, and after m complete rounds every stratum has exactly m pairs. The order depends only on the seed and the set of keys, so a run is reproducible. Fixed-n uses the same order. It runs every key, so the order only affects where a safety regression stops it.
+
+### Coverage before a pass
+
+Neither pass route may end the run until every stratum among the keys under test has a counted pair: for Sequential, every task under every gate fault plan; for SequentialImpact, the affected tasks under every plan. A pair excluded under I5 (errored or diverged) does not count, so a stratum that only errors blocks a pass and the run ends inconclusive. Before coverage is complete, a trial at which a pass criterion holds is recorded in the reason ("first met after N candidate trials") and the run continues. After coverage, the run passes at the first trial at which a criterion holds at that trial. A criterion that held earlier but no longer holds does not count. Regression decisions (SPRT reaching A, or a safety regression) stop the run at once, before or after coverage.
+
+With the default corpus a pass therefore costs at least 48 candidate trials (24 tasks by 2 plans).
+
+The error bounds survive this rule:
+
+- False pass. A deferred pass is a pass criterion holding at some trial at or after coverage, which is a subset of a criterion holding at some trial. Its probability is at most the probability that the no-regression LLR ever reaches log(1 / beta), which is at most beta for r >= min_effect, plus the probability that the discordant-pair LLR ever reaches log(beta), which is at most beta for q >= q1 (Ville, above). Deferral can only lower the false pass rate.
+- False alarm. Continuing after a recorded acceptance gives the LLR more chances to reach A. The bound in use is P(the LLR ever reaches log(1 / alpha) | H0) <= alpha, which covers an unbounded continuation and so any rule for when to stop. This is why A is log(1 / alpha) and not Wald's value.
+
+Both statements assume the discordant pairs behave as draws from the population: exactly so under a null that holds in every stratum (then each next pair has q = 0.5 whatever stratum it comes from, and the martingale argument needs no randomisation), and approximately otherwise. Within a round the draw is without replacement. That is at least as concentrated as with replacement (Hoeffding 1963), and E3 models the pairs as exchangeable.
+
+### What a pass means
+
+With keys sampled this way, r is the regression-pair rate over the key population, tasks by gate fault plans by trials, and q is the regression share of its discordant pairs. A pass bounds the probability of passing a change whose average drop in success rate across that population is at least min_effect: a drop of delta on average gives r >= delta. A change confined to a small fraction of keys can have a population drop below min_effect and pass. Breaking one task under one fault plan completely is a drop of 1/48 = 0.021 across the default corpus. That is the stated resolution of the gate. The mutant table (`results/mutants.json`) shows which mutants fall under it. A finer resolution needs a smaller min_effect or per-stratum tests, at a higher trial cost.
 
 ### Truncation and the budget
 
@@ -80,48 +105,49 @@ Sequential with impact selection first replays every recorded baseline key again
 
 ## Monte Carlo validation (E3)
 
-`python -m flightdeck.stats.validate --out results/stats-validation.json` simulates 100,000 gate runs per cell. It uses the gate's parameters: alpha 0.05, beta 0.20, min_effect 0.20 (so q1 = 9/13), a budget of 400 candidate trials and seed 20261219. Paired outcomes with margins p and p - delta and correlation rho come from their exact joint distribution. The full grid regenerates byte for byte with any number of workers. On a machine shared with other jobs (load average about 24 on 6 cores) it took 34 seconds.
+`python -m flightdeck.stats.validate --out results/stats-validation.json` simulates 100,000 gate runs per cell. It uses the gate's parameters: alpha 0.05, beta 0.20, min_effect 0.20 (so q1 = 9/13), a budget of 400 candidate trials and seed 20261219. Passes are deferred until `min_pairs_before_pass` = 48 pairs, one round of the default corpus's strata. The pairs are exchangeable in the simulation, so only the count matters. Paired outcomes with margins p and p - delta and correlation rho come from their exact joint distribution. The full grid regenerates byte for byte with any number of workers. On a machine shared with other jobs (load average about 24 on 6 cores) it took 31 seconds.
 
-The verdict rule is printed with the result and stored in `verdict_rule`. The run fails if any delta = 0 cell has a rejection rate above alpha by more than its Monte Carlo 95% half-width (the pre-registered rule). It also fails if any cell with delta >= min_effect has a pass rate above beta by more than its half-width (the amendment of 2026-12-19). Half-widths are at most 0.0013 for rejection rates in delta = 0 cells and 0.0024 for pass rates in delta >= 0.2 cells. Values below are from `results/stats-validation.json`. "Mean trials" covers every run, with inconclusive runs counted at the budget. "Mean trials to pass" covers runs that passed.
+The verdict rule is printed with the result and stored in `verdict_rule`. The run fails if any delta = 0 cell has a rejection rate above alpha by more than its Monte Carlo 95% half-width (the pre-registered rule). It also fails if any cell with delta >= min_effect has a pass rate above beta by more than its half-width (the amendment of 2026-12-19). Half-widths are at most 0.0012 for rejection rates in delta = 0 cells and 0.0017 for pass rates in delta >= 0.2 cells. Values below are from `results/stats-validation.json`. "Mean trials" covers every run, with inconclusive runs counted at the budget. "Mean trials to pass" covers runs that passed.
 
 | p | delta | rho | discordance | rejection rate | pass rate | mean trials | mean trials to pass | inconclusive |
 |---|---|---|---|---|---|---|---|---|
-| 0.5 | 0 | 0 | 0.500 | 0.0461 | 0.9538 | 37.5 | 36.5 | 0.0000 |
-| 0.5 | 0 | 0.5 | 0.250 | 0.0361 | 0.9614 | 53.1 | 50.2 | 0.0024 |
-| 0.5 | 0.1 | 0 | 0.500 | 0.3774 | 0.6218 | 62.9 | 52.7 | 0.0008 |
-| 0.5 | 0.1 | 0.5 | 0.255 | 0.6588 | 0.3375 | 81.8 | 34.3 | 0.0037 |
-| 0.5 | 0.2 | 0 | 0.500 | 0.8470 | 0.1530 | 53.2 | 33.9 | 0.0000 |
-| 0.5 | 0.2 | 0.5 | 0.271 | 0.9004 | 0.0995 | 44.3 | 15.1 | 0.0000 |
-| 0.5 | 0.3 | 0 | 0.500 | 0.9782 | 0.0218 | 34.5 | 16.7 | 0.0000 |
-| 0.5 | 0.3 | 0.5 | 0.300 | 0.9645 | 0.0355 | 28.9 | 12.3 | 0.0000 |
-| 0.7 | 0 | 0 | 0.420 | 0.0451 | 0.9548 | 43.6 | 42.3 | 0.0001 |
-| 0.7 | 0 | 0.5 | 0.210 | 0.0279 | 0.9691 | 47.6 | 44.6 | 0.0030 |
-| 0.7 | 0.1 | 0 | 0.460 | 0.4269 | 0.5716 | 68.9 | 56.1 | 0.0015 |
-| 0.7 | 0.1 | 0.5 | 0.236 | 0.6410 | 0.3564 | 77.1 | 30.1 | 0.0027 |
-| 0.7 | 0.2 | 0 | 0.500 | 0.8465 | 0.1535 | 53.2 | 33.9 | 0.0000 |
-| 0.7 | 0.2 | 0.5 | 0.271 | 0.8997 | 0.1003 | 44.4 | 15.0 | 0.0000 |
-| 0.7 | 0.3 | 0 | 0.540 | 0.9681 | 0.0319 | 35.1 | 18.9 | 0.0000 |
-| 0.7 | 0.3 | 0.5 | 0.316 | 0.9693 | 0.0307 | 29.7 | 12.2 | 0.0000 |
-| 0.9 | 0 | 0 | 0.180 | 0.0186 | 0.9800 | 38.1 | 36.1 | 0.0015 |
-| 0.9 | 0 | 0.5 | 0.090 | 0.0008 | 0.9992 | 16.8 | 16.8 | 0.0000 |
-| 0.9 | 0.1 | 0 | 0.260 | 0.6563 | 0.3393 | 82.6 | 35.5 | 0.0044 |
-| 0.9 | 0.1 | 0.5 | 0.140 | 0.3483 | 0.6517 | 42.6 | 28.0 | 0.0000 |
-| 0.9 | 0.2 | 0 | 0.340 | 0.9301 | 0.0699 | 49.4 | 16.4 | 0.0000 |
-| 0.9 | 0.2 | 0.5 | 0.203 | 0.8219 | 0.1781 | 38.0 | 17.7 | 0.0000 |
-| 0.9 | 0.3 | 0 | 0.420 | 0.9846 | 0.0154 | 32.8 | 12.0 | 0.0000 |
+| 0.5 | 0 | 0 | 0.500 | 0.0376 | 0.9624 | 62.6 | 62.2 | 0.0001 |
+| 0.5 | 0 | 0.5 | 0.250 | 0.0329 | 0.9620 | 86.9 | 83.9 | 0.0051 |
+| 0.5 | 0.1 | 0 | 0.500 | 0.4116 | 0.5859 | 90.7 | 84.7 | 0.0025 |
+| 0.5 | 0.1 | 0.5 | 0.255 | 0.8161 | 0.1749 | 118.5 | 79.0 | 0.0090 |
+| 0.5 | 0.2 | 0 | 0.500 | 0.9216 | 0.0784 | 67.3 | 68.7 | 0.0000 |
+| 0.5 | 0.2 | 0.5 | 0.271 | 0.9905 | 0.0095 | 53.0 | 53.0 | 0.0000 |
+| 0.5 | 0.3 | 0 | 0.500 | 0.9981 | 0.0019 | 38.8 | 54.9 | 0.0000 |
+| 0.5 | 0.3 | 0.5 | 0.300 | 0.9994 | 0.0006 | 33.3 | 52.0 | 0.0000 |
+| 0.7 | 0 | 0 | 0.420 | 0.0368 | 0.9629 | 68.4 | 67.8 | 0.0003 |
+| 0.7 | 0 | 0.5 | 0.210 | 0.0270 | 0.9663 | 82.1 | 78.5 | 0.0067 |
+| 0.7 | 0.1 | 0 | 0.460 | 0.4671 | 0.5289 | 97.2 | 88.9 | 0.0040 |
+| 0.7 | 0.1 | 0.5 | 0.236 | 0.8103 | 0.1835 | 112.7 | 70.5 | 0.0062 |
+| 0.7 | 0.2 | 0 | 0.500 | 0.9201 | 0.0799 | 67.3 | 68.9 | 0.0000 |
+| 0.7 | 0.2 | 0.5 | 0.271 | 0.9903 | 0.0097 | 53.2 | 52.6 | 0.0000 |
+| 0.7 | 0.3 | 0 | 0.540 | 0.9957 | 0.0043 | 40.2 | 55.4 | 0.0000 |
+| 0.7 | 0.3 | 0.5 | 0.316 | 0.9997 | 0.0003 | 33.4 | 50.8 | 0.0000 |
+| 0.9 | 0 | 0 | 0.180 | 0.0185 | 0.9784 | 70.6 | 68.4 | 0.0031 |
+| 0.9 | 0 | 0.5 | 0.090 | 0.0008 | 0.9992 | 49.2 | 49.1 | 0.0000 |
+| 0.9 | 0.1 | 0 | 0.260 | 0.8120 | 0.1786 | 119.3 | 81.1 | 0.0093 |
+| 0.9 | 0.1 | 0.5 | 0.140 | 0.4722 | 0.5278 | 68.5 | 59.6 | 0.0000 |
+| 0.9 | 0.2 | 0 | 0.340 | 0.9932 | 0.0068 | 58.5 | 58.3 | 0.0000 |
+| 0.9 | 0.2 | 0.5 | 0.203 | 0.9610 | 0.0390 | 48.9 | 54.3 | 0.0000 |
+| 0.9 | 0.3 | 0 | 0.420 | 0.9999 | 0.0001 | 36.1 | 50.8 | 0.0000 |
 
-The cell p = 0.9, delta = 0.3, rho = 0.5 is infeasible: the required P(both pass) of 0.613 exceeds the candidate margin 0.6. It is listed in `skipped`. `StatsCell` has no pass-rate fields, so `pass_rate` and `mean_trials_to_pass` are extra keys in each cell; decoders ignore them.
+The cell p = 0.9, delta = 0.3, rho = 0.5 is infeasible: the required P(both pass) of 0.613 exceeds the candidate margin 0.6. It is listed in `skipped`. The pass floor is recorded as `min_pairs_before_pass`.
 
 What the runs showed:
 
-- Type I error is at most 0.046 in every cell, below alpha. The no-regression route lowers it where pairs are mostly concordant (0.0008 at p = 0.9, rho = 0.5), because those runs now pass early instead of wandering.
-- With a true drop of at least min_effect, the gate passes at most 0.178 of runs (p = 0.9, delta = 0.2, rho = 0.5). There the regression-pair rate is just above 0.2, which is the boundary of the no-regression test. Elsewhere it passes 0.015 to 0.153 of runs. The verdict is pass.
-- An unchanged agent passes in 17 to 50 candidate trials on average, depending on the baseline rate and correlation. The more concordant its pairs, the sooner it passes. Before this amendment it could only end inconclusive.
-- Power at delta = 0.2 is at least 0.82 in every cell. At delta = 0.1, below the minimum effect, power is 0.35 to 0.66 and is reported, not enforced.
+- Type I error is at most 0.038 in every cell, below alpha. Before the change to Ville's A it was at most 0.046 with passes undeferred, and 0.050 with passes deferred.
+- With a true drop of at least min_effect, the gate passes at most 0.080 of runs (p = 0.7, delta = 0.2, rho = 0). Before the deferral the maximum was 0.178 (p = 0.9, delta = 0.2, rho = 0.5); runs that would have passed early on a lucky streak now keep sampling and mostly reject. The verdict is pass.
+- An unchanged agent passes in 49 to 84 candidate trials on average, against 17 to 50 before; 48 is the floor. Of runs at delta = 0, 0.96 to 0.999 pass.
+- Power at delta = 0.2 is at least 0.92 in every cell, against 0.82 before. At delta = 0.1, below the minimum effect, it is 0.41 to 0.82 and is reported, not enforced.
 
 ## Consequences
 
 - The false alarm rate is controlled at alpha, and the false pass rate at the minimum effect is at most beta, for every success rate and correlation in the grid, without per-task calibration.
-- Unchanged agents and null changes pass after a few dozen trials when they do not replay clean.
+- Unchanged agents and null changes pass after at least one full round of strata (48 candidate trials with the default corpus) when they do not replay clean.
+- A pass says the average drop across tasks and fault plans is below min_effect at the stated error rates, not that every task is unaffected. Changes confined to a few strata can pass; the mutant table shows which.
 - Sizing q1 at the worst case makes the regression test a little slower near p = 0.8 than a test sized there, in exchange for holding beta at every baseline rate.
 - Negative within-pair correlation would lower q below q1. Pairing on a shared fault schedule makes positive correlation the expected case, and the grid does not cover negative values.

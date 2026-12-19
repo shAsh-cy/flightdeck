@@ -86,7 +86,7 @@ class ReplayStage:
     async def on_request(self, ctx: Context, frame: Frame) -> Decision:
         record = _match(self._reader, ctx, frame)
         if record is None:
-            raise ReplayDivergenceError(ctx.step_index, divergence_diff(self._reader, ctx, frame))
+            raise ReplayDivergenceError(ctx.step_index, _diff(self._reader, ctx, frame))
         return _decision(_serve(self._reader, ctx, frame, record))
 
     async def on_response(
@@ -190,14 +190,25 @@ def _match(reader: TrajectoryReader, ctx: Context, frame: Frame) -> StepRecord |
 
     Exact only (I1): the same (channel, key, occurrence) and the same frame kind
     (a notification and a request can share a key, since the id is not hashed).
-    Keyless frames match only on their exact bytes.
+    Keyless frames match only on their exact bytes. The virtual time must match
+    too: it advances only when the agent waits, so an unchanged agent reproduces
+    it exactly, and an agent that stops honouring Retry-After or backoff sends
+    the same bytes at a different time. Serving it the recording would hide that.
     """
     record = reader.lookup(ctx.channel, ctx.request_key, ctx.occurrence)
-    if record is None or record.request.kind is not frame.kind:
+    if record is None or record.request.kind is not frame.kind or record.vt_ms != ctx.virtual_time_ms:
         return None
     if not record.key and not body_matches(record.request.body, frame.body):
         return None
     return record
+
+
+def _diff(reader: TrajectoryReader, ctx: Context, frame: Frame) -> dict[str, object]:
+    diff = divergence_diff(reader, ctx, frame)
+    same_request = reader.lookup(ctx.channel, ctx.request_key, ctx.occurrence)
+    if same_request is not None and same_request.vt_ms != ctx.virtual_time_ms:
+        diff["timing"] = {"recorded_vt_ms": same_request.vt_ms, "actual_vt_ms": ctx.virtual_time_ms}
+    return diff
 
 
 def _serve(reader: TrajectoryReader, ctx: Context, frame: Frame, record: StepRecord) -> Frame | None:

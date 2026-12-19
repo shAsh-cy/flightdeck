@@ -377,6 +377,8 @@ class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):
     beta: float
     min_effect: float
     budget_trials: int
+    min_pairs_before_pass: int
+    """Counted pairs required before either pass route may end a run (one full round)."""
     seed: int
     cells: tuple[StatsCell, ...]
     skipped: tuple[str, ...] = ()
