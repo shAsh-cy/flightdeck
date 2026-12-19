@@ -1,0 +1,232 @@
+"""One trial end to end on the fakes: record, strict replay, replay-then-live,
+verdict rules, and the supervisor's handling of failures (I5)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import msgspec
+import pytest
+from fakes import INFO, SECRET, FakeCassetteStore, FakeProvider, FakeProviderSource, FakeSuite, make_parts
+
+from flightdeck.contracts.cassette import FinalStatusValue, Mode, Verdict
+from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
+from flightdeck.runner.harness import Worker
+from flightdeck.runner.spec import TrialSpec
+from flightdeck.runner.trial import TrialRunner, branch_corpus, expected_status, seed_state
+
+
+def spec(task: str = "alpha-01", mode: Mode = Mode.RECORD, agent: str = "loop", **kw: object) -> TrialSpec:
+    subject = task.split("-", maxsplit=1)[0] if not task.startswith("crash") else "beta"
+    fields: dict[str, object] = {
+        "run_id": "run-000001",
+        "corpus": "sim",
+        "agent": agent,
+        "agent_id": f"{agent}@000000000000",
+        "provider": "fake",
+        "model": "fake-model",
+        "simulated": True,
+        "subject": subject,
+        "task": task,
+        "era": "2025-11-25",
+        "fault_plan": "clean",
+        "seed": 7,
+        "trial": 0,
+        "mode": mode,
+    }
+    fields.update(kw)
+    return msgspec.convert(fields, TrialSpec)
+
+
+class Rig:
+    def __init__(self, tmp_path: Path, provider: FakeProvider | None = None, timeout_s: float = 30.0) -> None:
+        self.suite = FakeSuite()
+        self.cassettes = FakeCassetteStore()
+        self.providers = FakeProviderSource(provider or FakeProvider())
+        self.parts, self.registry = make_parts(self.providers)
+        self.runner = TrialRunner(self.parts, self.suite, self.cassettes, INFO, timeout_s=timeout_s)  # type: ignore[arg-type]
+        self.worker = Worker(0, tmp_path, self.suite)  # type: ignore[arg-type]
+
+    async def run(self, s: TrialSpec):  # type: ignore[no-untyped-def]
+        return await self.runner.run(s, self.worker)
+
+
+@pytest.fixture
+def rig(tmp_path: Path) -> Rig:
+    return Rig(tmp_path)
+
+
+async def test_record_produces_a_passing_trial_and_a_cassette(rig: Rig) -> None:
+    result = await rig.run(spec())
+    assert result.outcome.verdict is Verdict.PASS
+    assert result.outcome.final_status is FinalStatusValue.DONE
+    assert (result.outcome.steps, result.outcome.tool_calls) == (3, 1)
+    assert (result.outcome.prompt_tokens, result.outcome.completion_tokens) == (20, 4)
+    assert (result.tool_forwards, result.model_forwards, result.live_tokens) == (1, 2, 24)
+    assert result.cassette == "sim/alpha/alpha-01/clean/s7-t0"
+    manifest = rig.cassettes.saved[result.cassette].manifest
+    assert manifest.trajectory_hash == result.trajectory_hash
+    assert manifest.agent == "loop@000000000000"
+    assert manifest.outcome == result.outcome
+    assert manifest.parent is None
+    assert manifest.final_state_digest
+    assert len(rig.registry) == 0, "the gateway route is removed after the trial"
+
+
+async def test_strict_replay_reproduces_the_recording_without_side_effects(rig: Rig) -> None:
+    recorded = await rig.run(spec())
+    replayed = await rig.run(spec(mode=Mode.REPLAY, run_id="run-000002"))
+    assert replayed.matched
+    assert replayed.outcome == recorded.outcome
+    assert replayed.trajectory_hash == recorded.trajectory_hash
+    assert (replayed.tool_forwards, replayed.model_forwards, replayed.live_tokens) == (0, 0, 0)
+
+
+async def test_strict_replay_of_a_changed_agent_diverges(rig: Rig) -> None:
+    await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY, agent="chatty"))
+    assert result.outcome.verdict is Verdict.DIVERGED
+    assert not result.matched
+    assert result.trajectory_hash == ""
+    assert result.tool_forwards == 0
+
+
+@pytest.mark.parametrize(
+    ("agent", "reason"),
+    [
+        ("short", "replay made 1 exchanges, recording has 3"),
+        ("liar", "final_state: final status failed, recorded done"),
+    ],
+)
+async def test_replay_that_raises_nothing_can_still_mismatch(rig: Rig, agent: str, reason: str) -> None:
+    await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY, agent=agent))
+    assert result.outcome.verdict is Verdict.DIVERGED
+    assert result.outcome.error == reason
+
+
+async def test_replay_of_a_tampered_chain_is_errored(rig: Rig) -> None:
+    recorded = await rig.run(spec())
+    assert recorded.cassette is not None
+    rig.cassettes.saved[recorded.cassette].tampered = True
+    result = await rig.run(spec(mode=Mode.REPLAY))
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert result.outcome.error == "chain: the recorded hash chain does not verify"
+
+
+async def test_wrong_final_status_is_a_fail_even_when_the_checker_passes(rig: Rig) -> None:
+    result = await rig.run(spec(task="alpha-02"))
+    assert result.outcome.checker_passed
+    assert result.outcome.verdict is Verdict.FAIL
+
+
+async def test_replay_then_live_reuses_the_baseline_when_nothing_changed(rig: Rig) -> None:
+    recorded = await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY_THEN_LIVE))
+    assert result.outcome == recorded.outcome
+    assert result.trajectory_hash == recorded.trajectory_hash
+    assert result.tool_forwards + result.model_forwards == 0
+
+
+async def test_replay_then_live_records_a_branch_for_a_changed_agent(rig: Rig) -> None:
+    recorded = await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY_THEN_LIVE, agent="chatty"))
+    assert result.outcome.verdict is Verdict.PASS
+    assert result.model_forwards == 2
+    assert result.cassette == f"{branch_corpus('sim', 'chatty@000000000000')}/alpha/alpha-01/clean/s7-t0"
+    branch = rig.cassettes.saved[result.cassette].manifest
+    assert branch.parent == recorded.trajectory_hash
+    assert branch.corpus == "sim.branches/chatty-000000000000"
+
+
+async def test_a_crashed_tool_server_is_errored_not_a_failure(rig: Rig) -> None:
+    result = await rig.run(spec(task="crash-01"))
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert "ToolServerError" in (result.outcome.error or "")
+    assert result.cassette is None
+
+
+async def test_a_provider_failure_is_errored_even_if_the_agent_copes(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeProvider(fail=True))
+    result = await rig.run(spec())
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert result.outcome.error == "ProviderError: upstream returned 502"
+
+
+async def test_an_unexpected_agent_exception_is_errored_and_redacted(rig: Rig) -> None:
+    result = await rig.run(spec(agent="raise"))
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert result.outcome.error == "RuntimeError: agent broke with <redacted>"
+    assert SECRET not in json.dumps(msgspec.to_builtins(result))
+
+
+async def test_a_hung_trial_times_out_as_errored(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, timeout_s=0.05)
+    result = await rig.run(spec(agent="hang"))
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert "TimeoutError" in (result.outcome.error or "")
+
+
+async def test_a_failure_while_setting_up_is_errored(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(task_id: str, dest: Path) -> None:
+        raise OSError(f"disk full near {SECRET}")
+
+    monkeypatch.setattr(rig.suite, "seed_state", broken)
+    result = await rig.run(spec())
+    assert result.outcome.verdict is Verdict.ERRORED
+    assert result.outcome.error == "OSError: disk full near <redacted>"
+    assert len(rig.registry) == 0
+
+
+async def test_quota_exhaustion_stops_the_trial(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeProvider(quota_after=0))
+    with pytest.raises(QuotaExhaustedError):
+        await rig.run(spec())
+
+
+async def test_faults_follow_the_plan_and_are_seeded(tmp_path: Path) -> None:
+    first = await Rig(tmp_path / "a").run(spec(fault_plan="flaky", trial=3))
+    second = await Rig(tmp_path / "b").run(spec(fault_plan="flaky", trial=3))
+    assert first.trajectory_hash == second.trajectory_hash
+    assert first.outcome == second.outcome
+
+
+async def test_unknown_task_and_mode_are_config_errors(rig: Rig) -> None:
+    with pytest.raises(ConfigError):
+        await rig.run(spec(task="nope-01"))
+    await rig.run(spec())
+    with pytest.raises(ConfigError):
+        await rig.run(spec(mode=Mode.EXPLORE))
+    with pytest.raises(ConfigError):
+        await rig.run(spec(era="1999-01-01"))
+
+
+async def test_the_provider_is_keyed_on_the_trial_and_plan(rig: Rig) -> None:
+    await rig.run(spec(trial=2))
+    [(task, trial, plan_hash)] = rig.providers.seen
+    assert (task, trial) == ("alpha-01", 2)
+    assert plan_hash == rig.parts.plans.load("clean").plan_hash
+
+
+def test_seeding_replaces_the_state_and_removes_stale_sidecars(tmp_path: Path) -> None:
+    dest = tmp_path / "w0" / "alpha.sqlite"
+    dest.parent.mkdir()
+    dest.write_text("old")
+    (tmp_path / "w0" / "alpha.sqlite-wal").write_text("stale log")
+    seed_state(FakeSuite(), "alpha-01", dest)  # type: ignore[arg-type]
+    assert json.loads(dest.read_text()) == {"count": 0, "task": "alpha-01"}
+    assert not (tmp_path / "w0" / "alpha.sqlite-wal").exists()
+    assert not (tmp_path / "w0" / "alpha.sqlite.seeding").exists()
+
+
+def test_expected_status_defaults_to_done() -> None:
+    class Bare:
+        id = "x"
+
+    assert expected_status(Bare()) == "done"  # type: ignore[arg-type]
+
+
+def test_tokens_differ_per_trial() -> None:
+    assert spec(trial=0).token() != spec(trial=1).token()
+    assert spec().token() == spec().token()

@@ -44,8 +44,8 @@ def test_gate_exit_codes_are_fixed() -> None:
     assert (ExitCode.OK, ExitCode.REGRESSION, ExitCode.INCONCLUSIVE, ExitCode.ERROR) == (0, 1, 2, 3)
 
 
-def test_stub_subcommands_report_not_implemented_as_json(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["gc", "--json"]) == ExitCode.ERROR
+def test_unimplemented_subcommands_report_not_implemented_as_json(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["fork", "cassettes/x", "--step", "1", "--fault", "timeout", "--json"]) == ExitCode.ERROR
     payload = json.loads(capsys.readouterr().out)
     assert payload["error"] == "not_implemented"
 

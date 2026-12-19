@@ -1,0 +1,125 @@
+"""Per-subcommand arguments. Documented in docs/CLI.md; kept apart from the handlers so
+main.py stays a table and commands.py stays about behaviour."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from typing import Final
+
+from flightdeck.runner.plan import EXPERIMENTS, MASTER_SEED
+
+
+def _provider(parser: argparse.ArgumentParser, default: str | None = "simulated") -> None:
+    parser.add_argument(
+        "--provider", default=default, required=default is None, help="provider name from flightdeck.toml"
+    )
+    parser.add_argument("--model", help="override the provider's model id")
+    parser.add_argument("--workers", type=int, default=4, help="parallel workers (default 4)")
+
+
+def record(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--corpus", required=True, help="corpus name under the cassette folder")
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--all", action="store_true", help="the E1 corpus; marks the run as baseline")
+    scope.add_argument("--task", help="one task id")
+    parser.add_argument("--plan", default="clean", help="fault plan for --task (default clean)")
+    parser.add_argument("--trials", type=int, default=1, help="trials for --task (default 1)")
+    parser.add_argument(
+        "--seed", type=int, default=MASTER_SEED, help=f"seed for --task (default {MASTER_SEED})"
+    )
+    _provider(parser)
+
+
+def replay(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--corpus", required=True, help="corpus to replay")
+    parser.add_argument("--all", action="store_true", required=True, help="every trajectory in the corpus")
+    _provider(parser)
+
+
+def run(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--experiment", required=True, choices=sorted(EXPERIMENTS))
+    parser.add_argument("--resume", action="store_true", help="continue the latest unfinished run")
+    _provider(parser, default=None)
+
+
+def gate(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--baseline", default="loop", help="baseline agent (default loop)")
+    parser.add_argument("--candidate", default="loop", help="candidate agent (default loop)")
+    parser.add_argument("--candidate-src", help="folder with the candidate agent's sources")
+    parser.add_argument(
+        "--strategy", default="sequential-impact", choices=("fixed-n", "sequential", "sequential-impact")
+    )
+    parser.add_argument("--corpus", default="sim", help="baseline corpus (default sim)")
+    parser.add_argument(
+        "--mutants", action="store_true", help="run the mutant suite instead of one candidate"
+    )
+    parser.add_argument("--tier", type=int, choices=(1, 2), default=1, help="mutant tier (default 1)")
+    parser.add_argument("--resume", action="store_true", help="continue a stopped mutant run")
+    _provider(parser)
+
+
+def diff(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("base", help="baseline cassette directory")
+    parser.add_argument("cand", help="candidate cassette directory")
+
+
+def report(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--readme", action="store_true", help="also rewrite the README results block")
+
+
+def gc(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--keep", type=int, help="runs to keep per suite (default from flightdeck.toml)")
+
+
+def scan(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--paths", nargs="+", required=True, help="files or folders to scan")
+
+
+def label_export(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("labels", help="labels file exported from the UI")
+    parser.add_argument("--out", help="output path (default <local_dir>/labels.json)")
+
+
+def judge_agreement(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("labels", help="owner labels (at least 30)")
+    parser.add_argument("--judge", required=True, help="judge labels in the same format")
+
+
+def fork(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("trajectory", help="cassette directory")
+    parser.add_argument("--step", type=int, required=True, help="first step to run live")
+    parser.add_argument("--fault", required=True, help="fault to inject at that step")
+
+
+def ui(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--port", type=int, default=8000, help="port on 127.0.0.1 (default 8000)")
+    parser.add_argument("--dist", default="ui/dist", help="built UI folder (default ui/dist)")
+
+
+def gateway(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--port", type=int, help="port on 127.0.0.1 (default from flightdeck.toml)")
+
+
+def proxy(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--hub", help="gateway hub URL for step order, cassette and faults")
+    parser.add_argument("--token", help="trajectory token issued by the gateway")
+    parser.add_argument("server_command", nargs=argparse.REMAINDER, help="-- <tool server command>")
+
+
+ADDERS: Final[dict[str, Callable[[argparse.ArgumentParser], None]]] = {
+    "record": record,
+    "replay": replay,
+    "run": run,
+    "gate": gate,
+    "diff": diff,
+    "report": report,
+    "gc": gc,
+    "scan": scan,
+    "label-export": label_export,
+    "judge-agreement": judge_agreement,
+    "fork": fork,
+    "ui": ui,
+    "gateway": gateway,
+    "proxy": proxy,
+}

@@ -1,0 +1,491 @@
+"""One trial in the in-process harness (docs/ADR/0003-execution-modes.md).
+
+The agent coroutine, both pipelines, the model provider and a long-lived tool server
+share one event loop. The agent gets its dependencies through configuration only: an
+httpx transport bound to the gateway app and an MCP transport bound to the tool
+pipeline. Messages still travel as bytes, so framing, redaction, keys and recording
+are the production code paths.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final
+
+import httpx
+import msgspec
+
+from flightdeck.canonical.clock import VirtualClock
+from flightdeck.contracts.cassette import FORMAT_VERSION, Manifest, Mode, TrialOutcome, Verdict
+from flightdeck.contracts.errors import (
+    ConfigError,
+    FlightdeckError,
+    QuotaExhaustedError,
+    ToolServerError,
+)
+from flightdeck.contracts.ports import (
+    CassetteRef,
+    CassetteStore,
+    FinalStatusLike,
+    Suite,
+    TaskLike,
+    TrajectoryReader,
+    TrajectoryWriter,
+)
+from flightdeck.runner.observe import (
+    ExchangeLog,
+    ForwardMeter,
+    MeteredUpstream,
+    ObservedExchanger,
+    TrialIncidents,
+    describe,
+    redact_text,
+)
+from flightdeck.runner.ports import HarnessParts, LoadedPlanLike, StatePaths, TrajectorySessionLike
+from flightdeck.runner.spec import TrialResult, TrialSpec
+from flightdeck.runner.verdict import (
+    checked_outcome,
+    final_status_of,
+    trajectory_mismatch,
+    unfinished_outcome,
+    with_counts,
+)
+from flightdeck_core.types import Channel, Context, Era, Exchanger, Frame, Interceptor, Transport, Upstream
+
+logger = logging.getLogger(__name__)
+
+GATEWAY_ORIGIN: Final = "http://flightdeck.local"
+DEFAULT_TRIAL_TIMEOUT_S: Final = 600.0
+"""A real-time bound on one trial. Agents sleep on the virtual clock, so only a hang
+reaches it; the trial is then ``errored``."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ManifestInfo:
+    """Versions written into every manifest. Owned by the cassette and redaction packages."""
+
+    recorder_version: str
+    normalisation_rules: str
+    redaction_rules: str
+
+
+def expected_status(task: TaskLike) -> str:
+    """The final status a correct agent declares. ``TaskLike`` does not declare it, so it
+    is read structurally from the suite's task spec, defaulting to ``done``."""
+    return str(getattr(task, "expected_status", "done"))
+
+
+def era_of(value: str) -> Era:
+    try:
+        return Era(value)
+    except ValueError as exc:
+        raise ConfigError(f"unknown MCP era {value!r}") from exc
+
+
+def seed_state(suite: Suite, task_id: str, dest: Path) -> None:
+    """Write the task's seed database to ``dest`` atomically.
+
+    The long-lived tool server opens the file on every request, so the file is built
+    beside it and renamed into place. Stale SQLite sidecar files from the previous
+    trial are removed first: a leftover write-ahead log would be applied to the new file.
+    """
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staging = dest.with_name(dest.name + ".seeding")
+    staging.unlink(missing_ok=True)
+    suite.seed_state(task_id, staging)
+    for suffix in ("-wal", "-shm", "-journal"):
+        dest.with_name(dest.name + suffix).unlink(missing_ok=True)
+    staging.replace(dest)
+
+
+def branch_corpus(corpus: str, agent_id: str) -> str:
+    """Where replay-then-live branches of ``agent_id`` are written, beside the baseline."""
+    return f"{corpus}.branches/{agent_id.replace('@', '-')}"
+
+
+class ChannelExchanger:
+    """The trajectory session seen as an Exchanger for one channel, for the tool proxy.
+
+    The session builds every Context itself (it owns step order), so the proxy's
+    context factory is never consulted.
+    """
+
+    __slots__ = ("_channel", "_era", "_session")
+
+    def __init__(self, session: TrajectorySessionLike, channel: Channel, era: Era) -> None:
+        self._session = session
+        self._channel = channel
+        self._era = era
+
+    async def exchange(self, request: Frame, context_for: object) -> Frame | None:  # noqa: ARG002 - see class docstring
+        return await self._session.exchange(self._channel, self._era, request)
+
+
+async def session_builds_contexts(frame: Frame) -> Context:
+    """Context factory handed to the proxy loop; ChannelExchanger never calls it."""
+    raise ToolServerError(f"tool frame {frame.method!r} bypassed the trajectory session")
+
+
+@dataclass(slots=True, kw_only=True)
+class _Trial:
+    """Everything one trial is wired from. Mutable only through the collectors it holds."""
+
+    spec: TrialSpec
+    plan: LoadedPlanLike
+    clock: VirtualClock
+    log: ExchangeLog
+    incidents: TrialIncidents
+    tool_meter: ForwardMeter
+    model_meter: ForwardMeter
+    reader: TrajectoryReader | None
+    written_ref: CassetteRef | None
+    writer: TrajectoryWriter | None
+    agent_end: Transport
+    proxy_end: Transport
+    upstream_end: Transport
+    server_end: Transport
+    session: TrajectorySessionLike | None = None
+
+
+class TrialRunner:
+    """Runs one trial on one worker and decides its outcome."""
+
+    def __init__(
+        self,
+        parts: HarnessParts,
+        suite: Suite,
+        cassettes: CassetteStore,
+        manifest_info: ManifestInfo,
+        *,
+        timeout_s: float = DEFAULT_TRIAL_TIMEOUT_S,
+    ) -> None:
+        self._parts = parts
+        self._suite = suite
+        self._cassettes = cassettes
+        self._info = manifest_info
+        self._timeout_s = timeout_s
+        self._tasks: Mapping[str, TaskLike] = {task.id: task for task in suite.tasks()}
+
+    @property
+    def parts(self) -> HarnessParts:
+        return self._parts
+
+    @property
+    def manifest_info(self) -> ManifestInfo:
+        return self._info
+
+    def task(self, task_id: str) -> TaskLike:
+        try:
+            return self._tasks[task_id]
+        except KeyError:
+            raise ConfigError(f"the suite has no task {task_id!r}") from None
+
+    async def run(self, spec: TrialSpec, worker: StatePaths) -> TrialResult:
+        """Run ``spec``.
+
+        Raised: configuration errors (an unknown task, plan or mode, a missing cassette),
+        which would fail every trial alike, and QuotaExhaustedError, which stops the run
+        so it can be resumed. Every other failure, while setting up or while the agent
+        runs, becomes an ``errored`` outcome with its reason.
+        """
+        task = self.task(spec.task)
+        trial = self._assemble(spec, self._parts.plans.load(spec.fault_plan))
+        try:
+            seed_state(self._suite, spec.task, worker.state_path(spec.subject))
+            trial.session = self._session(trial, task)
+        except (ConfigError, QuotaExhaustedError):
+            raise
+        except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: setup failed
+            outcome = unfinished_outcome(Verdict.ERRORED, self._redacted(describe(exc)), trial.log)
+            return self._result(trial, outcome, "", None)
+        final, failure = await self._drive(trial, worker)
+        return self._conclude(trial, task, worker, final, failure)
+
+    def _conclude(
+        self,
+        trial: _Trial,
+        task: TaskLike,
+        worker: StatePaths,
+        final: FinalStatusLike | None,
+        failure: Exception | None,
+    ) -> TrialResult:
+        if trial.incidents.quota is not None:
+            raise trial.incidents.quota
+        if isinstance(failure, QuotaExhaustedError):
+            raise failure
+        if failure is not None:
+            trial.incidents.note(failure)
+        if trial.spec.mode is Mode.REPLAY:
+            return self._replay_result(trial, final, failure)
+        return self._live_result(trial, task, worker, final, failure)
+
+    # ------------------------------------------------------------ assembly
+
+    def _cassette_io(self, spec: TrialSpec) -> tuple[TrajectoryReader | None, CassetteRef | None]:
+        """The recording to replay from, if any, and where to write, if anywhere."""
+        if spec.mode is Mode.RECORD:
+            return None, spec.ref
+        reader = self._cassettes.reader(spec.ref)
+        if spec.mode is Mode.REPLAY:
+            return reader, None
+        if spec.mode is Mode.REPLAY_THEN_LIVE:
+            return reader, msgspec.structs.replace(spec.ref, corpus=branch_corpus(spec.corpus, spec.agent_id))
+        raise ConfigError(f"mode {spec.mode.value!r} is not available in the harness")
+
+    def _assemble(self, spec: TrialSpec, plan: LoadedPlanLike) -> _Trial:
+        reader, written_ref = self._cassette_io(spec)
+        agent_end, proxy_end = self._parts.memory_pair()
+        upstream_end, server_end = self._parts.memory_pair()
+        return _Trial(
+            spec=spec,
+            plan=plan,
+            clock=VirtualClock(),
+            log=ExchangeLog(),
+            incidents=TrialIncidents(),
+            tool_meter=ForwardMeter(),
+            model_meter=ForwardMeter(),
+            reader=reader,
+            written_ref=written_ref,
+            writer=None if written_ref is None else self._cassettes.writer(written_ref),
+            agent_end=agent_end,
+            proxy_end=proxy_end,
+            upstream_end=upstream_end,
+            server_end=server_end,
+        )
+
+    def _session(self, trial: _Trial, task: TaskLike) -> TrajectorySessionLike:
+        parts, spec = self._parts, trial.spec
+        schedule = parts.schedule(
+            trial.plan.plan,
+            trial.plan.plan_hash,
+            seed=spec.seed,
+            subject=spec.subject,
+            task=spec.task,
+            trial=spec.trial,
+        )
+        cassette = parts.cassette_stage(spec.mode, trial.writer, trial.reader)
+        tool_upstream = parts.transport_upstream(trial.upstream_end)
+        provider = parts.providers.for_trial(spec, trial.plan.plan_hash)
+        model_upstream = parts.provider_upstream(provider)
+        tool_faults = parts.fault_stage(schedule, trial.clock, Channel.TOOL, frozenset(task.fault_eligible))
+        model_faults = parts.fault_stage(schedule, trial.clock, Channel.MODEL, frozenset({spec.model}))
+        exchangers: dict[Channel, Exchanger] = {
+            Channel.TOOL: self._channel(trial, Channel.TOOL, cassette, tool_faults, tool_upstream),
+            Channel.MODEL: self._channel(trial, Channel.MODEL, cassette, model_faults, model_upstream),
+        }
+        coordinator = parts.coordinator(trial.clock)
+        return parts.session(spec.run_id, spec.task, spec.trial, coordinator, exchangers)
+
+    def _channel(
+        self, trial: _Trial, channel: Channel, cassette: Interceptor, faults: Interceptor, upstream: Upstream
+    ) -> Exchanger:
+        """One channel's pipeline: policy, cassette and faults after redaction, with the
+        upstream metered and the whole exchange observed."""
+        meter = trial.tool_meter if channel is Channel.TOOL else trial.model_meter
+        renderer = self._parts.tool_renderer if channel is Channel.TOOL else self._parts.model_renderer
+        stages = (("policy", self._parts.noop_policy), ("cassette", cassette), ("faults", faults))
+        metered = MeteredUpstream(upstream, meter, trial.incidents)
+        pipeline = self._parts.pipeline(stages, self._parts.redactor, metered, renderer)
+        return ObservedExchanger(pipeline, channel, trial.log, trial.incidents)
+
+    # ------------------------------------------------------------ running
+
+    async def _drive(
+        self, trial: _Trial, worker: StatePaths
+    ) -> tuple[FinalStatusLike | None, Exception | None]:
+        """Run the agent. This is the trial supervisor: any failure is returned, not raised."""
+        spec, parts = trial.spec, self._parts
+        if trial.session is None:
+            raise ConfigError("trial session was not assembled")
+        token = spec.token()
+        parts.gateway_registry.register(token, trial.session, trial.incidents)
+        tool_link = ChannelExchanger(trial.session, Channel.TOOL, era_of(spec.era))
+        background = [
+            asyncio.create_task(parts.serve_tool(worker.server(spec.subject), trial.server_end)),
+            asyncio.create_task(parts.proxy(trial.proxy_end, tool_link, session_builds_contexts).run()),
+        ]
+        try:
+            async with asyncio.timeout(self._timeout_s):
+                final = await self._suite.run_agent(
+                    spec.agent,
+                    spec.task,
+                    model_base_url=f"{GATEWAY_ORIGIN}/t/{token}/v1",
+                    model=spec.model,
+                    http_transport=httpx.ASGITransport(app=parts.gateway_app),
+                    mcp_transport=parts.client_transport(trial.agent_end),
+                    sleep=trial.clock.sleep,
+                )
+        except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: becomes an errored trial
+            return None, exc
+        finally:
+            parts.gateway_registry.unregister(token)
+            await _stop(background, trial)
+        return final, None
+
+    # ------------------------------------------------------------ outcomes
+
+    def _failure_reason(self, trial: _Trial, failure: Exception | None) -> tuple[Verdict, str] | None:
+        """(verdict, reason) when the trial did not complete as an agent outcome."""
+        incidents = trial.incidents
+        if incidents.divergence is not None:
+            return Verdict.DIVERGED, describe(incidents.divergence)
+        if incidents.infrastructure is not None:
+            return Verdict.ERRORED, self._redacted(describe(incidents.infrastructure))
+        if failure is not None:
+            return Verdict.ERRORED, self._redacted(describe(failure))
+        return None
+
+    def _redacted(self, text: str) -> str:
+        return redact_text(self._parts.redactor, text)
+
+    def _replay_result(
+        self, trial: _Trial, final: FinalStatusLike | None, failure: Exception | None
+    ) -> TrialResult:
+        reader = trial.reader
+        if reader is None:
+            raise ConfigError("strict replay needs a recorded cassette")
+        unfinished = self._failure_reason(trial, failure)
+        if unfinished is None and not reader.verify_chain():
+            unfinished = (Verdict.ERRORED, "chain: the recorded hash chain does not verify")
+        recorded = reader.manifest
+        if unfinished is None:
+            mismatch = _replay_mismatch(trial, reader, final)
+            unfinished = None if mismatch is None else (Verdict.DIVERGED, mismatch)
+        if unfinished is not None:
+            return self._result(trial, unfinished_outcome(*unfinished, trial.log), "", None)
+        return self._result(
+            trial, recorded.outcome, recorded.trajectory_hash, _relative(trial.spec.ref), matched=True
+        )
+
+    def _live_result(
+        self,
+        trial: _Trial,
+        task: TaskLike,
+        worker: StatePaths,
+        final: FinalStatusLike | None,
+        failure: Exception | None,
+    ) -> TrialResult:
+        unfinished = self._failure_reason(trial, failure)
+        if unfinished is not None or final is None:
+            verdict, reason = unfinished or (Verdict.ERRORED, "the agent returned no final status")
+            return self._result(trial, unfinished_outcome(verdict, reason, trial.log), "", None)
+        if trial.reader is not None and trial.tool_meter.forwards + trial.model_meter.forwards == 0:
+            # Replay-then-live never missed: the baseline trajectory was reproduced and the
+            # tool server never ran, so the recorded outcome is the outcome.
+            recorded = trial.reader.manifest
+            outcome = with_counts(recorded.outcome, trial.log)
+            return self._result(trial, outcome, recorded.trajectory_hash, _relative(trial.spec.ref))
+        check = self._suite.check(task.id, worker.state_path(trial.spec.subject), final)
+        outcome = checked_outcome(expected_status(task), final, check, trial.log)
+        trajectory_hash, cassette = self._finish(trial, outcome, check.state_digest)
+        return self._result(trial, outcome, trajectory_hash, cassette)
+
+    def _finish(self, trial: _Trial, outcome: TrialOutcome, state_digest: str) -> tuple[str, str | None]:
+        """Write the cassette with its manifest. Returns (trajectory hash, cassette path)."""
+        if trial.writer is None or trial.written_ref is None:
+            return "", None
+        spec, plan, info, ref = trial.spec, trial.plan, self._info, trial.written_ref
+        parent = trial.reader.manifest.trajectory_hash if trial.reader is not None else None
+        written: list[str] = []
+
+        def build(trajectory_hash: str, steps: int) -> Manifest:
+            written.append(trajectory_hash)
+            return Manifest(
+                format_version=FORMAT_VERSION,
+                recorder_version=info.recorder_version,
+                normalisation_rules=info.normalisation_rules,
+                redaction_rules=info.redaction_rules,
+                corpus=ref.corpus,
+                subject=spec.subject,
+                task=spec.task,
+                agent=spec.agent_id,
+                seed=spec.seed,
+                trial=spec.trial,
+                fault_plan=spec.fault_plan,
+                fault_plan_hash=plan.plan_hash,
+                model=spec.model,
+                provider=spec.provider,
+                era=era_of(spec.era),
+                simulated=spec.simulated,
+                steps=steps,
+                trajectory_hash=trajectory_hash,
+                final_state_digest=state_digest,
+                outcome=outcome,
+                parent=parent,
+            )
+
+        trial.writer.finish(build)
+        return written[-1], _relative(ref)
+
+    def _result(
+        self,
+        trial: _Trial,
+        outcome: TrialOutcome,
+        trajectory_hash: str,
+        cassette: str | None,
+        *,
+        matched: bool = False,
+    ) -> TrialResult:
+        if outcome.verdict is Verdict.ERRORED:
+            spec = trial.spec
+            logger.warning(
+                "trial %s/%s t%d errored: %s", spec.task, spec.fault_plan, spec.trial, outcome.error
+            )
+        return TrialResult(
+            spec=trial.spec,
+            outcome=outcome,
+            trajectory_hash=trajectory_hash,
+            cassette=cassette,
+            matched=matched,
+            tool_forwards=trial.tool_meter.forwards,
+            model_forwards=trial.model_meter.forwards,
+            live_tokens=trial.model_meter.tokens,
+        )
+
+
+def _replay_mismatch(trial: _Trial, reader: TrajectoryReader, final: FinalStatusLike | None) -> str | None:
+    """Why a replay that raised nothing still did not reproduce the recording."""
+    mismatch = trajectory_mismatch(trial.log.ordered(), reader.steps())
+    if mismatch is not None:
+        return mismatch
+    status, recorded = final_status_of(final), reader.manifest.outcome.final_status
+    if status is not recorded:
+        return f"final_state: final status {status.value}, recorded {recorded.value}"
+    return None
+
+
+def _relative(ref: CassetteRef) -> str:
+    return f"{ref.corpus}/{ref.path()}"
+
+
+async def _stop(background: list[asyncio.Task[None]], trial: _Trial) -> None:
+    """Close the trial's transports and background tasks. A background task that already
+    failed (a crashed tool server) is an infrastructure error of this trial."""
+    for task in background:
+        if task.done() and not task.cancelled() and task.exception() is not None:
+            exc = task.exception()
+            wrapped = (
+                exc if isinstance(exc, FlightdeckError) else ToolServerError(describe(exc or Exception()))
+            )
+            trial.incidents.note(wrapped)
+    for end in (trial.agent_end, trial.upstream_end):
+        await end.aclose()
+    for task in background:
+        task.cancel()
+    await asyncio.gather(*background, return_exceptions=True)
+
+
+__all__ = [
+    "GATEWAY_ORIGIN",
+    "ChannelExchanger",
+    "ManifestInfo",
+    "TrialRunner",
+    "branch_corpus",
+    "era_of",
+    "expected_status",
+    "seed_state",
+]

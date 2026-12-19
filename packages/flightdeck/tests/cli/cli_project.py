@@ -1,0 +1,212 @@
+"""A throwaway project for CLI tests: a flightdeck.toml, fault plans, a suite package,
+and every component in compose.COMPONENTS replaced by the runner's fakes.
+
+The fake modules double as a record of the interfaces compose assumes of the
+other packages: constructor keywords, factory signatures and return shapes.
+"""
+
+from __future__ import annotations
+
+import sys
+import types
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import fakes
+import pytest
+
+from flightdeck.cli.compose import COMPONENTS
+from flightdeck.runner.plan import single_class_plans
+
+CONFIG = """
+[project]
+suite = "fake_suite:SUITE"
+cassettes = "cassettes"
+results = "results"
+site_data = "site/data"
+fault_plans = "faultplans"
+local_dir = ".local"
+
+[providers.simulated]
+kind = "simulated"
+model = "simulated-v1"
+concurrency = 8
+
+[providers.hosted]
+kind = "openai"
+model = "hosted-model"
+base_url = "http://127.0.0.1:9/v1"
+api_key_env = "FLIGHTDECK_TEST_KEY"
+concurrency = 2
+limits = { requests_per_minute = 30, requests_per_day = 1000 }
+
+[retention]
+keep_runs_per_suite = 2
+log_max_bytes = 4096
+log_backups = 2
+
+[redaction]
+salt_file = "{salt}"
+"""
+
+
+@dataclass
+class Finding:
+    path: str
+    rule: str
+
+
+@dataclass
+class Calls:
+    """What the fake components were asked to do."""
+
+    simulated: list[dict[str, object]] = field(default_factory=list)
+    hosted: list[dict[str, object]] = field(default_factory=list)
+    ledgers: list[dict[str, object]] = field(default_factory=list)
+    proxy: list[object] = field(default_factory=list)
+    gate: list[object] = field(default_factory=list)
+    report: list[object] = field(default_factory=list)
+    redactor: list[dict[str, object]] = field(default_factory=list)
+    hosted_quota_after: int | None = None
+
+
+class SaltStore:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def load_or_create(self) -> bytes:
+        return b"salt"
+
+
+def _scan(paths: Sequence[Path]) -> list[Finding]:
+    files = [
+        p for root in paths for p in sorted([root] if root.is_file() else root.rglob("*")) if p.is_file()
+    ]
+    return [Finding(str(p), "test-key-format") for p in files if fakes.SECRET in p.read_text()]
+
+
+def _modules(  # noqa: C901 - one table of small fakes
+    calls: Calls, stores: dict[Path, fakes.FakeCassetteStore]
+) -> dict[str, dict[str, object]]:
+    def cassette_store(root: Path) -> fakes.FakeCassetteStore:
+        return stores.setdefault(root, fakes.FakeCassetteStore(root))
+
+    def simulated(**kw: object) -> fakes.FakeProvider:
+        calls.simulated.append(kw)
+        return fakes.FakeProvider()
+
+    def hosted(**kw: object) -> fakes.FakeProvider:
+        calls.hosted.append(kw)
+        return fakes.FakeProvider(quota_after=calls.hosted_quota_after)
+
+    def ledger(**kw: object) -> object:
+        calls.ledgers.append(kw)
+        return object()
+
+    def redactor(**kw: object) -> fakes.FakeRedactor:
+        calls.redactor.append(kw)
+        return fakes.FakeRedactor()
+
+    async def run_proxy(options: object) -> int:
+        calls.proxy.append(options)
+        return 0
+
+    def run_gate(args: object, deps: object) -> int:
+        calls.gate.append(deps)
+        return 0
+
+    def run_report(args: object, deps: object) -> int:
+        calls.report.append(deps)
+        return 0
+
+    def kappa(a: Sequence[str], b: Sequence[str]) -> float:
+        return sum(x == y for x, y in zip(a, b, strict=True)) / len(a)
+
+    def load_plan(path: Path) -> fakes.LoadedPlan:
+        return fakes.FakePlans().load(path.stem)
+
+    return {
+        "flightdeck_core.pipeline": {"Pipeline": fakes.FakePipeline, "NoopPolicyStage": fakes.NoopPolicy},
+        "flightdeck_core.transport": {"memory_pair": fakes.memory_pair},
+        "flightdeck_core.upstream": {"TransportUpstream": fakes.TransportUpstream},
+        "flightdeck_core.proxy": {"ProxySession": fakes.FakeProxy},
+        "flightdeck_core.sdk_bridge": {"ClientTransport": lambda t: t, "serve": fakes.serve_tool},
+        "flightdeck.cassette": {
+            "FilesystemCassetteStore": cassette_store,
+            "stage_for_mode": fakes.FakeCassetteStage,
+            "NORMALISATION_RULES": "norm-test",
+        },
+        "flightdeck.redaction": {"Redactor": redactor, "SaltStore": SaltStore, "RULES_VERSION": "red-test"},
+        "flightdeck.redaction.scanner": {"scan_paths": _scan},
+        "flightdeck.session": {
+            "LocalCoordinator": fakes.FakeCoordinator,
+            "TrajectorySession": fakes.FakeSession,
+        },
+        "flightdeck.faults": {
+            "load_plan": load_plan,
+            "SeededSchedule": fakes.FakeSchedule,
+            "FaultStage": fakes.FakeFaultStage,
+            "ToolFaultRenderer": fakes.ToolRenderer,
+            "ModelFaultRenderer": fakes.ModelRenderer,
+        },
+        "flightdeck.gateway": {
+            "create_gateway_app": fakes.gateway_app,
+        },
+        "flightdeck.providers": {
+            "ProviderUpstream": fakes.ProviderUpstream,
+            "SimulatedProvider": simulated,
+            "OpenAICompatibleProvider": hosted,
+        },
+        "flightdeck.quota": {"SqliteQuotaLedger": ledger},
+        "flightdeck.proxy": {"run_proxy": run_proxy},
+        "flightdeck.gate.cli_entry": {"run_gate": run_gate},
+        "flightdeck.stats.agreement": {"cohen_kappa": kappa},
+        "flightdeck.report.cli_entry": {"run_report": run_report},
+    }
+
+
+@dataclass
+class Project:
+    root: Path
+    config: Path
+    calls: Calls
+    stores: dict[Path, fakes.FakeCassetteStore]
+
+    def argv(self, *args: str) -> list[str]:
+        return ["--config", str(self.config), *args]
+
+    def store(self, name: str = "cassettes") -> fakes.FakeCassetteStore:
+        return self.stores[self.root / name]
+
+
+SUITE_INIT = "from fakes import FakeSuite\n\nSUITE = FakeSuite()\n"
+AGENT_SOURCE = "def run() -> str:\n    return 'loop'\n"
+
+
+def make_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
+    package = tmp_path / "src" / "fake_suite"
+    (package / "agents").mkdir(parents=True)
+    (package / "__init__.py").write_text(SUITE_INIT)
+    (package / "agents" / "__init__.py").write_text("")
+    (package / "agents" / "loop.py").write_text(AGENT_SOURCE)
+    monkeypatch.syspath_prepend(str(tmp_path / "src"))
+    for name in [m for m in sys.modules if m == "fake_suite" or m.startswith("fake_suite.")]:
+        monkeypatch.delitem(sys.modules, name)
+
+    plans = tmp_path / "faultplans"
+    plans.mkdir()
+    for plan in ("clean", "flaky", "mixed-10", "mixed-30", *single_class_plans()):
+        (plans / f"{plan}.toml").write_text(f'id = "{plan}"\n')
+    salt = tmp_path / "salt"
+    config = tmp_path / "flightdeck.toml"
+    config.write_text(CONFIG.replace("{salt}", str(salt)))
+
+    calls, stores = Calls(), {}
+    for module_name, attributes in _modules(calls, stores).items():
+        module = types.ModuleType(module_name)
+        for attribute, value in attributes.items():
+            setattr(module, attribute, value)
+        monkeypatch.setitem(sys.modules, module_name, module)
+    assert {target.partition(":")[0] for target in COMPONENTS.values()} <= set(sys.modules)
+    return Project(root=tmp_path, config=config, calls=calls, stores=stores)

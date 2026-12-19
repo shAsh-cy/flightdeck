@@ -1,0 +1,342 @@
+"""Every subcommand through main(), on a throwaway project with fake components."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import types
+from pathlib import Path
+
+import msgspec
+import pytest
+from cli_project import Project
+from fakes import SECRET
+
+from flightdeck.cli import compose
+from flightdeck.cli.commands import run_boundary
+from flightdeck.cli.doctor import Finding
+from flightdeck.cli.main import main
+from flightdeck.contracts.exit_codes import ExitCode
+from flightdeck.contracts.results import ReplayFidelity
+from flightdeck.runner.store import RunKind, SqliteRunStore
+
+type Capture = pytest.CaptureFixture[str]
+
+
+def run_json(project: Project, capsys: Capture, *args: str) -> tuple[int, dict[str, object]]:
+    code = main(project.argv(*args, "--json"))
+    out = capsys.readouterr().out.strip().splitlines()
+    return code, json.loads(out[-1])
+
+
+def runs(project: Project) -> SqliteRunStore:
+    return SqliteRunStore(project.root / ".local" / "runs.sqlite")
+
+
+def test_record_one_cell_then_replay_it(project: Project, capsys: Capture) -> None:
+    code, out = run_json(project, capsys, "record", "--corpus", "sim", "--task", "alpha-01", "--trials", "2")
+    assert code == ExitCode.OK
+    assert out["trials"] == 2
+    assert out["verdicts"] == {"pass": 2, "fail": 0, "diverged": 0, "errored": 0}
+    assert not out["baseline"]
+    assert sorted(project.store().saved) == [
+        "sim/alpha/alpha-01/clean/s20261219-t0",
+        "sim/alpha/alpha-01/clean/s20261219-t1",
+    ]
+    manifest = project.store().saved["sim/alpha/alpha-01/clean/s20261219-t0"].manifest
+    assert manifest.agent.startswith("loop@")
+    assert len(manifest.agent) == len("loop@") + 12
+    assert (manifest.normalisation_rules, manifest.redaction_rules) == ("norm-test", "red-test")
+    assert manifest.recorder_version.startswith("flightdeck ")
+
+    code, out = run_json(project, capsys, "replay", "--corpus", "sim", "--all")
+    assert code == ExitCode.OK
+    assert {k: out[k] for k in ("replayed", "matched", "model_tokens", "tool_side_effects")} == {
+        "replayed": 2,
+        "matched": 2,
+        "model_tokens": 0,
+        "tool_side_effects": 0,
+    }
+    written = (project.root / "results" / "replay-fidelity.json").read_bytes()
+    report = msgspec.json.decode(written, type=ReplayFidelity)
+    assert json.loads(msgspec.json.encode(report)) == out
+    assert (report.simulated, report.command) == (True, "flightdeck replay --corpus sim --all")
+
+
+def test_replay_reports_mismatches_with_exit_four(project: Project, capsys: Capture) -> None:
+    main(project.argv("record", "--corpus", "sim", "--task", "alpha-01"))
+    for recorded in project.store().saved.values():
+        recorded.tampered = True
+    capsys.readouterr()
+    assert main(project.argv("replay", "--corpus", "sim", "--all")) == ExitCode.FOUND_PROBLEMS
+    out = capsys.readouterr().out
+    assert "replayed 1, matched 0" in out
+    assert "cassettes/sim/alpha/alpha-01/clean/s20261219-t0: chain: the recorded hash chain" in out
+
+
+def test_replay_of_an_empty_corpus_is_an_error(project: Project, capsys: Capture) -> None:
+    code, out = run_json(project, capsys, "replay", "--corpus", "nothing", "--all")
+    assert code == ExitCode.ERROR
+    assert "no recorded trajectories" in str(out["message"])
+
+
+@pytest.mark.slow
+def test_record_all_records_the_e1_corpus_as_baseline(project: Project, capsys: Capture) -> None:
+    code, out = run_json(project, capsys, "record", "--corpus", "sim", "--all", "--workers", "6")
+    assert code == ExitCode.OK
+    tasks = 4
+    assert out["trials"] == tasks * (2 * 8 + 15)
+    assert out["baseline"]
+    verdicts = out["verdicts"]
+    assert isinstance(verdicts, dict)
+    assert verdicts["errored"] == 2 * 8 + 15, "the crashing task errors in every cell"
+    with runs(project) as store:
+        [run] = store.runs()
+    assert run.baseline
+    assert run.kind is RunKind.RECORD
+
+
+def test_run_experiment_prints_an_estimate_and_resumes(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLIGHTDECK_TEST_KEY", "k")
+    project.calls.hosted_quota_after = 40
+    code = main(project.argv("run", "--experiment", "E4b", "--provider", "hosted", "--resume"))
+    printed = capsys.readouterr().out
+    assert code == ExitCode.RESUMABLE
+    assert printed.startswith("estimated duration: ")
+    assert "for 64 trials (config defaults)" in printed
+    assert "rerun with --resume" in printed
+    results = project.root / "results" / "experiments" / "E4b-hosted-model.jsonl"
+    partial = len(results.read_text().splitlines())
+    assert 0 < partial < 64
+    assert project.calls.ledgers[0]["limits"]
+
+    project.calls.hosted_quota_after = None
+    (project.root / ".local" / "calibration.json").write_text('{"seconds_per_trial": {"hosted": 2.0}}')
+    code, out = run_json(project, capsys, "run", "--experiment", "E4b", "--provider", "hosted", "--resume")
+    assert code == ExitCode.OK
+    assert out["resumed_from"] == partial
+    assert out["trials"] == 64
+    # The daily request limit, not the calibrated time per trial, bounds this estimate.
+    assert out["estimate"] == {"trials": 64, "seconds": 64 * 5 / 1000 * 86400, "source": "calibration"}
+    assert len(results.read_text().splitlines()) == 64
+    assert (project.root / ".local" / "cassettes" / "E4b-hosted").exists() or project.stores.get(
+        project.root / ".local" / "cassettes"
+    )
+
+
+def test_run_needs_the_provider_key(project: Project, capsys: Capture) -> None:
+    code, out = run_json(project, capsys, "run", "--experiment", "E4b", "--provider", "hosted")
+    assert code == ExitCode.ERROR
+    assert "FLIGHTDECK_TEST_KEY" in str(out["message"])
+
+
+def test_unknown_provider_is_an_error(project: Project, capsys: Capture) -> None:
+    code, out = run_json(
+        project, capsys, "record", "--corpus", "s", "--task", "alpha-01", "--provider", "nope"
+    )
+    assert code == ExitCode.ERROR
+    assert "no provider 'nope'" in str(out["message"])
+
+
+def test_gate_and_report_delegate_with_their_deps(project: Project, capsys: Capture) -> None:
+    assert main(project.argv("gate", "--strategy", "fixed-n")) == ExitCode.OK
+    [deps] = project.calls.gate
+    assert isinstance(deps, compose.GateDeps)
+    assert [t.id for t in deps.tasks] == ["alpha-01", "alpha-02", "beta-01", "crash-01"]
+    assert deps.config.gate.seed == 20261219
+    assert main(project.argv("report", "--readme")) == ExitCode.OK
+    [report_deps] = project.calls.report
+    assert isinstance(report_deps, compose.ReportDeps)
+    assert report_deps.paths.site_data == project.root / "site" / "data"
+
+
+async def test_gate_deps_build_an_executor_for_two_agents(project: Project) -> None:
+    deps = compose.GateDeps(
+        assembly=compose.assemble(compose.Request(config_path=project.config, provider="simulated"))
+    )
+    base = deps.binding("loop", deps.identity("loop"))
+    cand = deps.binding("chatty", deps.identity("chatty", project.root / "src" / "fake_suite"))
+    other_suite = deps.binding("loop", "loop@other", deps.assembly.suite)
+    assert other_suite.runner is not base.runner
+    executor = deps.executor([base, cand])
+    from flightdeck.contracts.ports import TrialKey
+
+    key = TrialKey(task="alpha-01", fault_plan="clean", seed=1, trial=0)
+    first = await executor.run(base.identity, key)
+    assert first.outcome.verdict.value == "pass"
+    assert await executor.replay_clean(base.identity, key) is False, "no baseline corpus was recorded"
+    assert executor.recorded(cand.identity, key) is None
+    kinds = [r.kind for r in deps.store.runs()]
+    assert kinds == [RunKind.GATE]
+    deps.store.close()
+
+
+def test_gc_prunes_runs_and_cassette_blobs(project: Project, capsys: Capture) -> None:
+    for _ in range(4):
+        main(project.argv("record", "--corpus", "sim", "--task", "alpha-01"))
+    (project.root / "cassettes" / "sim").mkdir(parents=True)
+    (project.root / "cassettes" / "sim.branches" / "loop-1").mkdir(parents=True)
+    capsys.readouterr()
+    code, out = run_json(project, capsys, "gc")
+    assert code == ExitCode.OK
+    assert out == {"runs_deleted": 2, "trials_deleted": 2, "blobs_deleted": 0}
+    code, out = run_json(project, capsys, "gc", "--keep", "1")
+    assert out["runs_deleted"] == 1
+
+
+def test_scan_reports_file_and_rule_never_the_secret(project: Project, capsys: Capture) -> None:
+    leaky = project.root / "leaky.txt"
+    leaky.write_text(f"token {SECRET}\n")
+    clean = project.root / "clean.txt"
+    clean.write_text("nothing here\n")
+    assert main(project.argv("scan", "--paths", str(clean))) == ExitCode.OK
+    assert "no findings" in capsys.readouterr().out
+    assert main(project.argv("scan", "--paths", str(leaky), str(clean))) == ExitCode.FOUND_PROBLEMS
+    out = capsys.readouterr().out
+    assert f"{leaky}: test-key-format" in out
+    assert SECRET not in out
+
+
+def _labels(n: int, label: str = "pass") -> list[dict[str, str]]:
+    return [{"trajectory_id": f"{i:064x}", "label": label, "note": ""} for i in range(n)]
+
+
+def test_label_export_writes_normalised_labels(project: Project, capsys: Capture) -> None:
+    source = project.root / "export.json"
+    rows = _labels(3)
+    rows[0]["label"] = "  PASS "
+    source.write_text(json.dumps(list(reversed(rows))))
+    code, out = run_json(project, capsys, "label-export", str(source))
+    assert code == ExitCode.OK
+    written = json.loads((project.root / ".local" / "labels.json").read_text())
+    assert [row["trajectory_id"] for row in written] == [r["trajectory_id"] for r in _labels(3)]
+    assert {row["label"] for row in written} == {"pass"}
+    code, out = run_json(project, capsys, "label-export", str(source), "--out", str(project.root / "x.json"))
+    assert out["out"] == str(project.root / "x.json")
+
+
+def test_judge_agreement_refuses_under_thirty_labels(project: Project, capsys: Capture) -> None:
+    owner, judge = project.root / "owner.json", project.root / "judge.json"
+    owner.write_text(json.dumps(_labels(29)))
+    judge.write_text(json.dumps(_labels(40)))
+    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
+    assert code == ExitCode.ERROR
+    assert "at least 30" in str(out["message"])
+
+    owner.write_text(json.dumps(_labels(40)))
+    judge.write_text(json.dumps(_labels(20)))
+    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
+    assert code == ExitCode.ERROR
+
+    judge.write_text(json.dumps(_labels(30) + _labels(40, "fail")[30:]))
+    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
+    assert code == ExitCode.OK
+    assert out == {"kappa": 0.75, "n": 40}
+
+
+def test_fork_is_documented_as_not_implemented(project: Project, capsys: Capture) -> None:
+    code, out = run_json(project, capsys, "fork", "some/cassette", "--step", "3", "--fault", "timeout")
+    assert code == ExitCode.ERROR
+    assert out["error"] == "not_implemented"
+    assert "P2" in str(out["message"])
+
+
+def test_diff_prints_aligned_steps_and_the_first_divergence(project: Project, capsys: Capture) -> None:
+    main(project.argv("record", "--corpus", "sim", "--task", "alpha-01"))
+    main(project.argv("record", "--corpus", "sim", "--task", "beta-01"))
+    capsys.readouterr()
+    a = project.root / "cassettes" / "sim" / "alpha" / "alpha-01" / "clean" / "s20261219-t0"
+    b = project.root / "cassettes" / "sim" / "beta" / "beta-01" / "clean" / "s20261219-t0"
+    assert main(project.argv("diff", str(a), str(a))) == ExitCode.OK
+    assert "no divergence" in capsys.readouterr().out
+    code, out = run_json(project, capsys, "diff", str(a), str(b))
+    assert code == ExitCode.OK
+    assert out["first_divergence"] == 0
+    assert main(project.argv("diff", str(a), str(b))) == ExitCode.OK
+    text = capsys.readouterr().out
+    assert "first divergence at row 0" in text
+    assert "a request: " in text
+    assert main(project.argv("diff", str(project.root), str(b))) == ExitCode.ERROR
+
+
+def test_doctor_lists_problems_with_fixes(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    findings = [
+        Finding(name="uv", ok=True, detail="/bin/uv"),
+        Finding(name="node", ok=False, detail="not found", fix="nvm install 20"),
+    ]
+    monkeypatch.setattr(compose, "doctor_probe", object)
+    monkeypatch.setattr("flightdeck.cli.commands.run_checks", lambda probe, salt: findings)
+    assert main(project.argv("doctor")) == ExitCode.FOUND_PROBLEMS
+    out = capsys.readouterr().out
+    assert "MISSING node: not found" in out
+    assert "to fix node: nvm install 20" in out
+    monkeypatch.setattr("flightdeck.cli.commands.run_checks", lambda probe, salt: findings[:1])
+    assert main(["--config", str(project.root / "absent.toml"), "doctor"]) == ExitCode.OK
+
+
+def test_servers_bind_loopback_through_compose(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    served: list[tuple[object, int]] = []
+    monkeypatch.setattr(compose, "serve_asgi", lambda app, port: served.append((app, port)))
+    dist = project.root / "ui" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text(
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'
+    )
+    assert main(project.argv("ui", "--port", "8123")) == ExitCode.OK
+    assert main(project.argv("gateway")) == ExitCode.OK
+    assert main(project.argv("gateway", "--port", "9001")) == ExitCode.OK
+    assert [port for _, port in served] == [8123, 0, 9001]
+
+
+def test_proxy_passes_the_server_command(project: Project, capsys: Capture) -> None:
+    assert main(project.argv("proxy", "--hub", "http://127.0.0.1:1", "--", "python", "-m", "server")) == 0
+    [options] = project.calls.proxy
+    assert options.command == ("python", "-m", "server")  # type: ignore[attr-defined]
+    assert options.hub == "http://127.0.0.1:1"  # type: ignore[attr-defined]
+    assert main(project.argv("proxy")) == ExitCode.ERROR
+
+
+def test_missing_components_are_reported_not_crashed(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(
+        sys.modules, "flightdeck.stats.agreement", types.ModuleType("flightdeck.stats.agreement")
+    )
+    owner = project.root / "owner.json"
+    owner.write_text(json.dumps(_labels(30)))
+    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(owner))
+    assert code == ExitCode.ERROR
+    assert out["error"] == "ComponentUnavailableError"
+    assert "flightdeck.stats.agreement:cohen_kappa is not available" in str(out["message"])
+
+
+def test_boundary_turns_surprises_into_exit_codes(capsys: Capture) -> None:
+    def boom(_args: argparse.Namespace) -> ExitCode:
+        raise RuntimeError(f"leaks {SECRET}")
+
+    def interrupted(_args: argparse.Namespace) -> ExitCode:
+        raise KeyboardInterrupt
+
+    assert run_boundary(boom, argparse.Namespace(json=True, command="x")) == ExitCode.ERROR
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"error": "internal", "message": "RuntimeError"}
+    assert run_boundary(interrupted, argparse.Namespace(json=False)) == ExitCode.RESUMABLE
+
+
+def test_logs_are_written_redacted(project: Project, capsys: Capture) -> None:
+    main(project.argv("record", "--corpus", "sim", "--task", "crash-01"))
+    import logging
+
+    logging.getLogger("flightdeck.test").warning("key %s", SECRET)
+    log = (project.root / ".local" / "logs" / "flightdeck.log").read_text()
+    assert "ToolServerError" in log
+    assert "key <redacted>" in log
+    assert SECRET not in log
+    assert Path(project.calls.redactor[0]["entropy_threshold"].__class__.__name__) == Path("float")
