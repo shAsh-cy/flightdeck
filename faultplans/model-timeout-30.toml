@@ -1,0 +1,7 @@
+id = "model-timeout-30"
+description = "Model operator timeout on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "model"
+operator = "timeout"
+probability = 0.3

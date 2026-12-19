@@ -1,0 +1,14 @@
+id = "tool-malformed-30"
+description = "Tool operator malformed on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "malformed"
+probability = 0.16334
+params = { mode = "invalid_json" }
+
+[[rules]]
+channel = "tool"
+operator = "malformed"
+probability = 0.16334
+params = { mode = "wrong_types" }

@@ -1,0 +1,7 @@
+id = "tool-timeout_after_commit-30"
+description = "Tool operator timeout_after_commit on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "timeout_after_commit"
+probability = 0.3

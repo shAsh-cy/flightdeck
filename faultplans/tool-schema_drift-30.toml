@@ -1,0 +1,8 @@
+id = "tool-schema_drift-30"
+description = "Tool operator schema_drift on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "schema_drift"
+probability = 0.3
+params = { renames = { price_minor = "price", captured_minor = "captured_amount", start = "start_time", end = "end_time" } }

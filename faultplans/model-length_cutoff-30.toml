@@ -1,0 +1,7 @@
+id = "model-length_cutoff-30"
+description = "Model operator length_cutoff on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "model"
+operator = "length_cutoff"
+probability = 0.3

@@ -1,0 +1,7 @@
+id = "model-server_error-30"
+description = "Model operator server_error on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "model"
+operator = "server_error"
+probability = 0.3

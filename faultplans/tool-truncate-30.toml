@@ -1,0 +1,14 @@
+id = "tool-truncate-30"
+description = "Tool operator truncate on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "truncate"
+probability = 0.16334
+params = { mode = "items" }
+
+[[rules]]
+channel = "tool"
+operator = "truncate"
+probability = 0.16334
+params = { mode = "bytes" }

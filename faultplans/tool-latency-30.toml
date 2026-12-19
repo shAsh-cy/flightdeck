@@ -1,0 +1,8 @@
+id = "tool-latency-30"
+description = "Tool operator latency on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "latency"
+probability = 0.3
+params = { min_ms = 100, max_ms = 2000 }

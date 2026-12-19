@@ -1,0 +1,8 @@
+id = "tool-rate_limit-30"
+description = "Tool operator rate_limit on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "rate_limit"
+probability = 0.3
+params = { retry_after_s = 2 }

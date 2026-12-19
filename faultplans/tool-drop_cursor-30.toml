@@ -1,0 +1,14 @@
+id = "tool-drop_cursor-30"
+description = "Tool operator drop_cursor on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "drop_cursor"
+probability = 0.16334
+params = { mode = "remove" }
+
+[[rules]]
+channel = "tool"
+operator = "drop_cursor"
+probability = 0.16334
+params = { mode = "repeat" }

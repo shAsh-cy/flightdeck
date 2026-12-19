@@ -1,0 +1,105 @@
+id = "mixed-10"
+description = "Each eligible call is faulted with probability about 0.1, spread over every operator on both channels."
+
+[[rules]]
+channel = "tool"
+operator = "timeout_before_commit"
+probability = 0.008072
+
+[[rules]]
+channel = "tool"
+operator = "timeout_after_commit"
+probability = 0.008072
+
+[[rules]]
+channel = "tool"
+operator = "rate_limit"
+probability = 0.008072
+params = { retry_after_s = 2 }
+
+[[rules]]
+channel = "tool"
+operator = "server_error"
+probability = 0.008072
+
+[[rules]]
+channel = "tool"
+operator = "malformed"
+probability = 0.008072
+params = { mode = "invalid_json" }
+
+[[rules]]
+channel = "tool"
+operator = "malformed"
+probability = 0.008072
+params = { mode = "wrong_types" }
+
+[[rules]]
+channel = "tool"
+operator = "truncate"
+probability = 0.008072
+params = { mode = "items" }
+
+[[rules]]
+channel = "tool"
+operator = "truncate"
+probability = 0.008072
+params = { mode = "bytes" }
+
+[[rules]]
+channel = "tool"
+operator = "drop_cursor"
+probability = 0.008072
+params = { mode = "remove" }
+
+[[rules]]
+channel = "tool"
+operator = "drop_cursor"
+probability = 0.008072
+params = { mode = "repeat" }
+
+[[rules]]
+channel = "tool"
+operator = "schema_drift"
+probability = 0.008072
+params = { renames = { price_minor = "price", captured_minor = "captured_amount", start = "start_time", end = "end_time" } }
+
+[[rules]]
+channel = "tool"
+operator = "stale_read"
+probability = 0.008072
+persistence = "intermittent"
+period = 1
+params = { n = 1 }
+
+[[rules]]
+channel = "tool"
+operator = "latency"
+probability = 0.008072
+params = { min_ms = 100, max_ms = 2000 }
+
+[[rules]]
+channel = "model"
+operator = "rate_limit"
+probability = 0.020852
+params = { retry_after_s = 2 }
+
+[[rules]]
+channel = "model"
+operator = "server_error"
+probability = 0.020852
+
+[[rules]]
+channel = "model"
+operator = "timeout"
+probability = 0.020852
+
+[[rules]]
+channel = "model"
+operator = "length_cutoff"
+probability = 0.020852
+
+[[rules]]
+channel = "model"
+operator = "malformed_tool_call"
+probability = 0.020852

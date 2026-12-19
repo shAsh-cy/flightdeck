@@ -1,0 +1,7 @@
+id = "tool-server_error-30"
+description = "Tool operator server_error on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "tool"
+operator = "server_error"
+probability = 0.3

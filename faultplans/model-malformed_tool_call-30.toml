@@ -1,0 +1,7 @@
+id = "model-malformed_tool_call-30"
+description = "Model operator malformed_tool_call on each eligible call with probability about 0.3."
+
+[[rules]]
+channel = "model"
+operator = "malformed_tool_call"
+probability = 0.3
