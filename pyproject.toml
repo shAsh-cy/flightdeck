@@ -1,0 +1,159 @@
+[project]
+name = "flightdeck-workspace"
+version = "0.1.0"
+description = "Workspace root for Flightdeck. Not published."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "flightdeck-core",
+    "flightdeck",
+    "flightdeck-subjects",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "pytest-xdist>=3.8",
+    "hypothesis>=6.177",
+    "coverage[toml]>=7.18",
+    "mypy>=2.5",
+    "ruff>=0.17.8",
+    "import-linter>=2.18",
+    "pytest-cov>=7.0",
+    "pytest-timeout>=2.4",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/core", "packages/flightdeck", "subjects"]
+
+[tool.uv.sources]
+flightdeck-core = { workspace = true }
+flightdeck = { workspace = true }
+flightdeck-subjects = { workspace = true }
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+src = ["packages/core/src", "packages/flightdeck/src", "subjects/src", "scripts"]
+extend-exclude = ["ui", "site", "cassettes", "mutants"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "N", "C90", "PL", "SIM", "RUF", "FBT",
+    "BLE", "ERA", "S", "T20", "PT", "RET", "ARG", "PTH", "TID", "ASYNC", "PERF",
+]
+ignore = [
+    "PLR2004",  # magic values are fine in tests and statistics constants
+    "S101",     # assert is used in tests
+    "RUF001",   # ambiguous unicode in strings is checked by the em dash scan instead
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.ruff.lint.pylint]
+max-args = 7
+max-branches = 10
+max-returns = 6
+max-statements = 35
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "PLR0913", "ARG", "FBT", "T20", "PLC0415"]
+"scripts/**" = ["T20", "S603", "S607"]
+"**/cli/**" = ["T20"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+mypy_path = ["packages/core/src", "packages/flightdeck/src", "subjects/src"]
+explicit_package_bases = true
+files = ["packages/core/src", "packages/flightdeck/src", "subjects/src", "scripts"]
+plugins = []
+
+[[tool.mypy.overrides]]
+module = ["langgraph.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["packages/core/tests", "packages/flightdeck/tests", "subjects/tests", "tests"]
+markers = [
+    "slow: longer than about a second; excluded from make check-fast",
+    "e2e: real processes on loopback; run by make e2e",
+]
+addopts = ["--strict-markers", "-p", "no:cacheprovider", "--import-mode=importlib"]
+xfail_strict = true
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.coverage.run]
+branch = true
+source = ["packages/core/src", "packages/flightdeck/src", "subjects/src"]
+parallel = true
+concurrency = ["thread"]
+data_file = ".flightdeck-local/coverage/.coverage"
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "^\\s*\\.\\.\\.$",
+    "class .*\\(Protocol\\):",
+]
+
+[tool.importlinter]
+root_packages = ["flightdeck_core", "flightdeck", "flightdeck_subjects"]
+
+[[tool.importlinter.contracts]]
+name = "core depends on nothing else in the repository"
+type = "forbidden"
+source_modules = ["flightdeck_core"]
+forbidden_modules = ["flightdeck", "flightdeck_subjects"]
+
+[[tool.importlinter.contracts]]
+name = "subjects never import flightdeck"
+type = "forbidden"
+source_modules = ["flightdeck_subjects"]
+forbidden_modules = ["flightdeck", "flightdeck_core"]
+
+[[tool.importlinter.contracts]]
+name = "flightdeck never imports subjects statically"
+type = "forbidden"
+source_modules = ["flightdeck"]
+forbidden_modules = ["flightdeck_subjects"]
+
+[[tool.importlinter.contracts]]
+name = "flightdeck layers"
+type = "layers"
+containers = ["flightdeck"]
+layers = [
+    "cli",
+    "report",
+    "gate",
+    "runner",
+    "gateway | proxy",
+    "session",
+    "faults | cassette",
+    "providers | quota | redaction",
+    "canonical",
+    "contracts",
+]
+
+[[tool.importlinter.contracts]]
+name = "stats is independent"
+type = "forbidden"
+source_modules = ["flightdeck.stats"]
+forbidden_modules = [
+    "flightdeck.cli", "flightdeck.report", "flightdeck.gate", "flightdeck.runner",
+    "flightdeck.gateway", "flightdeck.proxy", "flightdeck.session", "flightdeck.faults", "flightdeck.cassette", "flightdeck.providers",
+    "flightdeck.quota", "flightdeck.redaction", "flightdeck.canonical", "flightdeck.contracts",
+]

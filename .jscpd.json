@@ -1,0 +1,11 @@
+{
+  "threshold": 3,
+  "minTokens": 60,
+  "minLines": 6,
+  "reporters": ["console"],
+  "format": ["python", "typescript", "tsx"],
+  "path": ["packages/core/src", "packages/flightdeck/src", "subjects/src", "ui/src"],
+  "ignore": ["**/tests/**", "**/*.test.ts", "**/*.test.tsx", "**/generated/**", "**/__pycache__/**"],
+  "absolute": false,
+  "exitCode": 1
+}

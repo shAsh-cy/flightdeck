@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node and UI build output
+ui/node_modules/
+ui/dist/
+ui/coverage/
+ui/test-results/
+ui/playwright-report/
+ui/public/data/
+ui/node_modules/.tmp/
+
+# Machine-local state: run store, logs, coverage, audits
+.flightdeck-local/
+
+# Never commit model weights
+*.gguf

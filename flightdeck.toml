@@ -1,0 +1,64 @@
+# Flightdeck configuration. Secrets never go here: only the names of the
+# environment variables that hold them. Format: flightdeck/contracts/config.py.
+
+[project]
+suite = "flightdeck_subjects.suite:SUITE"
+cassettes = "cassettes"
+results = "results"
+site_data = "site/data"
+fault_plans = "faultplans"
+local_dir = ".flightdeck-local"
+
+[providers.simulated]
+kind = "simulated"
+model = "simulated-v1"
+competence = 0.9
+concurrency = 64
+
+[providers.local]
+kind = "openai"
+model = "qwen3.5-4b-q4_k_m"
+base_url = "http://127.0.0.1:18080/v1"
+concurrency = 1
+timeout_s = 600
+extra_body = { chat_template_kwargs = { enable_thinking = false } }
+
+# Free-tier limits as of December 2026. Re-check them before hosted runs.
+[providers.groq]
+kind = "openai"
+model = "set-with-MODEL"
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"
+concurrency = 2
+limits = { requests_per_minute = 30, requests_per_day = 1000, tokens_per_minute = 8000, tokens_per_day = 200000 }
+
+[providers.openrouter]
+kind = "openai"
+model = "set-with-MODEL"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+concurrency = 1
+limits = { requests_per_minute = 20, requests_per_day = 50 }
+
+[gate]
+alpha = 0.05
+beta = 0.20
+min_effect = 0.20
+reference_success = 0.80
+budget_trials = 400
+fixed_n = 8
+fault_plans = ["clean", "mixed-30"]
+seed = 20261219
+trials_per_key = 8
+
+[retention]
+keep_runs_per_suite = 20
+log_max_bytes = 5242880
+log_backups = 3
+
+[gateway]
+host = "127.0.0.1"
+port = 0
+
+[redaction]
+salt_file = "~/.config/flightdeck/redaction-salt"
