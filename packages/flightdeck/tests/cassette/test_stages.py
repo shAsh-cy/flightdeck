@@ -342,41 +342,12 @@ async def test_diff_without_any_comparable_request(tmp_path: Path) -> None:
     assert info.value.diff["field_diff"] == []
 
 
-async def test_diff_loads_blob_requests_or_names_them(tmp_path: Path) -> None:
+async def test_diff_loads_blob_requests(tmp_path: Path) -> None:
     big = "x" * BLOB_THRESHOLD
     reader = await record(tmp_path, [(call(1, text=big), result(1, "ok"))])
     with pytest.raises(ReplayDivergenceError) as info:
         await ReplayStage(reader).on_request(Steps().ctx(call(1, text=big + "y")), call(1, text=big + "y"))
     assert info.value.diff["field_diff"][0]["path"] == "/params/arguments/text"  # type: ignore[index]
-
-    class ResponsesOnly:
-        """A reader offering only what TrajectoryReader promises."""
-
-        manifest = reader.manifest
-        steps = reader.steps
-        lookup = reader.lookup
-        response_frame = reader.response_frame
-        verify_chain = reader.verify_chain
-
-    with pytest.raises(ReplayDivergenceError) as info:
-        await ReplayStage(ResponsesOnly()).on_request(Steps().ctx(call(1, text="y")), call(1, text="y"))  # type: ignore[arg-type]
-    recorded = info.value.diff["recorded_at_step"]["request"]  # type: ignore[index]
-    assert set(recorded) == {"blob", "size"}
-
-
-async def test_diff_of_inline_requests_without_request_frames(tmp_path: Path) -> None:
-    reader = await record(tmp_path, [(call(1, amount=1), result(1, "ok"))])
-
-    class ResponsesOnly:
-        manifest = reader.manifest
-        steps = reader.steps
-        lookup = reader.lookup
-        response_frame = reader.response_frame
-        verify_chain = reader.verify_chain
-
-    with pytest.raises(ReplayDivergenceError) as info:
-        await ReplayStage(ResponsesOnly()).on_request(Steps().ctx(call(1, amount=2)), call(1, amount=2))  # type: ignore[arg-type]
-    assert info.value.diff["field_diff"][0]["recorded"] == 1  # type: ignore[index]
 
 
 async def test_recorded_notifications_are_forwarded_to_the_replay_upstream(tmp_path: Path) -> None:

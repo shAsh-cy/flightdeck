@@ -9,16 +9,14 @@ from redacted frames.
 
 from __future__ import annotations
 
-from typing import Final, Protocol, runtime_checkable
+from typing import Final
 
 from flightdeck.cassette.normalise import normalise
-from flightdeck.cassette.records import frame_from_message
 from flightdeck.contracts.cassette import StepRecord
-from flightdeck.contracts.errors import CassetteError
 from flightdeck.contracts.ports import TrajectoryReader
-from flightdeck_core.types import Context, Direction, Frame
+from flightdeck_core.types import Context, Frame
 
-__all__ = ["MAX_FIELD_CHANGES", "MAX_LISTED", "RequestFrames", "divergence_diff", "field_diff"]
+__all__ = ["MAX_FIELD_CHANGES", "MAX_LISTED", "divergence_diff", "field_diff"]
 
 MAX_LISTED: Final[int] = 20
 """Recorded requests listed under ``same_target``."""
@@ -26,17 +24,6 @@ MAX_FIELD_CHANGES: Final[int] = 50
 
 type Target = tuple[str | None, str | None]
 type Change = dict[str, object]
-
-
-@runtime_checkable
-class RequestFrames(Protocol):
-    """Readers that can rebuild recorded requests, blobs included.
-
-    TrajectoryReader only promises responses; FilesystemTrajectoryReader offers
-    this too. Without it, a request stored as a blob is described by reference.
-    """
-
-    def request_frame(self, record: StepRecord) -> Frame: ...
 
 
 def divergence_diff(reader: TrajectoryReader, ctx: Context, request: Frame) -> dict[str, object]:
@@ -121,13 +108,7 @@ def _compare_items(
 
 
 def _request_value(reader: TrajectoryReader, record: StepRecord) -> object:
-    if isinstance(reader, RequestFrames):
-        return normalise(record.channel, reader.request_frame(record))
-    body = record.request.body
-    if body.blob is not None:
-        return {"blob": body.blob, "size": body.size}
-    frame = frame_from_message(record.channel, Direction.TO_UPSTREAM, record.request, (), _no_blob)
-    return normalise(record.channel, frame)
+    return normalise(record.channel, reader.request_frame(record))
 
 
 def _target(method: str | None, value: object) -> Target:
@@ -159,7 +140,3 @@ def _described(record: StepRecord, value: object) -> dict[str, object]:
 
 def _escape(key: str) -> str:
     return key.replace("~", "~0").replace("/", "~1")
-
-
-def _no_blob(digest: str) -> bytes:  # pragma: no cover - blob bodies are handled before this
-    raise CassetteError(f"blob {digest} reached the inline body path")

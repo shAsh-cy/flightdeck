@@ -131,7 +131,7 @@ class Manifest(msgspec.Struct, frozen=True, kw_only=True):
     format_version: int
     recorder_version: str
     normalisation_rules: str
-    """Versioned rule set id, for example "norm-v1"."""
+    """Versioned rule set id, for example "norm-tool-v1+norm-model-v1"."""
     redaction_rules: str
     corpus: str
     subject: str

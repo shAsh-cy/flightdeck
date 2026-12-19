@@ -7,37 +7,14 @@ from typing import Final
 import httpx
 import msgspec
 
-from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.errors import ConfigError, InfrastructureError
-from flightdeck.contracts.ports import StepTicket
+from flightdeck.contracts.ports import HubInfo, StepTicket
 from flightdeck_core.types import Channel
 
 __all__ = ["HubCoordinator", "HubInfo", "fetch_hub_info", "hub_client"]
 
 _LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost"})
 _ENCODER: Final = msgspec.json.Encoder()
-
-
-class HubInfo(msgspec.Struct, frozen=True, kw_only=True):
-    """What ``GET /hub/{token}/info`` returns.
-
-    The same shape as flightdeck.gateway.ports.HubInfo. The proxy cannot import
-    the gateway (they are sibling layers), so it decodes into its own copy; a
-    test keeps the two identical.
-    """
-
-    run_id: str
-    mode: Mode
-    cassette_dir: str
-    spool_path: str
-    fault_plan_path: str | None
-    plan_hash: str
-    seed: int
-    subject: str
-    task: str
-    trial: int
-    eligible: tuple[str, ...]
-    model: str
 
 
 def hub_client(hub_url: str, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:

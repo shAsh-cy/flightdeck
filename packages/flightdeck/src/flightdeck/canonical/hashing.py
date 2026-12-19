@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 
 from flightdeck.canonical.json import canonical
 from flightdeck_core.types import Channel
@@ -10,6 +11,11 @@ from flightdeck_core.types import Channel
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def hmac_sha256_hex(key: bytes, data: bytes) -> str:
+    """Keyed sha256 as hex. Used where a digest must not be reproducible without the key."""
+    return hmac.digest(key, data, "sha256").hex()
 
 
 def hash_value(value: object) -> str:

@@ -9,11 +9,11 @@ text. A frame in which nothing matched is returned as the same object.
 
 from __future__ import annotations
 
-import hmac
 from typing import Final
 
 import msgspec
 
+from flightdeck.canonical.hashing import hmac_sha256_hex
 from flightdeck.contracts.config import RedactionConfig
 from flightdeck.redaction.errors import RedactionError
 from flightdeck.redaction.matcher import SecretMatcher, decode_text
@@ -44,10 +44,8 @@ class Redactor:
         return cls(salt, SecretMatcher.from_config(config))
 
     def placeholder(self, secret: str) -> str:
-        # The keyed digest lives here rather than in flightdeck.canonical because
-        # canonical has no keyed hash yet; see the workstream report.
-        digest = hmac.digest(self._salt, secret.encode("utf-8", "surrogatepass"), "sha256")
-        return f"<redacted:{digest.hex()[:_PLACEHOLDER_HEX]}>"
+        digest = hmac_sha256_hex(self._salt, secret.encode("utf-8", "surrogatepass"))
+        return f"<redacted:{digest[:_PLACEHOLDER_HEX]}>"
 
     def redact_text(self, text: str) -> str:
         """``text`` with every secret replaced. The same object when nothing matched."""

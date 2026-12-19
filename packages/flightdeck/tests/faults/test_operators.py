@@ -89,10 +89,11 @@ def test_malformed_invalid_json_cuts_mid_object() -> None:
     response = result(listing())
     out = apply_tool("malformed", Exchange(call(), response), mode="invalid_json")
     assert out is not None
-    assert response.body.startswith(out.body)
-    assert len(out.body) == len(response.body) // 2
+    received = parse_error_received(out, call())
+    assert response.body.decode().startswith(received)
+    assert len(received) == len(response.body) // 2
     with pytest.raises(json.JSONDecodeError):
-        json.loads(out.body)
+        json.loads(received)
 
 
 def test_malformed_wrong_types_makes_structured_content_a_string() -> None:
@@ -117,7 +118,19 @@ def test_truncate_bytes_respects_keep_fraction() -> None:
     response = result(listing())
     out = apply_tool("truncate", Exchange(call(), response), mode="bytes", keep_fraction=0.25)
     assert out is not None
-    assert out.body == response.body[: int(len(response.body) * 0.25)]
+    received = parse_error_received(out, call())
+    assert received == response.body[: int(len(response.body) * 0.25)].decode()
+
+
+def parse_error_received(out: Frame, request: Frame) -> str:
+    """The cut text inside the -32700 error the operator delivers in its place."""
+    message = json.loads(out.body)
+    assert message["id"] == json.loads(request.body)["id"]
+    assert message["error"]["code"] == -32700
+    assert message["error"]["data"]["kind"] == "malformed"
+    received = message["error"]["data"]["received"]
+    assert isinstance(received, str)
+    return received
 
 
 def test_drop_cursor_remove_and_repeat() -> None:

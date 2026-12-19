@@ -5,13 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-import msgspec
 import pytest
 
 from flightdeck.contracts.errors import ConfigError, InfrastructureError
 from flightdeck.contracts.ports import StepTicket
-from flightdeck.gateway import HubInfo as GatewayHubInfo
-from flightdeck.proxy import HubCoordinator, HubInfo, fetch_hub_info, hub_client
+from flightdeck.proxy import HubCoordinator, fetch_hub_info, hub_client
 from flightdeck_core.types import Channel
 
 TOKEN = "trajectory-token"
@@ -43,13 +41,6 @@ async def test_fetch_hub_info_decodes_what_the_gateway_serves(hub_transport: htt
     assert info.spool_path == "spool/tool.jsonl"
     assert info.eligible == ("issue_refund",)
     assert (info.seed, info.subject, info.task, info.trial) == (3, "refunds", "refunds-02", 1)
-
-
-def test_proxy_and_gateway_hub_info_have_the_same_shape() -> None:
-    def shape(struct: type[msgspec.Struct]) -> list[tuple[str, object, bool]]:
-        return [(f.name, f.type, f.required) for f in msgspec.structs.fields(struct)]
-
-    assert shape(HubInfo) == shape(GatewayHubInfo)
 
 
 async def test_unknown_token_is_an_infrastructure_error(hub_transport: httpx.ASGITransport) -> None:

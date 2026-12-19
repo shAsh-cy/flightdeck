@@ -100,3 +100,10 @@ async def test_virtual_clock_moves_only_forward() -> None:
         await clock.sleep(-1)
     with pytest.raises(ValueError, match="start_ms"):
         VirtualClock(-1)
+
+
+def test_hmac_sha256_hex_matches_rfc_4231_case_2() -> None:
+    from flightdeck.canonical.hashing import hmac_sha256_hex
+
+    digest = hmac_sha256_hex(b"Jefe", b"what do ya want for nothing?")
+    assert digest == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"

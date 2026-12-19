@@ -21,7 +21,7 @@ from flightdeck.faults.bodies import (
 )
 from flightdeck.faults.operators import Exchange, FailOperator, OperatorTable, ResponseOperator
 from flightdeck.faults.params import float_param, int_param, mapping_param, str_param
-from flightdeck_core.jsonrpc import JsonRpcError, request_id, with_id
+from flightdeck_core.jsonrpc import JsonRpcError, error_response, request_id, with_id
 from flightdeck_core.types import Frame, InjectedFault
 
 __all__ = ["RATE_LIMIT_CODE", "SERVER_ERROR_CODE", "TIMEOUT_CODE", "tool_operators"]
@@ -73,12 +73,31 @@ def _with_body(exchange: Exchange, body: bytes | None) -> Frame | None:
     return None if body is None else msgspec.structs.replace(exchange.response, body=body)
 
 
+PARSE_ERROR: Final[int] = -32700
+
+
+def _unparseable(exchange: Exchange, received: bytes | None) -> Frame | None:
+    """Deliver a cut body the way a client's transport reports a response it cannot parse.
+
+    A raw cut line has no readable id, so an MCP client can never match it to its request
+    and waits forever (the SDK drops unparseable lines). Real clients surface that as a
+    per-request parse error once the request times out; here the error is immediate and
+    carries the cut text, so the agent sees the corrupted bytes and the harness stays
+    finite (docs/ADR/0013-unparseable-tool-responses.md).
+    """
+    if received is None:
+        return None
+    data = {"kind": "malformed", "received": received.decode("utf-8", errors="replace")}
+    body = error_response(exchange.request.body, PARSE_ERROR, "response is not valid JSON", data)
+    return _with_body(exchange, body)
+
+
 class Malformed:
     def apply(self, exchange: Exchange, fault: InjectedFault) -> Frame | None:
         body = exchange.response.body
         if str_param(fault, "mode") == "wrong_types":
             return _with_body(exchange, edit_structured(body, lambda content: encode(content).decode()))
-        return _with_body(exchange, cut(body, 0.5) if has_result(body) else None)
+        return _unparseable(exchange, cut(body, 0.5) if has_result(body) else None)
 
 
 def _first_half_of_items(content: dict[str, object]) -> object | None:
@@ -95,7 +114,7 @@ class Truncate:
         if str_param(fault, "mode") == "items":
             return _with_body(exchange, edit_structured(body, _first_half_of_items))
         keep = float_param(fault, "keep_fraction")
-        return _with_body(exchange, cut(body, keep) if has_result(body) else None)
+        return _unparseable(exchange, cut(body, keep) if has_result(body) else None)
 
 
 def _request_cursor(request: Frame) -> str | None:

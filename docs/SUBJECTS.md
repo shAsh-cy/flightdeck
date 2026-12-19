@@ -93,7 +93,7 @@ Model-channel handling: HTTP 429 and 5xx/504 use H3 and H4. A response with `fin
 | JSON-RPC error code -32001 | `timeout` |
 | JSON-RPC error code -32029 (data `retry_after_s`) | `rate_limit` |
 | JSON-RPC error codes -32603 and -32000 | `server_error` |
-| response that is not valid JSON, or a result of the wrong shape | `malformed` |
+| JSON-RPC error code -32700 (a response the client could not parse), or a result of the wrong shape | `malformed` |
 | tool result with `isError: true` | `tool` |
 | any other JSON-RPC error | `protocol` |
 
@@ -110,8 +110,8 @@ How the fault stage turns operators into what the agent sees (`flightdeck/faults
 | `timeout` | | not forwarded; HTTP 504 with an OpenAI-style error body |
 | `rate_limit` | not forwarded; JSON-RPC error -32029 `rate limited`, data `{"kind": "rate_limit", "retry_after_s": s}`. Opens a window of `retry_after_s` virtual seconds during which every request to the same target is rate-limited again, whatever the draw. | HTTP 429 with `Retry-After: s` and the same window rule |
 | `server_error` | not forwarded; JSON-RPC error -32603 `internal error` | HTTP 500 or 503 |
-| `malformed` | forwarded; `mode = "invalid_json"` cuts the body mid-object, `mode = "wrong_types"` replaces `structuredContent` with a string | |
-| `truncate` | forwarded; `mode = "items"` keeps the first half of `items` (valid JSON, `total_count` unchanged), `mode = "bytes"` cuts the body | |
+| `malformed` | forwarded; `mode = "invalid_json"` cuts the body mid-object and delivers it inside a JSON-RPC -32700 error with the request's id (ADR 0013), `mode = "wrong_types"` replaces `structuredContent` with a string | |
+| `truncate` | forwarded; `mode = "items"` keeps the first half of `items` (valid JSON, `total_count` unchanged), `mode = "bytes"` cuts the body and delivers it the same way as `invalid_json` | |
 | `drop_cursor` | forwarded; `mode = "remove"` sets `next_cursor` to null, `mode = "repeat"` sets it to the cursor of the request (or the first page's cursor) | |
 | `schema_drift` | forwarded; renames fields per the plan's `renames` map, or changes types per `retype` | |
 | `stale_read` | forwarded; replaced by the response to the same request key from `n` occurrences earlier (default 1). Not applicable if there is none. | |

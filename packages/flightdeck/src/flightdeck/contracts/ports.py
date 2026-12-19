@@ -118,6 +118,10 @@ class TrajectoryReader(Protocol):
         """Rebuild the recorded response as a Frame, loading blobs as needed."""
         ...
 
+    def request_frame(self, record: StepRecord) -> Frame:
+        """Rebuild the recorded request as a Frame, loading blobs as needed."""
+        ...
+
     def verify_chain(self) -> bool:
         """Recompute every hash; False on any mismatch."""
         ...
@@ -149,6 +153,38 @@ class StepTicket(msgspec.Struct, frozen=True, kw_only=True):
     step: int
     occurrence: int
     vt_ms: int
+
+
+class HubInfo(msgspec.Struct, frozen=True, kw_only=True):
+    """Everything the stdio proxy needs to join a trajectory in process mode.
+
+    Served as JSON by ``GET /hub/{token}/info`` by the gateway and decoded by the
+    proxy. It lives in the contracts because the two are sibling layers.
+    """
+
+    run_id: str
+    mode: Mode
+    cassette_dir: str
+    """The cassette directory the proxy replays from (replay modes)."""
+    spool_path: str
+    """Where the proxy appends its tool-channel StepDrafts; the gateway's writer merges it."""
+    fault_plan_path: str | None
+    plan_hash: str
+    seed: int
+    subject: str
+    task: str
+    trial: int
+    eligible: tuple[str, ...]
+    """Tool names the fault plan may target in this task."""
+    model: str
+    """Model id listed by ``GET /t/{token}/v1/models``."""
+
+
+class BeginRequest(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_fields=True):
+    """Body of ``POST /hub/{token}/begin``."""
+
+    channel: Channel
+    key: str
 
 
 class TrajectoryCoordinator(Protocol):
