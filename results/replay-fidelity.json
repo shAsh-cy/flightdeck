@@ -1,0 +1,9 @@
+{
+  "command": "flightdeck replay --corpus sim --all",
+  "matched": 744,
+  "mismatches": [],
+  "model_tokens": 0,
+  "replayed": 744,
+  "simulated": true,
+  "tool_side_effects": 0
+}

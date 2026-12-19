@@ -144,6 +144,9 @@ class Manifest(msgspec.Struct, frozen=True, kw_only=True):
     fault_plan_hash: str
     model: str
     provider: str
+    """Provider name and a digest of the settings that shape its responses, for example
+    "simulated@<12 hex>" (kind, model, competence for the simulated provider, extra_body).
+    Replay is called clean only when this matches the candidate's (runner.identity)."""
     era: Era
     """MCP era used on the tool channel."""
     simulated: bool
