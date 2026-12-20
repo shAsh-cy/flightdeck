@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
 from typing import Final, Protocol, cast
 
 import msgspec
@@ -267,23 +268,66 @@ def load_suite(config: Config) -> Suite:
     return cast(Suite, load_object(config.project.suite))
 
 
-def agent_root(config: Config, agent: str) -> Path:
-    """Where the agent's sources live: ``<suite package>.agents.<agent>`` when that exists,
-    otherwise the suite's whole top-level package."""
+SOURCE_PACKAGES: Final = "SOURCE_PACKAGES"
+"""Module attribute of an agent's package: the other packages whose code the agent runs."""
+
+
+def load_agent(module: str, agent: str) -> ModuleType:
+    """Import the agent's package, so an agent that cannot load (an optional extra that
+    is not installed, say) is reported when it is looked up rather than by every trial."""
+    try:
+        return importlib.import_module(module)
+    except ImportError as exc:
+        raise ConfigError(f"agent {agent!r} cannot be loaded: {exc}") from exc
+
+
+def source_root(name: str) -> Path | None:
+    """The folder of package ``name`` (the file of a module), or None when it is not found."""
+    try:
+        spec = importlib.util.find_spec(name)
+    except (ImportError, ValueError):
+        return None
+    if spec is None or spec.origin is None:
+        return None
+    origin = Path(spec.origin)
+    return origin.parent if origin.name == "__init__.py" else origin
+
+
+def declared_sources(module: ModuleType, agent: str) -> list[Path]:
+    """The roots of the packages ``module`` names in ``SOURCE_PACKAGES``."""
+    names = getattr(module, SOURCE_PACKAGES, ())
+    if not isinstance(names, tuple | list) or not all(isinstance(n, str) for n in names):
+        raise ConfigError(f"agent {agent!r}: {SOURCE_PACKAGES} must be a tuple of package names")
+    roots = [(name, source_root(name)) for name in names]
+    missing = [name for name, root in roots if root is None]
+    if missing:
+        raise ConfigError(f"agent {agent!r} names source packages that do not exist: {', '.join(missing)}")
+    return [root for _, root in roots if root is not None]
+
+
+def agent_sources(config: Config, agent: str) -> tuple[Path, list[Path]]:
+    """The agent's own sources, ``<suite package>.agents.<agent>`` when that exists and
+    otherwise the suite's whole top-level package, and the roots of the packages it
+    declares in ``SOURCE_PACKAGES`` (code it runs from elsewhere, which its identity
+    must cover too)."""
     top = config.project.suite.partition(":")[0].split(".")[0]
-    for name in (f"{top}.agents.{agent}", top):
-        try:
-            spec = importlib.util.find_spec(name)
-        except (ImportError, ValueError):
-            spec = None
-        if spec is not None and spec.origin is not None:
-            origin = Path(spec.origin)
-            return origin.parent if origin.name == "__init__.py" else origin
-    raise ConfigError(f"cannot find the sources of agent {agent!r}")
+    own = f"{top}.agents.{agent}"
+    root = source_root(own)
+    if root is not None:
+        return root, declared_sources(load_agent(own, agent), agent)
+    root = source_root(top)
+    if root is None:
+        raise ConfigError(f"cannot find the sources of agent {agent!r}")
+    return root, []
+
+
+def agent_root(config: Config, agent: str) -> Path:
+    return agent_sources(config, agent)[0]
 
 
 def agent_identity(config: Config, agent: str) -> str:
-    return code_identity(agent, agent_root(config, agent))
+    root, shared = agent_sources(config, agent)
+    return code_identity(agent, root, shared)
 
 
 class SaltSource(Protocol):

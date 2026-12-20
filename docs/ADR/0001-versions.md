@@ -37,3 +37,11 @@ react 19.3.1, vite 8.4.4, typescript 6.0.3 (ADR 0007), vitest 5.1.2, eslint 10.1
 - **msgspec 0.23.0 can produce canonical JSON.** `msgspec.json.Encoder(order="sorted")` sorts keys recursively, writes no whitespace and writes floats in shortest round-trip form. It encodes NaN as `null`, so `flightdeck.canonical.json` rejects non-finite floats before encoding. orjson is not needed.
 - **msgspec JSON Schema export** cannot introspect the recursive `JsonValue` alias; fields that hold arbitrary JSON are typed `object` and exported as an unconstrained schema through a `schema_hook`.
 - **llama-server b13525** with `--jinja` returns OpenAI-compatible `tool_calls` for the local model (ADR 0008).
+
+## Addendum, 2026-12-20: LangGraph 1.2.25 for the graph agent
+
+The `langgraph` extra of `flightdeck-subjects` first asked for `langgraph>=1.3`, which locked 1.3.5. That release was published two days before the graph agent was built and is not in this machine's package cache, and the build installs nothing from the network. 1.2.25 is in the cache with every dependency, so the extra is `langgraph>=1.2.25,<1.3` and the lock pins the cached versions: langgraph 1.2.25, langgraph-checkpoint 4.3.2, langgraph-prebuilt 1.1.3, langgraph-sdk 0.4.14, langchain-core 1.9.0 (a dependency of langgraph; no LangChain model wrapper is used), langsmith 0.16.8, jsonpatch 1.48, uuid-utils 0.20.0, zstandard 0.25.0.
+
+The agent uses only `StateGraph`, `START`, `END`, conditional edges, `compile` and `ainvoke`; 1.3 was not tried. Verified on 1.2.25: an async node runs in the caller's event loop, so the MCP client and the injected sleep work inside nodes; a state key annotated with `operator.add` appends without converting messages to LangChain types; and `recursion_limit` must exceed the number of steps a run takes by one (a graph of k steps needs a limit of k + 1), which `agents/graph/build.py` accounts for.
+
+The workspace depends on `flightdeck-subjects[langgraph]`, so `uv sync --frozen` (in `make setup` and CI) installs the extra. Moving to 1.3 is a lock update once it is available offline.

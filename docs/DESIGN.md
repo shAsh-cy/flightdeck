@@ -17,7 +17,7 @@ This document is the reference for how it works and why. Decisions with alternat
 
 - `flightdeck-core` holds what a future interceptor needs and nothing else: frame types, MCP framing for both eras, byte transports, the stage pipeline and the `Interceptor` protocol (`docs/contracts/interceptor.md`).
 - `flightdeck` holds everything else: cassettes, redaction, faults, the trial session, the model gateway, the stdio proxy, providers, the quota ledger, the runner, statistics, the gate, reports and the CLI.
-- `flightdeck-subjects` holds what Flightdeck is tested on: three SQLite-backed MCP tool servers, the `loop` agent, 24 tasks with deterministic checkers, and the simulated model. It never imports Flightdeck; Flightdeck loads it by import string from `flightdeck.toml`.
+- `flightdeck-subjects` holds what Flightdeck is tested on: three SQLite-backed MCP tool servers, the `loop` agent (and the same agent as LangGraph graphs, `graph`, behind the optional `langgraph` extra; docs/SUBJECTS.md section 2.4), 24 tasks with deterministic checkers, and the simulated model. It never imports Flightdeck; Flightdeck loads it by import string from `flightdeck.toml`.
 
 ### 1.1 Execution modes
 

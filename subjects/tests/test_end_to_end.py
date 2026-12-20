@@ -62,7 +62,7 @@ async def test_suite_rejects_unknown_names(tmp_path: Path) -> None:
 
     with pytest.raises(UnknownAgentError):
         await SUITE.run_agent(
-            "graph",
+            "nope",
             "catalog-07",
             model_base_url="",
             model="",

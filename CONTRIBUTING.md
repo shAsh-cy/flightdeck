@@ -18,7 +18,7 @@ make check        # what every change must pass
 |---|---|---|
 | `packages/core` | `flightdeck-core`: frames, MCP framing for both eras, transports, the stage pipeline, the `Interceptor` protocol | nothing in this repository |
 | `packages/flightdeck` | `flightdeck`: cassettes, redaction, faults, session, gateway, proxy, providers, quota, runner, stats, gate, report, CLI | `flightdeck-core` |
-| `subjects` | `flightdeck-subjects`: tool servers, agents, tasks, checkers, the simulated model | MCP SDK, httpx, standard library |
+| `subjects` | `flightdeck-subjects`: tool servers, agents, tasks, checkers, the simulated model | MCP SDK, httpx, standard library; LangGraph for the `graph` agent (the `langgraph` extra, installed by `make setup`) |
 | `ui` | static site (React, TypeScript, Vite) | `schemas/`, `site/data/` |
 
 Inside `flightdeck` the layers are, top to bottom: `cli`, `report`, `gate`, `runner`, `gateway | proxy`, `session`, `faults | cassette`, `providers | quota | redaction`, `canonical`, `contracts`. A module may import only from layers below it. `stats` imports nothing from Flightdeck. `make imports` enforces all of this.

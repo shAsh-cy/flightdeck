@@ -36,6 +36,7 @@ from flightdeck.contracts.cassette import Body, Message
 from flightdeck.contracts.config import Config, Limits, ProjectConfig, ProviderConfig, RetentionConfig
 from flightdeck.contracts.errors import ConfigError, InputLimitError, QuotaExhaustedError
 from flightdeck.providers import OpenAICompatibleProvider
+from flightdeck.runner.identity import code_identity
 from flightdeck_core.types import FrameKind
 from flightdeck_subjects.suite import SUITE
 
@@ -370,6 +371,84 @@ def test_agent_sources_must_exist() -> None:
     config = Config(project=ProjectConfig(suite="no_pkg_here:S"))
     with pytest.raises(ConfigError, match="cannot find the sources"):
         compose.agent_root(config, "loop")
+
+
+SUBJECTS_SUITE = Config(project=ProjectConfig(suite="flightdeck_subjects.suite:SUITE"))
+
+
+def test_each_agent_has_its_own_sources() -> None:
+    loop = compose.agent_root(SUBJECTS_SUITE, "loop")
+    graph = compose.agent_root(SUBJECTS_SUITE, "graph")
+    assert (loop.name, graph.name) == ("loop", "graph")
+    assert compose.agent_identity(SUBJECTS_SUITE, "graph").startswith("graph@")
+    assert compose.agent_sources(SUBJECTS_SUITE, "graph") == (graph, [loop])
+    assert compose.agent_sources(SUBJECTS_SUITE, "loop") == (loop, [])
+
+
+def fake_suite(root: Path, monkeypatch: pytest.MonkeyPatch, graph_init: str) -> Config:
+    """A suite package ``idsuite`` with agents ``loop`` and ``graph`` under ``root``."""
+    for name in [n for n in sys.modules if n == "idsuite" or n.startswith("idsuite.")]:
+        monkeypatch.delitem(sys.modules, name)
+    agents = root / "idsuite" / "agents"
+    for agent in ("loop", "graph"):
+        (agents / agent).mkdir(parents=True)
+    (root / "idsuite" / "__init__.py").write_text("")
+    (agents / "__init__.py").write_text("")
+    (agents / "loop" / "__init__.py").write_text("")
+    (agents / "loop" / "units.py").write_text("LIMIT = 12\n")
+    (agents / "graph" / "__init__.py").write_text(graph_init)
+    monkeypatch.syspath_prepend(str(root))
+    return Config(project=ProjectConfig(suite="idsuite.suite:SUITE"))
+
+
+def test_an_agent_identity_covers_the_packages_it_declares(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = fake_suite(tmp_path, monkeypatch, 'SOURCE_PACKAGES = ("idsuite.agents.loop",)\n')
+    loop, graph = (compose.agent_identity(config, a) for a in ("loop", "graph"))
+    units = tmp_path / "idsuite" / "agents" / "loop" / "units.py"
+    units.write_text("LIMIT = 13\n")
+    assert compose.agent_identity(config, "graph") != graph, "a loop change is a graph change"
+    assert compose.agent_identity(config, "loop") != loop
+    loop = compose.agent_identity(config, "loop")
+    (tmp_path / "idsuite" / "agents" / "graph" / "nodes.py").write_text("STEPS = 2\n")
+    assert compose.agent_identity(config, "loop") == loop, "a graph change is not a loop change"
+    assert compose.agent_identity(config, "graph") != graph
+
+
+@pytest.mark.parametrize(
+    ("graph_init", "message"),
+    [
+        ('SOURCE_PACKAGES = "idsuite.agents.loop"\n', "must be a tuple"),
+        ('SOURCE_PACKAGES = ("idsuite.agents.nope",)\n', "do not exist: idsuite.agents.nope"),
+    ],
+)
+def test_declared_source_packages_are_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, graph_init: str, message: str
+) -> None:
+    config = fake_suite(tmp_path, monkeypatch, graph_init)
+    with pytest.raises(ConfigError, match=message):
+        compose.agent_identity(config, "graph")
+
+
+def test_a_declared_package_without_sources_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "own").mkdir()
+    (tmp_path / "own" / "a.py").write_text("")
+    (tmp_path / "empty").mkdir()
+    assert code_identity("x", tmp_path / "own") == code_identity("x", tmp_path / "own", ())
+    with pytest.raises(ConfigError, match="no Python sources"):
+        code_identity("x", tmp_path / "own", [tmp_path / "empty"])
+
+
+def test_an_agent_whose_extra_is_missing_is_reported_when_looked_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in [n for n in sys.modules if n.startswith(("langgraph", "flightdeck_subjects.agents.graph"))]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, "langgraph", None)
+    with pytest.raises(
+        ConfigError, match=r"agent 'graph' cannot be loaded: .*flightdeck-subjects\[langgraph\]"
+    ):
+        compose.agent_root(SUBJECTS_SUITE, "graph")
+    assert compose.agent_root(SUBJECTS_SUITE, "loop").name == "loop"
 
 
 def test_unimportable_components_are_typed_errors(monkeypatch: pytest.MonkeyPatch) -> None:

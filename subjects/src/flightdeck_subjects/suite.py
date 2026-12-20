@@ -27,7 +27,11 @@ SERVER_FACTORIES: Final[Mapping[str, Callable[[Path], MCPServer]]] = {
     "catalog": catalog.build_server,
     "calendar": calendar.build_server,
 }
-AGENTS: Final = ("loop",)
+AGENTS: Final = ("loop", "graph")
+"""Agent names ``run_agent`` accepts. ``graph`` needs the langgraph extra and is imported
+only when asked for."""
+
+type AgentRunner = Callable[[TaskSpec, AgentConfig], Awaitable[FinalStatus]]
 
 
 class SimulatedPolicyLike(Protocol):
@@ -38,6 +42,18 @@ class SimulatedPolicyLike(Protocol):
         draw: Callable[[str], float],
         competence: float,
     ) -> dict[str, object]: ...
+
+
+def agent_runner(agent: str) -> AgentRunner:
+    """The run function of ``agent``. Raises MissingExtraError (an ImportError naming the
+    extra) for ``graph`` when LangGraph is not installed."""
+    if agent not in AGENTS:
+        raise UnknownAgentError(agent)
+    if agent == "loop":
+        return run_loop_agent
+    module = importlib.import_module("flightdeck_subjects.agents.graph")
+    runner: AgentRunner = module.run_graph_agent
+    return runner
 
 
 def _factory(subject: str) -> Callable[[Path], MCPServer]:
@@ -75,8 +91,7 @@ class SubjectSuite:
         mcp_transport: object,
         sleep: Callable[[float], Awaitable[None]],
     ) -> FinalStatus:
-        if agent not in AGENTS:
-            raise UnknownAgentError(agent)
+        run = agent_runner(agent)
         task = get_task(task_id)
         config = AgentConfig(
             model_base_url=model_base_url,
@@ -87,7 +102,7 @@ class SubjectSuite:
             sleep=sleep,
             max_steps=MAX_MODEL_CALLS,
         )
-        return await run_loop_agent(task, config)
+        return await run(task, config)
 
     def simulated_policy(self) -> SimulatedPolicyLike:
         # Imported lazily: the simulated model is optional for everything else here.

@@ -33,3 +33,7 @@ class AgentConfigError(SubjectError):
 
 class ModelProtocolError(SubjectError):
     """The model API answered with something the agent cannot use and will not retry."""
+
+
+class MissingExtraError(SubjectError, ImportError):
+    """An optional agent was asked for, but the extra that provides its library is not installed."""

@@ -6,7 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "flightdeck-core",
     "flightdeck",
-    "flightdeck-subjects",
+    "flightdeck-subjects[langgraph]",
 ]
 
 [dependency-groups]

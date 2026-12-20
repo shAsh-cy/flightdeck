@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from flightdeck.canonical.hashing import hash_value
@@ -17,20 +19,33 @@ def source_files(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*.py") if "__pycache__" not in p.parts)
 
 
-def code_identity(name: str, root: Path) -> str:
+def _entries(files: Sequence[Path], base: Path) -> Iterator[bytes]:
+    for path in files:
+        yield path.relative_to(base).as_posix().encode("utf-8") + b"\x00"
+        yield path.read_bytes() + b"\x00"
+
+
+def code_identity(name: str, root: Path, shared: Sequence[Path] = ()) -> str:
     """``<name>@<first 12 hex of sha256 over the sources>``.
 
-    Each file contributes its path relative to ``root`` and its bytes, so renaming a
-    file changes the identity as well as editing one.
+    Each file under ``root`` contributes its path relative to ``root`` and its bytes,
+    so renaming a file changes the identity as well as editing one. ``shared`` are
+    other source roots the agent runs; their files contribute their path relative to
+    the root's parent (``loop/adapter.py``), so a change there changes the identity
+    too. With no ``shared`` roots the identity is what it always was.
     """
     files = source_files(root)
     if not files:
         raise ConfigError(f"no Python sources for agent {name!r} under {root}")
     digest = hashlib.sha256()
-    base = root.parent if root.is_file() else root
-    for path in files:
-        digest.update(path.relative_to(base).as_posix().encode("utf-8") + b"\x00")
-        digest.update(path.read_bytes() + b"\x00")
+    chunks = [_entries(files, root.parent if root.is_file() else root)]
+    for extra in shared:
+        extra_files = source_files(extra)
+        if not extra_files:
+            raise ConfigError(f"no Python sources for agent {name!r} under {extra}")
+        chunks.append(_entries(extra_files, extra.parent))
+    for chunk in itertools.chain.from_iterable(chunks):
+        digest.update(chunk)
     return f"{name}@{digest.hexdigest()[:12]}"
 
 

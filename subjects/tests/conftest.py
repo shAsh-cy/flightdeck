@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import sys
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,6 +38,7 @@ from flightdeck_subjects.suite import SERVER_FACTORIES
 from flightdeck_subjects.tasks import TASKS
 
 type Json = dict[str, Any]
+type AgentRun = Callable[[TaskSpec, AgentConfig], Awaitable[FinalStatus]]
 type Reply = Json | httpx.Response | Callable[[Json], Json | httpx.Response]
 
 
@@ -228,7 +229,8 @@ class Sleeps:
 
 @dataclass
 class Harness:
-    """Runs the loop agent on one task against a fresh seed in ``directory``."""
+    """Runs an agent (the loop agent unless told otherwise) on one task against a fresh
+    seed in ``directory``."""
 
     directory: Path
 
@@ -241,7 +243,13 @@ class Harness:
         return SERVER_FACTORIES[TASKS[task_id].subject](state)
 
     async def run(
-        self, task_id: str, model: ScriptedModel, *, mcp: object = None, state: Path | None = None
+        self,
+        task_id: str,
+        model: ScriptedModel,
+        *,
+        mcp: object = None,
+        state: Path | None = None,
+        agent: AgentRun = run_loop_agent,
     ) -> tuple[FinalStatus, Path, Sleeps]:
         state = state or self.seed(task_id)
         sleeps = Sleeps()
@@ -254,7 +262,7 @@ class Harness:
             http_transport=model.transport,
             sleep=sleeps,
         )
-        return await run_loop_agent(task, config), state, sleeps
+        return await agent(task, config), state, sleeps
 
 
 @pytest.fixture

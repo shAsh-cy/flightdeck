@@ -99,6 +99,17 @@ Model-channel handling: HTTP 429 and 5xx/504 use H3 and H4. A response with `fin
 
 An envelope reaches the model only after the harness's own retries are spent.
 
+### 2.4 The `graph` agent
+
+The same agent built as LangGraph state graphs, to show that interception does not depend on how an agent is written. Code: `subjects/src/flightdeck_subjects/agents/graph/`. LangGraph is an optional extra, `flightdeck-subjects[langgraph]` (version in ADR 0001, addendum); the workspace installs it, so `make setup` and CI have it.
+
+- **Graphs.** One per tool server (refunds, catalog, calendar), built by `build_graph(subject, nodes)` with LangGraph's `StateGraph` and compiled as `<subject>-agent`. The three share one shape and differ in the model-facing tool list (`MODEL_TOOLS[subject]`). A `model` node asks the model once; a `tools` node runs that turn's tool calls; each routes to the other or to the end. The state holds the conversation (appended to by both nodes), the pending tool calls, the model call count and the final status.
+- **Same channels, same behaviour.** The nodes call the loop agent's units: `ModelClient` (Chat Completions over httpx), `TurnRunner` and `ToolAdapter` over the MCP SDK `Client`, `CallBudget` and `MAX_MODEL_CALLS`. No LangChain model wrapper is used. The harness behaviours H1 to H17 and the endings of section 2 hold unchanged, and on the same model replies the graph agent sends the same requests as the loop agent (`subjects/tests/test_graph_agent.py`).
+- **Configuration only.** It takes an `AgentConfig` like the loop agent. Process mode: `python -m flightdeck_subjects.agents.graph --task ID`, with the loop agent's environment variables.
+- **Selection.** By name: the suite's `run_agent` accepts `graph` wherever it accepts `loop` (`SubjectSuite`, `AGENTS`), so Flightdeck runs it with `compose.Request(agent="graph")` or `flightdeck gate --baseline loop --candidate graph`. The `record` and `replay` commands have no agent option and always use `loop`.
+- **Without the extra.** Importing `flightdeck_subjects.agents.graph` raises `MissingExtraError`, an `ImportError` whose message names `flightdeck-subjects[langgraph]`. Flightdeck imports an agent's package when it looks the agent up (`compose.agent_root`), so it reports this as a configuration error before any trial runs.
+- **Code identity.** Flightdeck names an agent by a hash of its sources (`compose.agent_identity`). For `graph` that is `agents/graph/` plus the packages it lists in `SOURCE_PACKAGES` (`flightdeck_subjects.agents.loop`, whose units it runs), so a change under `agents/loop/` gives the graph agent a new identity and the gate does not reuse its stored outcomes. A change under `agents/graph/` leaves the loop identity unchanged; `loop` declares nothing and its identity is computed as before.
+
 ## 3. Fault renderings
 
 How the fault stage turns operators into what the agent sees (`flightdeck/faults/`).
