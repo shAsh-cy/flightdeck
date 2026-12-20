@@ -33,9 +33,11 @@ from flightdeck.cli.labels import Label, normalise, read_labels
 from flightdeck.cli.logs import LOG_NAME, configure_logging
 from flightdeck.cli.uiserve import StaticSite, csp_of
 from flightdeck.contracts.cassette import Body, Message
-from flightdeck.contracts.config import Config, ProjectConfig, ProviderConfig, RetentionConfig
-from flightdeck.contracts.errors import ConfigError, InputLimitError
+from flightdeck.contracts.config import Config, Limits, ProjectConfig, ProviderConfig, RetentionConfig
+from flightdeck.contracts.errors import ConfigError, InputLimitError, QuotaExhaustedError
+from flightdeck.providers import OpenAICompatibleProvider
 from flightdeck_core.types import FrameKind
+from flightdeck_subjects.suite import SUITE
 
 REPO = Path(__file__).resolve().parents[4]
 
@@ -325,15 +327,24 @@ def test_paths_resolve_against_the_config_folder(tmp_path: Path) -> None:
     assert paths.experiment_cassettes == tmp_path / ".flightdeck-local" / "cassettes"
 
 
-def test_api_keys_come_from_the_environment_or_a_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    keyfile = tmp_path / "key"
-    keyfile.write_text("file-key\n")
-    assert compose.api_key(ProviderConfig(kind="openai", model="m", api_key_file=str(keyfile))) == "file-key"
-    assert compose.api_key(ProviderConfig(kind="openai", model="m")) is None
-    monkeypatch.setenv("FD_TEST_KEY", "env-key")
-    assert compose.api_key(ProviderConfig(kind="openai", model="m", api_key_env="FD_TEST_KEY")) == "env-key"
+def test_the_quota_ledger_limits_the_chosen_provider_and_model(tmp_path: Path) -> None:
+    """Limits keyed by provider name alone were never found, so nothing was limited."""
+    chosen = ProviderConfig(kind="openai", model="m-override", limits=Limits(requests_per_minute=1))
+    paths = compose.Paths.of(Config(), tmp_path / "flightdeck.toml")
+    paths.local.mkdir(parents=True, exist_ok=True)
+    ledger = compose.quota_ledger(paths, "groq", chosen)
+    ledger.reserve("groq", "m-override", 10)
+    with pytest.raises(QuotaExhaustedError):
+        ledger.reserve("groq", "m-override", 10)
+
+
+def test_a_hosted_provider_is_built_with_the_real_constructor(tmp_path: Path) -> None:
+    chosen = ProviderConfig(kind="openai", model="m", base_url="http://127.0.0.1:9/v1")
+    paths = compose.Paths.of(Config(), tmp_path / "flightdeck.toml")
+    paths.local.mkdir(parents=True, exist_ok=True)
+    source = compose.provider_source(Config(), paths, SUITE, "local", chosen)
+    assert isinstance(source, compose.SharedProvider)
+    assert isinstance(source.for_trial(None, ""), OpenAICompatibleProvider)  # type: ignore[arg-type]
 
 
 def test_calibration_files_are_validated(tmp_path: Path) -> None:

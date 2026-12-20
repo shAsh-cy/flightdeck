@@ -1,12 +1,13 @@
 """The stdio MCP proxy process: wraps a tool server subprocess and forwards frames byte for byte."""
 
 from flightdeck.proxy.child import ResourceLimits, child_environment, spawn_tool_server
-from flightdeck.proxy.hub import HubCoordinator, HubInfo, fetch_hub_info, hub_client
+from flightdeck.proxy.hub import HubCoordinator, HubIncidents, HubInfo, fetch_hub_info, hub_client
 from flightdeck.proxy.main import ProxyOptions, run_proxy
 from flightdeck.proxy.relay import (
     Handlers,
     HandlersFactory,
     HubContext,
+    IncidentReporter,
     MessageHandler,
     MessageSink,
     PassThrough,
@@ -23,7 +24,9 @@ __all__ = [
     "HandlersFactory",
     "HubContext",
     "HubCoordinator",
+    "HubIncidents",
     "HubInfo",
+    "IncidentReporter",
     "MessageHandler",
     "MessageSink",
     "PassThrough",

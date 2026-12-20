@@ -23,6 +23,7 @@ __all__ = [
     "Handlers",
     "HandlersFactory",
     "HubContext",
+    "IncidentReporter",
     "MessageHandler",
     "MessageSink",
     "PassThrough",
@@ -37,12 +38,20 @@ DRAIN_TIMEOUT_S: Final = 5.0
 """How long the tool server gets to flush its last responses after the agent hangs up."""
 
 
+class IncidentReporter(Protocol):
+    async def report(self, message: str) -> None:
+        """Tell the trajectory's owner about an infrastructure failure."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class HubContext:
-    """The trajectory this proxy joined: its settings and the shared step coordinator."""
+    """The trajectory this proxy joined: its settings, the shared step coordinator and
+    where to report infrastructure failures."""
 
     info: HubInfo
     coordinator: TrajectoryCoordinator
+    incidents: IncidentReporter | None = None
 
 
 class MessageSink(Protocol):

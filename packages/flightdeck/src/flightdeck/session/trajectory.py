@@ -38,6 +38,12 @@ class TrajectorySession:
         self._coordinator = coordinator
         self._exchangers = MappingProxyType(dict(exchangers))
 
+    @property
+    def coordinator(self) -> TrajectoryCoordinator:
+        """The step order of this trajectory. In process mode the gateway's hub hands
+        its tickets to the stdio proxy, so both channels share one order."""
+        return self._coordinator
+
     async def exchange(self, channel: Channel, era: Era, request: Frame) -> Frame | None:
         """Run ``request`` through the channel's pipeline; the redacted response, or
         None for notifications."""

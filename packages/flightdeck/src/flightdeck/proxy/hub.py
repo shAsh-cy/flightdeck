@@ -11,7 +11,7 @@ from flightdeck.contracts.errors import ConfigError, InfrastructureError
 from flightdeck.contracts.ports import HubInfo, StepTicket
 from flightdeck_core.types import Channel
 
-__all__ = ["HubCoordinator", "HubInfo", "fetch_hub_info", "hub_client"]
+__all__ = ["HubCoordinator", "HubIncidents", "HubInfo", "fetch_hub_info", "hub_client"]
 
 _LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost"})
 _ENCODER: Final = msgspec.json.Encoder()
@@ -62,3 +62,22 @@ class HubCoordinator:
             "POST", self._path, content=body, headers={"content-type": "application/json"}
         )
         return await _call(self._client, request, StepTicket)
+
+
+class HubIncidents:
+    """Tells the gateway about infrastructure failures seen on this side of the trajectory
+    (a tool server that exited mid-call), so the trial ends ``errored`` whatever the
+    agent made of it (I5)."""
+
+    __slots__ = ("_client", "_path")
+
+    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
+        self._client = client
+        self._path = f"/hub/{token}/incident"
+
+    async def report(self, message: str) -> None:
+        body = _ENCODER.encode({"message": message})
+        request = self._client.build_request(
+            "POST", self._path, content=body, headers={"content-type": "application/json"}
+        )
+        await _call(self._client, request, dict[str, object])

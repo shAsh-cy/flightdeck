@@ -7,9 +7,9 @@ from typing import Any
 import httpx
 import pytest
 
-from flightdeck.contracts.errors import ConfigError, InfrastructureError
+from flightdeck.contracts.errors import ConfigError, InfrastructureError, ToolServerError
 from flightdeck.contracts.ports import StepTicket
-from flightdeck.proxy import HubCoordinator, fetch_hub_info, hub_client
+from flightdeck.proxy import HubCoordinator, HubIncidents, fetch_hub_info, hub_client
 from flightdeck_core.types import Channel
 
 TOKEN = "trajectory-token"
@@ -80,3 +80,17 @@ def test_hub_must_be_plain_http_on_loopback(url: str) -> None:
 async def test_localhost_is_loopback() -> None:
     async with hub_client("http://localhost:1") as client:
         assert client.base_url == httpx.URL("http://localhost:1")
+
+
+async def test_incidents_reach_the_registry_as_tool_server_errors(
+    hub_transport: httpx.ASGITransport, registry: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[tuple[str, InfrastructureError]] = []
+    monkeypatch.setattr(registry, "report_infrastructure_error", lambda t, e: reported.append((t, e)))
+    async with hub_client(HUB, hub_transport) as client:
+        await HubIncidents(client, TOKEN).report("tool server: exited mid-call")
+        with pytest.raises(InfrastructureError, match="HTTP 404"):
+            await HubIncidents(client, "unknown").report("lost")
+    [(token, error)] = reported
+    assert (token, str(error)) == (TOKEN, "tool server: exited mid-call")
+    assert isinstance(error, ToolServerError)

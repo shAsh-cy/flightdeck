@@ -17,6 +17,7 @@ from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.proxy import (
     Handlers,
     HubContext,
+    HubIncidents,
     MessageSink,
     ProxyOptions,
     ResourceLimits,
@@ -141,6 +142,7 @@ async def test_stages_built_per_trajectory_use_the_hub_coordinator(
     assert agent.received() == b"k1\nk2\nk1\n"
     assert [hub.info.task for hub in joined] == ["refunds-02"]
     assert joined[0].info.spool_path == "spool/tool.jsonl"
+    assert isinstance(joined[0].incidents, HubIncidents)
     assert registry.session.coordinator.calls == [
         (Channel.TOOL, "k1"),
         (Channel.TOOL, "k2"),

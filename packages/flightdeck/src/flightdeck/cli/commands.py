@@ -13,7 +13,7 @@ import json
 import logging
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -30,9 +30,17 @@ from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.config import RedactionConfig
 from flightdeck.contracts.errors import ConfigError, FlightdeckError, QuotaExhaustedError
 from flightdeck.contracts.exit_codes import ExitCode
-from flightdeck.contracts.ports import CassetteStore, TrialKey
+from flightdeck.contracts.ports import (
+    CassetteStageFactory,
+    CassetteStore,
+    FaultScheduleFactory,
+    TaskLike,
+    TrajectoryReader,
+    TrialKey,
+)
+from flightdeck.gateway.server import serve_gateway
 from flightdeck.proxy.main import ProxyOptions
-from flightdeck.runner.batch import Batch
+from flightdeck.runner.batch import Batch, stored_trial
 from flightdeck.runner.experiment import (
     ResultsFile,
     estimate_duration,
@@ -42,8 +50,22 @@ from flightdeck.runner.experiment import (
     run_experiment,
 )
 from flightdeck.runner.fidelity import FidelityContext, is_clean, replay_corpus
+from flightdeck.runner.hosted import HostedTrial, HostSettings, ProcessHost
 from flightdeck.runner.plan import e1_corpus, experiment, grid
+from flightdeck.runner.ports import (
+    FaultStageFactory,
+    GatewayRegistry,
+    PipelineFactory,
+    ProxySessionFactory,
+    RendererFactory,
+    TrajectorySessionFactory,
+    TransportUpstreamFactory,
+)
 from flightdeck.runner.store import NewRun, RunKind, RunRow
+from flightdeck.runner.toolside import ToolSideParts, tool_sessions
+from flightdeck.runner.trial import era_of
+from flightdeck.session import FileDraftSpool
+from flightdeck_core.types import Interceptor, Upstream
 
 logger = logging.getLogger(__name__)
 
@@ -421,6 +443,8 @@ def ui(args: argparse.Namespace) -> ExitCode:
 
 
 def gateway(args: argparse.Namespace) -> ExitCode:
+    if args.task is not None:
+        return _hosted_gateway(args)
     config = compose.load_config(_config_path(args))
     port = int(args.port) if args.port is not None else config.gateway.port
     app = compose.gateway(compose.gateway_registry())
@@ -429,19 +453,117 @@ def gateway(args: argparse.Namespace) -> ExitCode:
     return ExitCode.OK
 
 
+def _hosted_gateway(args: argparse.Namespace) -> ExitCode:
+    """Process mode: host one trajectory until interrupted (runner/hosted.py)."""
+    asm = compose.assemble(_request(args))
+    with asm.store:
+        mode = Mode(str(args.mode))
+        scope: dict[str, object] = {
+            "command": "gateway",
+            "corpus": asm.factory.corpus,
+            "task": str(args.task),
+        }
+        run_row = _new_run(asm, RunKind.RECORD if mode is Mode.RECORD else RunKind.RUN, scope)
+        key = TrialKey(
+            task=str(args.task), fault_plan=str(args.plan), seed=int(args.seed), trial=int(args.trial)
+        )
+        settings = HostSettings(
+            cassette_root=asm.paths.cassettes,
+            work_root=asm.paths.local / "process",
+            fault_plans=asm.paths.fault_plans,
+            manifest_info=asm.harness.runner.manifest_info,
+        )
+        host = ProcessHost(
+            asm.harness.runner.parts,
+            asm.suite,
+            asm.cassettes,
+            settings,
+            on_result=lambda result: asm.store.record_trial(stored_trial(run_row.run_id, result)),
+        )
+        trial = host.open(asm.factory.spec(run_row.run_id, key, mode))
+        port = int(args.port) if args.port is not None else asm.config.gateway.port
+        asyncio.run(_serve_hosted(args, host, trial, port))
+    return ExitCode.OK
+
+
+async def _serve_hosted(args: argparse.Namespace, host: ProcessHost, trial: HostedTrial, port: int) -> None:
+    running = await serve_gateway(compose.gateway(cast(GatewayRegistry, host)), port)
+    spec, token = trial.spec, trial.token
+    payload: dict[str, object] = {
+        "hub": running.url,
+        "token": token,
+        "model_base_url": f"{running.url}/t/{token}/v1",
+        "model": spec.model,
+        "run_id": spec.run_id,
+        "task": spec.task,
+        "subject": spec.subject,
+        "era": spec.era,
+        "mode": spec.mode.value,
+        "state": str(trial.state),
+        "cassette": trial.info.cassette_dir,
+    }
+    text = [f"{name}: {escape_control(str(value))}" for name, value in payload.items()]
+    emit(args, payload, "\n".join(text))
+    sys.stdout.flush()
+    await running.task
+
+
 def proxy(args: argparse.Namespace) -> ExitCode:
     argv = [str(a) for a in args.server_command]
     if argv[:1] == ["--"]:
         argv = argv[1:]
     if not argv:
         raise ConfigError("usage: flightdeck proxy --hub URL --token T -- <tool server command>")
-    # The session factory stays the proxy's default here; the composition root supplies
-    # the recording one at integration.
-    options = ProxyOptions(command=tuple(argv), hub_url=str(args.hub), token=str(args.token))
+    config_path = _config_path(args)
+    options = ProxyOptions(
+        command=tuple(argv),
+        hub_url=str(args.hub),
+        token=str(args.token),
+        session_factory=tool_sessions(lambda: tool_side_parts(config_path)),
+    )
     outcome = cast(Callable[[ProxyOptions], object], compose.component("run_proxy"))(options)
     if inspect.isawaitable(outcome):
         outcome = asyncio.run(_awaited(outcome))
     return ExitCode(outcome) if isinstance(outcome, int) else ExitCode.OK
+
+
+def tool_side_parts(config_path: Path) -> ToolSideParts:
+    """The proxy's tool pipeline parts, from the same configuration (and so the same
+    redaction salt and fault plans) as the gateway's."""
+    config = compose.load_config(config_path)
+    paths = compose.Paths.of(config, config_path)
+    redact = compose.redactor(config, paths.base)
+    compose.start_logging(config, paths, redact)
+    tasks = {task.id: task for task in compose.load_suite(config).tasks()}
+    return ToolSideParts(
+        pipeline=cast(PipelineFactory, compose.component("pipeline")),
+        transport_upstream=cast(TransportUpstreamFactory, compose.component("transport_upstream")),
+        proxy=cast(ProxySessionFactory, compose.component("proxy_session")),
+        session=cast(TrajectorySessionFactory, compose.component("session")),
+        noop_policy=cast(Callable[[], Interceptor], compose.component("noop_policy"))(),
+        cassette_stage=cast(Callable[[], CassetteStageFactory], compose.component("cassette_stage"))(),
+        replay_upstream=cast(Callable[[], Upstream], compose.component("replay_upstream")),
+        fault_stage=cast(FaultStageFactory, compose.component("fault_stage")),
+        schedule=cast(FaultScheduleFactory, compose.component("schedule")),
+        tool_renderer=cast(RendererFactory, compose.component("tool_renderer")),
+        redactor=redact,
+        plans=compose.DirectoryPlans(paths.fault_plans),
+        spool=FileDraftSpool,
+        reader_at=_reader_at,
+        era_of_task=lambda task_id: era_of(_task_of(tasks, task_id).era),
+    )
+
+
+def _task_of(tasks: Mapping[str, TaskLike], task_id: str) -> TaskLike:
+    try:
+        return tasks[task_id]
+    except KeyError:
+        raise ConfigError(f"the suite has no task {task_id!r}") from None
+
+
+def _reader_at(directory: Path) -> TrajectoryReader:
+    root, ref = locate(directory)
+    return compose.cassette_store(root).reader(ref)
 
 
 async def _awaited(value: object) -> object:

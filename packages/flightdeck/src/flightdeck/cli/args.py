@@ -101,6 +101,15 @@ def ui(parser: argparse.ArgumentParser) -> None:
 
 def gateway(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--port", type=int, help="port on 127.0.0.1 (default from flightdeck.toml)")
+    parser.add_argument("--task", help="host one trajectory of this task for process mode")
+    parser.add_argument(
+        "--mode", choices=("record", "replay"), default="record", help="cassette mode (default record)"
+    )
+    parser.add_argument("--corpus", default="process", help="corpus to record into or replay from")
+    parser.add_argument("--plan", default="clean", help="fault plan (default clean)")
+    parser.add_argument("--seed", type=int, default=MASTER_SEED, help=f"seed (default {MASTER_SEED})")
+    parser.add_argument("--trial", type=int, default=0, help="trial index (default 0)")
+    _provider(parser)
 
 
 def proxy(parser: argparse.ArgumentParser) -> None:

@@ -176,3 +176,13 @@ def test_short_write_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(os, "write", lambda fd, data: real_write(fd, data[:5]))
     with pytest.raises(CassetteError, match="short write"):
         FileDraftSpool(tmp_path / "s").append(_draft(0))
+
+
+async def test_session_exposes_its_coordinator_for_the_gateway_hub() -> None:
+    # The gateway's /hub/{token}/begin route hands out tickets through
+    # session.coordinator; without it a process-mode proxy cannot join.
+    coordinator = LocalCoordinator(VirtualClock())
+    session = TrajectorySession("run", "task", 0, coordinator, {})
+    assert session.coordinator is coordinator
+    ticket = await session.coordinator.begin(Channel.TOOL, "k")
+    assert ticket == StepTicket(step=0, occurrence=0, vt_ms=0)

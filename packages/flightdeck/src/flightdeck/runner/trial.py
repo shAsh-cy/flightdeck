@@ -278,7 +278,7 @@ class TrialRunner:
             trial=spec.trial,
         )
         cassette = parts.cassette_stage(
-            spec.mode, trial.writer, trial.reader, on_served=_replayed_time(trial.clock)
+            spec.mode, trial.writer, trial.reader, on_served=replayed_time(trial.clock)
         )
         tool_upstream, model_upstream = self._upstreams(trial)
         tool_faults = parts.fault_stage(schedule, trial.clock, Channel.TOOL, frozenset(task.fault_eligible))
@@ -345,7 +345,7 @@ class TrialRunner:
                 sleep=trial.clock.sleep,
             )
             async with asyncio.timeout(self._timeout_s):
-                final = await _watched(agent, background)
+                final = await watched(agent, background)
         except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: becomes an errored trial
             return None, exc
         finally:
@@ -380,7 +380,7 @@ class TrialRunner:
             unfinished = (Verdict.ERRORED, "chain: the recorded hash chain does not verify")
         recorded = reader.manifest
         if unfinished is None:
-            mismatch = _replay_mismatch(trial, reader, final)
+            mismatch = replay_mismatch(trial.log, reader, final)
             unfinished = None if mismatch is None else (Verdict.DIVERGED, mismatch)
         if unfinished is not None:
             return self._result(trial, unfinished_outcome(*unfinished, trial.log), "", None)
@@ -415,38 +415,15 @@ class TrialRunner:
         """Write the cassette with its manifest. Returns (trajectory hash, cassette path)."""
         if trial.writer is None or trial.written_ref is None:
             return "", None
-        spec, plan, info, ref = trial.spec, trial.plan, self._info, trial.written_ref
-        parent = trial.reader.manifest.trajectory_hash if trial.reader is not None else None
-        written: list[str] = []
-
-        def build(trajectory_hash: str, steps: int) -> Manifest:
-            written.append(trajectory_hash)
-            return Manifest(
-                format_version=FORMAT_VERSION,
-                recorder_version=info.recorder_version,
-                normalisation_rules=info.normalisation_rules,
-                redaction_rules=info.redaction_rules,
-                corpus=ref.corpus,
-                subject=spec.subject,
-                task=spec.task,
-                agent=spec.agent_id,
-                seed=spec.seed,
-                trial=spec.trial,
-                fault_plan=spec.fault_plan,
-                fault_plan_hash=plan.plan_hash,
-                model=spec.model,
-                provider=spec.provider_id or spec.provider,
-                era=era_of(spec.era),
-                simulated=spec.simulated,
-                steps=steps,
-                trajectory_hash=trajectory_hash,
-                final_state_digest=state_digest,
-                outcome=outcome,
-                parent=parent,
-            )
-
-        trial.writer.finish(build)
-        return written[-1], _relative(ref)
+        fields = ManifestFields(
+            spec=trial.spec,
+            plan_hash=trial.plan.plan_hash,
+            corpus=trial.written_ref.corpus,
+            outcome=outcome,
+            state_digest=state_digest,
+            parent=trial.reader.manifest.trajectory_hash if trial.reader is not None else None,
+        )
+        return write_cassette(trial.writer, self._info, fields), _relative(trial.written_ref)
 
     def _result(
         self,
@@ -474,9 +451,59 @@ class TrialRunner:
         )
 
 
-def _replay_mismatch(trial: _Trial, reader: TrajectoryReader, final: FinalStatusLike | None) -> str | None:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ManifestFields:
+    """What a trial contributes to its manifest beside the recorder's versions."""
+
+    spec: TrialSpec
+    plan_hash: str
+    corpus: str
+    outcome: TrialOutcome
+    state_digest: str
+    parent: str | None = None
+
+    def build(self, info: ManifestInfo, trajectory_hash: str, steps: int) -> Manifest:
+        spec = self.spec
+        return Manifest(
+            format_version=FORMAT_VERSION,
+            recorder_version=info.recorder_version,
+            normalisation_rules=info.normalisation_rules,
+            redaction_rules=info.redaction_rules,
+            corpus=self.corpus,
+            subject=spec.subject,
+            task=spec.task,
+            agent=spec.agent_id,
+            seed=spec.seed,
+            trial=spec.trial,
+            fault_plan=spec.fault_plan,
+            fault_plan_hash=self.plan_hash,
+            model=spec.model,
+            provider=spec.provider_id or spec.provider,
+            era=era_of(spec.era),
+            simulated=spec.simulated,
+            steps=steps,
+            trajectory_hash=trajectory_hash,
+            final_state_digest=self.state_digest,
+            outcome=self.outcome,
+            parent=self.parent,
+        )
+
+
+def write_cassette(writer: TrajectoryWriter, info: ManifestInfo, fields: ManifestFields) -> str:
+    """Finish ``writer`` with the manifest ``fields`` describe. Returns the trajectory hash."""
+    written: list[str] = []
+
+    def build(trajectory_hash: str, steps: int) -> Manifest:
+        written.append(trajectory_hash)
+        return fields.build(info, trajectory_hash, steps)
+
+    writer.finish(build)
+    return written[-1]
+
+
+def replay_mismatch(log: ExchangeLog, reader: TrajectoryReader, final: FinalStatusLike | None) -> str | None:
     """Why a replay that raised nothing still did not reproduce the recording."""
-    mismatch = trajectory_mismatch(trial.log.ordered(), reader.steps())
+    mismatch = trajectory_mismatch(log.ordered(), reader.steps())
     if mismatch is not None:
         return mismatch
     status, recorded = final_status_of(final), reader.manifest.outcome.final_status
@@ -489,9 +516,7 @@ def _relative(ref: CassetteRef) -> str:
     return f"{ref.corpus}/{ref.path()}"
 
 
-async def _watched(
-    agent: Awaitable[FinalStatusLike], background: list[asyncio.Task[None]]
-) -> FinalStatusLike:
+async def watched(agent: Awaitable[FinalStatusLike], background: list[asyncio.Task[None]]) -> FinalStatusLike:
     """The agent's result, unless a background task (the tool proxy or server) fails
     first: then the agent is cancelled and that failure raised. Without this an agent
     waiting for a tool response that will never come would wait for the trial timeout."""
@@ -532,16 +557,22 @@ async def _stop(background: list[asyncio.Task[None]], trial: _Trial) -> None:
 __all__ = [
     "GATEWAY_ORIGIN",
     "ChannelExchanger",
+    "ManifestFields",
     "ManifestInfo",
     "TrialRunner",
     "branch_corpus",
     "era_of",
     "expected_status",
+    "replay_mismatch",
+    "replayed_time",
     "seed_state",
+    "session_builds_contexts",
+    "watched",
+    "write_cassette",
 ]
 
 
-def _replayed_time(clock: VirtualClock) -> ServedHook:
+def replayed_time(clock: VirtualClock) -> ServedHook:
     """Advance the clock by the time a served step's recorded faults took.
 
     A replayed response skips the fault operators that advanced the clock when it was

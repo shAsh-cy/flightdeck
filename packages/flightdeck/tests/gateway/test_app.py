@@ -9,9 +9,14 @@ import httpx
 import msgspec
 import pytest
 
-from flightdeck.contracts.errors import InfrastructureError, ProviderError, ReplayDivergenceError
+from flightdeck.contracts.errors import (
+    InfrastructureError,
+    ProviderError,
+    ReplayDivergenceError,
+    ToolServerError,
+)
 from flightdeck.contracts.ports import StepTicket
-from flightdeck.gateway import HubInfo, ProviderUpstream
+from flightdeck.gateway import FinalStatusBody, HubInfo, ProviderUpstream, create_gateway_app
 from flightdeck.gateway.app import MAX_BODY_BYTES
 from flightdeck.providers.http import response_frame
 from flightdeck_core.types import Channel, Context, Direction, Era, Frame, FrameKind
@@ -227,3 +232,74 @@ async def test_provider_upstream_forwards_to_the_provider() -> None:
     )
     assert await ProviderUpstream(Provider()).forward(ctx, request) is answer
     assert seen == [(ctx, request)]
+
+
+async def test_hub_incident_is_reported_as_a_tool_server_error(
+    client: httpx.AsyncClient, registry: Fake
+) -> None:
+    response = await client.post("/hub/tok/incident", json={"message": "tool server exited"})
+    assert response.status_code == 200
+    [(token, error)] = registry.reported
+    assert token == "tok"
+    assert isinstance(error, ToolServerError)
+    assert str(error) == "tool server exited"
+
+
+@pytest.mark.parametrize("body", [b"{", b'{"message": "m", "extra": 1}', b"{}"])
+async def test_hub_incident_rejects_malformed_requests(
+    client: httpx.AsyncClient, registry: Fake, body: bytes
+) -> None:
+    response = await client.post("/hub/tok/incident", content=body)
+    assert response.status_code == 400
+    assert registry.reported == []
+
+
+async def test_hub_incident_and_finish_need_a_known_token(client: httpx.AsyncClient) -> None:
+    assert (await client.post("/hub/nope/incident", json={"message": "m"})).status_code == 404
+    # The fake registry hosts no process-mode trajectories, so finish is unknown too.
+    assert (await client.post("/hub/tok/finish", json={"status": "done"})).status_code == 404
+
+
+class Finisher:
+    """A registry that hosts process-mode trajectories (TrajectoryFinisher)."""
+
+    def __init__(self) -> None:
+        self.finished: list[tuple[str, FinalStatusBody | None]] = []
+
+    def get(self, token: str) -> None:
+        return None
+
+    def info(self, token: str) -> None:
+        return None
+
+    def report_infrastructure_error(self, token: str, error: InfrastructureError) -> None:
+        raise AssertionError("not expected")
+
+    async def finish(self, token: str, final: FinalStatusBody | None) -> bytes | None:
+        self.finished.append((token, final))
+        return b'{"verdict":"pass"}' if token == "tok" else None
+
+
+@pytest.fixture
+async def finisher_client() -> AsyncIterator[tuple[httpx.AsyncClient, Finisher]]:
+    finisher = Finisher()
+    transport = httpx.ASGITransport(app=create_gateway_app(finisher))
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        yield http, finisher
+
+
+async def test_hub_finish_hands_the_final_status_to_the_host(
+    finisher_client: tuple[httpx.AsyncClient, Finisher],
+) -> None:
+    client, finisher = finisher_client
+    response = await client.post("/hub/tok/finish", content=b'{"status": "done", "summary": "s", "x": 1}')
+    assert (response.status_code, response.json()) == (200, {"verdict": "pass"})
+    empty = await client.post("/hub/tok/finish", content=b"")
+    assert empty.status_code == 200
+    assert (await client.post("/hub/other/finish", content=b"")).status_code == 404
+    assert (await client.post("/hub/tok/finish", content=b'{"summary": 1}')).status_code == 400
+    assert finisher.finished == [
+        ("tok", FinalStatusBody(status="done", summary="s")),
+        ("tok", None),
+        ("other", None),
+    ]

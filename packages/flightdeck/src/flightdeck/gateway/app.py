@@ -6,6 +6,9 @@ Routes, all under a per-trajectory token:
 - ``GET /t/{token}/v1/models``: a one-entry model list, for clients that probe it.
 - ``POST /hub/{token}/begin``: step ticket for a stdio proxy's tool exchange.
 - ``GET /hub/{token}/info``: what the stdio proxy needs to join the trajectory.
+- ``POST /hub/{token}/incident``: an infrastructure failure the stdio proxy saw.
+- ``POST /hub/{token}/finish``: the agent's final status; concludes a process-mode
+  trajectory when the registry hosts them (TrajectoryFinisher), 404 otherwise.
 
 Request headers are reduced to the interceptor allow-list before a Frame
 exists, so authorization headers and cookies never reach a stage, a cassette
@@ -24,8 +27,15 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from flightdeck.contracts.errors import FlightdeckError, InfrastructureError, InputLimitError
-from flightdeck.gateway.ports import BeginRequest, GatewaySession, SessionRegistry
+from flightdeck.contracts.errors import FlightdeckError, InfrastructureError, InputLimitError, ToolServerError
+from flightdeck.gateway.ports import (
+    BeginRequest,
+    FinalStatusBody,
+    GatewaySession,
+    IncidentRequest,
+    SessionRegistry,
+    TrajectoryFinisher,
+)
 from flightdeck.providers.http import error_body, filter_headers
 from flightdeck_core.types import Channel, Direction, Era, Frame, FrameKind
 
@@ -39,6 +49,8 @@ JSON: Final = "application/json"
 _log = logging.getLogger(__name__)
 _ENCODER: Final = msgspec.json.Encoder()
 _BEGIN: Final = msgspec.json.Decoder(BeginRequest)
+_INCIDENT: Final = msgspec.json.Decoder(IncidentRequest)
+_FINAL: Final = msgspec.json.Decoder(FinalStatusBody)
 
 
 def _error(status: int, message: str, error_type: str, code: str) -> Response:
@@ -71,10 +83,11 @@ def _to_response(frame: Frame) -> Response:
 class _Gateway:
     """Route handlers bound to one registry."""
 
-    __slots__ = ("_registry",)
+    __slots__ = ("_finisher", "_registry")
 
     def __init__(self, registry: SessionRegistry) -> None:
         self._registry = registry
+        self._finisher = registry if isinstance(registry, TrajectoryFinisher) else None
 
     async def chat_completions(self, request: Request) -> Response:
         token = request.path_params["token"]
@@ -138,6 +151,30 @@ class _Gateway:
             return _unknown_token()
         return Response(_ENCODER.encode(info), media_type=JSON)
 
+    async def hub_incident(self, request: Request) -> Response:
+        token = request.path_params["token"]
+        if self._registry.get(token) is None:
+            return _unknown_token()
+        try:
+            incident = _INCIDENT.decode(await _read_body(request, MAX_HUB_BODY_BYTES))
+        except (InputLimitError, msgspec.DecodeError) as exc:
+            return _error(400, str(exc), "invalid_request_error", "bad_incident_request")
+        self._registry.report_infrastructure_error(token, ToolServerError(incident.message))
+        return Response(b"{}", media_type=JSON)
+
+    async def hub_finish(self, request: Request) -> Response:
+        if self._finisher is None:
+            return _unknown_token()
+        try:
+            body = await _read_body(request, MAX_HUB_BODY_BYTES)
+            final = _FINAL.decode(body) if body.strip() else None
+        except (InputLimitError, msgspec.DecodeError) as exc:
+            return _error(400, str(exc), "invalid_request_error", "bad_final_status")
+        result = await self._finisher.finish(request.path_params["token"], final)
+        if result is None:
+            return _unknown_token()
+        return Response(result, media_type=JSON)
+
 
 def create_gateway_app(registry: SessionRegistry) -> Starlette:
     """Build the gateway app. Serve it with serve_gateway (loopback only) or mount it
@@ -149,5 +186,7 @@ def create_gateway_app(registry: SessionRegistry) -> Starlette:
             Route("/t/{token}/v1/models", gateway.models, methods=["GET"]),
             Route("/hub/{token}/begin", gateway.hub_begin, methods=["POST"]),
             Route("/hub/{token}/info", gateway.hub_info, methods=["GET"]),
+            Route("/hub/{token}/incident", gateway.hub_incident, methods=["POST"]),
+            Route("/hub/{token}/finish", gateway.hub_finish, methods=["POST"]),
         ]
     )

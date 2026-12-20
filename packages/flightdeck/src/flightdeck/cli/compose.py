@@ -7,6 +7,7 @@ table to reconcile when packages change. Every factory here is small on purpose.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import importlib.metadata
 import importlib.util
@@ -16,6 +17,7 @@ import os
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Protocol, cast
 
@@ -37,6 +39,8 @@ from flightdeck.contracts.ports import (
     Suite,
     TaskLike,
 )
+from flightdeck.providers import KeySource, OpenAICompatibleProvider, make_http_client
+from flightdeck.quota import SqliteQuotaLedger
 from flightdeck.runner.executor import AgentBinding, GateExecutor
 from flightdeck.runner.harness import Harness, make_workers
 from flightdeck.runner.identity import code_identity, provider_identity
@@ -95,8 +99,6 @@ COMPONENTS: Final[Mapping[str, str]] = {
     "gateway_app": "flightdeck.gateway:create_gateway_app",
     "provider_upstream": "flightdeck.gateway:ProviderUpstream",
     "simulated_provider": "flightdeck.providers:SimulatedProvider",
-    "openai_provider": "flightdeck.providers:OpenAICompatibleProvider",
-    "quota_ledger": "flightdeck.quota:SqliteQuotaLedger",
     "run_proxy": "flightdeck.proxy:run_proxy",
     # Statistics, the gate and reports, W8 and W9.
     "run_gate": "flightdeck.gate.cli_entry:run_gate",
@@ -282,18 +284,6 @@ def provider_config(config: Config, name: str, model: str | None) -> ProviderCon
     return chosen if model is None else msgspec.structs.replace(chosen, model=model)
 
 
-def api_key(chosen: ProviderConfig) -> str | None:
-    """The key from the named environment variable or the chmod 600 file. Never logged."""
-    if chosen.api_key_env is not None:
-        value = os.environ.get(chosen.api_key_env)
-        if not value:
-            raise ConfigError(f"set {chosen.api_key_env} to use this provider")
-        return value
-    if chosen.api_key_file is not None:
-        return Path(chosen.api_key_file).expanduser().read_text(encoding="utf-8").strip()
-    return None
-
-
 class SimulatedProviders:
     """A simulated provider per trial: its draws are keyed on the plan and trial coordinates."""
 
@@ -328,9 +318,15 @@ class SharedProvider:
         return self._provider
 
 
-def quota_ledger(paths: Paths, config: Config) -> QuotaLedger:
-    limits = {name: chosen.limits for name, chosen in config.providers.items()}
-    return cast(Callable[..., QuotaLedger], component("quota_ledger"))(path=paths.run_store, limits=limits)
+def quota_ledger(paths: Paths, name: str, chosen: ProviderConfig) -> QuotaLedger:
+    """The ledger for the provider and model a run uses.
+
+    Limits are keyed by (provider, model) because that is what the provider reserves
+    against; keying by the chosen config keeps a --model override limited too. The
+    wall clock is right here: provider quotas are real minutes and days.
+    """
+    limits = {(name, chosen.model): chosen.limits}
+    return SqliteQuotaLedger(paths.run_store, limits, now=lambda: datetime.now(UTC))
 
 
 def provider_source(
@@ -338,13 +334,16 @@ def provider_source(
 ) -> SimulatedProviders | SharedProvider:
     if chosen.kind == "simulated":
         return SimulatedProviders(suite, name, chosen)
-    build = cast(Callable[..., Provider], component("openai_provider"))
-    provider = build(
+    keys = KeySource(os.environ, paths.base)
+    keys.load(chosen)  # a missing or misplaced key fails here, before any trial starts
+    provider = OpenAICompatibleProvider(
         name=name,
         config=chosen,
-        api_key=api_key(chosen),
-        ledger=quota_ledger(paths, config),
+        client=make_http_client(chosen),
+        quota=quota_ledger(paths, name, chosen),
+        sleep=asyncio.sleep,
         allowed_hosts=config.gateway.allowed_upstream_hosts,
+        key_source=keys,
     )
     return SharedProvider(provider)
 

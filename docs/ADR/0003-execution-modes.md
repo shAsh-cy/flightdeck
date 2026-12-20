@@ -15,3 +15,9 @@ The mutant suite and the gate need thousands of trials. Spawning an agent proces
 
 - Both modes are tested: the harness by unit and integration tests and the mutant suite, process mode by `tests/e2e/`.
 - Agents accept an injected transport and sleep function. Both default to the real thing.
+
+## Addendum, 2026-12-20: what the end-to-end tests showed
+
+- Without faults, process mode and the in-process harness write byte-identical step records and the same trajectory hash for the same task, seed and plan (tests/e2e/test_process_mode.py).
+- Under faults that take virtual time (timeouts, latency), they do not agree on `vt_ms`. In process mode the agent backs off on the wall clock, and the proxy's injected delays are not shared with the gateway's clock, so virtual time stays at 0 where the in-process harness records 30500 ms. Each mode replays its own recordings exactly; a recording made in one mode under such faults does not strictly replay in the other. The gate and every published number use the in-process harness. Sharing one virtual clock across the processes is left open.
+- A gateway process hosts one trajectory at a time.

@@ -16,6 +16,7 @@ from pathlib import Path
 import fakes
 import pytest
 
+from flightdeck.cli import compose
 from flightdeck.cli.compose import COMPONENTS
 from flightdeck.contracts.config import RedactionConfig
 from flightdeck.runner.plan import single_class_plans
@@ -101,12 +102,23 @@ def _modules(  # noqa: C901 - one table of small fakes
         calls.simulated.append(kw)
         return fakes.FakeProvider()
 
-    def hosted(**kw: object) -> fakes.FakeProvider:
-        calls.hosted.append(kw)
+    def hosted(
+        *,
+        name: str,
+        config: object,
+        client: object,
+        quota: object,
+        sleep: object,
+        allowed_hosts: object,
+        key_source: object,
+    ) -> fakes.FakeProvider:
+        calls.hosted.append({"name": name, "config": config, "quota": quota, "allowed_hosts": allowed_hosts})
+        del client, sleep, key_source
         return fakes.FakeProvider(quota_after=calls.hosted_quota_after)
 
-    def ledger(**kw: object) -> object:
-        calls.ledgers.append(kw)
+    def ledger(path: Path, limits: object, now: object) -> object:
+        calls.ledgers.append({"path": path, "limits": limits})
+        del now
         return object()
 
     class Redactor:
@@ -219,4 +231,10 @@ def make_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
             setattr(module, attribute, value)
         monkeypatch.setitem(sys.modules, module_name, module)
     assert {target.partition(":")[0] for target in COMPONENTS.values()} <= set(sys.modules)
+    # The hosted provider and its ledger are constructed directly, with types checked.
+    monkeypatch.setattr(
+        compose, "OpenAICompatibleProvider", sys.modules["flightdeck.providers"].OpenAICompatibleProvider
+    )
+    monkeypatch.setattr(compose, "SqliteQuotaLedger", sys.modules["flightdeck.quota"].SqliteQuotaLedger)
+    monkeypatch.setattr(compose, "make_http_client", lambda config: object())
     return Project(root=tmp_path, config=config, calls=calls, stores=stores)

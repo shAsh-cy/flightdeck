@@ -124,12 +124,16 @@ Serves the built UI and `site/data/` read-only (GET and HEAD). Paths with hidden
 
 ### gateway
 
-`flightdeck gateway [--port P]`
+`flightdeck gateway [--port P] [--task ID [--mode record|replay] [--corpus NAME] [--plan PLAN] [--seed S] [--trial N] [--provider P] [--model M]]`
 
-Runs the model gateway and the hub that stdio proxies join. The port defaults to `gateway.port`.
+Runs the model gateway and the hub that stdio proxies join. The port defaults to `gateway.port` (0 picks a free port).
+
+With `--task`, the gateway hosts one trajectory of that task for process mode (docs/ADR/0003-execution-modes.md): it seeds the task's state file, then prints the hub URL, the trajectory token, the model base URL (`<hub>/t/<token>/v1`) and the state file path. Point the agent's model client at the base URL and replace its tool server command with `flightdeck proxy --hub <hub> --token <token> -- <server> --state <state file>`. When the agent has finished, send its final status JSON (`{"status", "summary"}`, or an empty body if it declared none) to `POST <hub>/hub/<token>/finish`; the gateway then checks the state, writes the cassette `<corpus>/<subject>/<task>/<plan>/s<seed>-t<trial>` (record) or compares the replayed trajectory with it (replay), and answers `{"verdict", "outcome", "trajectory_hash", "cassette", "matched", "model_forwards", "live_tokens", ...}`. A trajectory that is never finished leaves no cassette. The corpus defaults to `process`, the mode to `record`, the plan to `clean`, the seed to 20261219 and the trial to 0.
+
+JSON: `{"hub", "token", "model_base_url", "model", "run_id", "task", "subject", "era", "mode", "state", "cassette"}`, printed once the gateway accepts connections. It then serves until interrupted.
 
 ### proxy
 
 `flightdeck proxy --hub URL --token TOKEN -- COMMAND [ARGS ...]`
 
-A stdio MCP proxy for agents that start their own tool servers: the agent starts `flightdeck proxy` in place of the server, and the proxy starts COMMAND with an allow-listed environment and forwards frames byte for byte, taking step order, cassette and faults from the hub. Exits with the tool server's exit code, or 3 if the proxy itself failed.
+A stdio MCP proxy for agents that start their own tool servers: the agent starts `flightdeck proxy` in place of the server, and the proxy starts COMMAND with an allow-listed environment and forwards frames byte for byte, taking step order, cassette and faults from the hub. It reads the same `--config` as the gateway, for the redaction salt and the fault plans. In replay mode no request reaches the tool server. A tool server that exits during a call is reported to the gateway, so the trial ends `errored`. Exits with the tool server's exit code, or 3 if the proxy itself failed.
