@@ -125,6 +125,10 @@ class MutantRunner:
 
     def run(self, changes: Sequence[Change], strategies: Sequence[Strategy]) -> GateReport:
         report = load_report(self.results_path, self.header)
+        refreshed = with_decisions(report, changes)
+        if refreshed != report:
+            report = refreshed
+            write_report(self.results_path, report)
         done = {(row.id, row.strategy) for row in report.rows}
         selected = [c for c in changes if c.tier <= self.header.tier]
         pending = [(c, [s for s in strategies if (c.id, s) not in done]) for c in selected]
@@ -158,11 +162,32 @@ def estimate_duration(runs: int, header: SuiteHeader, seconds_per_trial: float) 
     )
 
 
-def row_for(change: Change, strategy: Strategy, result: GateResult, scenario: str | None = None) -> MutantRow:
-    detected = result.decision is Decision.REGRESSION
+def _miss_decision(change: Change, *, detected: bool) -> MissDecision:
     missed = detected if change.kind is MutantKind.NULL else not detected
     # A miss with no decision written in mutants.toml stays pending until one is.
-    miss = (change.miss_decision or MissDecision.PENDING) if missed else MissDecision.NONE
+    return (change.miss_decision or MissDecision.PENDING) if missed else MissDecision.NONE
+
+
+def with_decisions(report: GateReport, changes: Sequence[Change]) -> GateReport:
+    """``report`` with each row's miss decision and note read again from ``changes``.
+
+    A decision is written in mutants.toml after a miss is seen, so a resumed run
+    picks it up without repeating the gate run; the measured fields are unchanged."""
+    by_id = {change.id: change for change in changes}
+    rows = tuple(
+        row
+        if (change := by_id.get(row.id)) is None
+        else msgspec.structs.replace(
+            row, miss_decision=_miss_decision(change, detected=row.detected), note=change.note
+        )
+        for row in report.rows
+    )
+    return msgspec.structs.replace(report, rows=rows)
+
+
+def row_for(change: Change, strategy: Strategy, result: GateResult, scenario: str | None = None) -> MutantRow:
+    detected = result.decision is Decision.REGRESSION
+    miss = _miss_decision(change, detected=detected)
     note = change.note
     return MutantRow(
         id=change.id,

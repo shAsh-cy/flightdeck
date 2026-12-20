@@ -257,7 +257,7 @@ def test_evidence_from_results(tmp_path) -> None:
     ]
     assert items[0].value == "744 of 744"
     assert items[0].source == "results/replay-fidelity.json"
-    assert items[1].value == "14 of 15"
+    assert items[1].value == "14 of 15 (sequential-impact), 0 of 5 null changes flagged"
     assert items[1].detail.startswith("sequential-impact strategy, tier 1. fixed-n: 15 of 15 mutants")
     assert items[2].value == "fixed-n 9999, sequential-impact 1235"
     assert "estimated tokens of the simulated model" in items[2].detail
@@ -285,7 +285,10 @@ def test_headline_falls_back_to_the_first_strategy(tmp_path) -> None:
     report = gate_report()
     report = msgspec.structs.replace(report, strategies=report.strategies[:1])
     (tmp_path / "mutants.json").write_bytes(msgspec.json.encode(report))
-    assert build_evidence(ResultsDir(tmp_path)).items[1].value == "15 of 15"
+    assert (
+        build_evidence(ResultsDir(tmp_path)).items[1].value
+        == "15 of 15 (fixed-n), 0 of 5 null changes flagged"
+    )
 
 
 @pytest.mark.parametrize("content", ["{broken", '{"replayed": "many", "matched": 1, "simulated": true}'])

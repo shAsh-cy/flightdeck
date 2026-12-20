@@ -261,3 +261,31 @@ def test_subprocess_worker_failures_are_worker_errors(tmp_path: Path, monkeypatc
     echo = SubprocessWorker(python=shutil.which("echo") or "/bin/echo")
     with pytest.raises(WorkerError, match="bad worker output"):
         echo.run(request)
+
+
+class MissesM02(FakeLauncher):
+    def run(self, request: WorkerRequest) -> GateResult:
+        self.requests.append(request)
+        return gate_result(request.strategy, candidate_fails=request.change.id == "M01")
+
+
+def test_a_resumed_run_reads_miss_decisions_again_without_rerunning(tmp_path: Path) -> None:
+    lines: list[str] = []
+    first = MissesM02()
+    before = runner(tmp_path, first, lines).run([change("M01"), change("M02")], [Strategy.SEQUENTIAL])
+    missed = next(r for r in before.rows if r.id == "M02")
+    assert (missed.detected, missed.miss_decision) == (False, MissDecision.PENDING)
+
+    decided = [change("M01"), change("M02", miss_decision=MissDecision.ACCEPT, note="below resolution")]
+    again = MissesM02()
+    after = runner(tmp_path, again, lines).run(decided, [Strategy.SEQUENTIAL])
+    assert again.requests == [], "every row was done, so no gate run repeats"
+    row = next(r for r in after.rows if r.id == "M02")
+    assert (row.miss_decision, row.note) == (MissDecision.ACCEPT, "below resolution")
+    hit = next(r for r in after.rows if r.id == "M01")
+    assert hit.miss_decision is MissDecision.NONE, "a detected mutant needs no decision"
+    assert {r.id: (r.trials, r.tokens, r.decision) for r in after.rows} == {
+        r.id: (r.trials, r.tokens, r.decision) for r in before.rows
+    }
+    on_disk = msgspec.json.decode((tmp_path / "results" / "mutants.json").read_bytes(), type=GateReport)
+    assert on_disk == after

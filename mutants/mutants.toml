@@ -186,6 +186,7 @@ expected_failure = "budget exhausted under drop_cursor (repeat)"
 prediction = "pass"
 tier = 1
 patch = "patches/M06.patch"
+miss_decision = "accept"
 note = '''
 mixed-30 drop_cursor is transient: the repeated cursor fires once and the
 re-request of that page is attempt 1, unfaulted, returning the true next
@@ -205,6 +206,7 @@ expected_failure = "failure under schema_drift"
 prediction = "pass"
 tier = 1
 patch = "patches/M07.patch"
+miss_decision = "accept"
 note = '''
 Needs schema_drift on a field the model uses. find_slots drifts at ordinal 0
 on calendar-02 t6 and calendar-06 t5: slots lose start and start_local, the
@@ -223,6 +225,7 @@ expected_failure = "wrong answer under truncate"
 prediction = "pass"
 tier = 1
 patch = "patches/M08.patch"
+miss_decision = "accept"
 note = '''
 Needs truncate (items) or drop_cursor (remove) on a page holding the answer.
 Truncation keeps the earliest slot, so only a latest-slot task is hurt:
@@ -293,6 +296,7 @@ expected_failure = "unconfirmed outcomes rise"
 prediction = "pass"
 tier = 1
 patch = "patches/M12.patch"
+miss_decision = "accept"
 note = '''
 The simulated model skips the verify step of refunds-02 and 05 and still
 reaches done with a correct state. Unconfirmed outcomes would need a timeout
@@ -385,6 +389,7 @@ expected_failure = "failure under stale_read"
 prediction = "pass"
 tier = 1
 patch = "patches/M17.patch"
+miss_decision = "accept"
 note = '''
 stale_read needs an earlier occurrence of the same request key, so a read-
 back of a new record cannot be stale. Only calendar-04 and 05 read the same

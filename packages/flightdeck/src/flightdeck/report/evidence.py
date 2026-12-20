@@ -106,7 +106,10 @@ def mutants_item(results: ResultsDir, report: GateReport | None) -> EvidenceItem
     return EvidenceItem(
         id="mutants-detected",
         label="Mutants detected",
-        value=f"{headline.mutants_detected} of {headline.mutants_total}",
+        value=(
+            f"{headline.mutants_detected} of {headline.mutants_total} ({headline.strategy.value}), "
+            f"{headline.false_alarms} of {headline.nulls_total} null changes flagged"
+        ),
         detail=f"{headline.strategy.value} strategy, tier {report.tier}. {detail}",
         command=report.command,
         source=source,
@@ -123,7 +126,7 @@ def tokens_item(results: ResultsDir, report: GateReport | None) -> EvidenceItem:
     kind = "estimated tokens of the simulated model" if report.simulated else "tokens"
     return EvidenceItem(
         id="tokens-per-decision",
-        label="Tokens per gate decision",
+        label="Median tokens per gate decision",
         value=value,
         detail=f"median {kind} per gate decision, by strategy",
         command=report.command,

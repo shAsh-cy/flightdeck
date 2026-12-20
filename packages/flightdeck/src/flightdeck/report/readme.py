@@ -47,6 +47,8 @@ def _reliability_rows(report: ReliabilityReport) -> list[str]:
         rows.append(
             f"| {_cell(model)} | {series.fault_rate:.0%} | {hat[0]} | {hat[1]} | {series.errored_trials} |"
         )
+    if rows and report.not_run:
+        rows.append("")
     rows += [
         f"- {entry.experiment}: not run. Command: `{entry.command}`. Duration: {entry.estimated_duration}."
         for entry in report.not_run

@@ -195,7 +195,8 @@ def _mutant_run(fx):
 
 def test_select_pair_picks_the_shortest_matching_pair(fx) -> None:
     base_root, cand_root = _mutant_run(fx)
-    spec = CURATED[0]
+    # The operator filter: refunds-05 fails the same way but never met the operator.
+    spec = msgspec.structs.replace(CURATED[0], operator="timeout_after_commit")
     pair = select_pair(spec, base_root, cand_root)
     assert pair == CassettePair(
         baseline=base_root / "refunds/refunds-02/mixed-30/s1-t0",

@@ -53,10 +53,11 @@ CURATED: Final[tuple[ScenarioSpec, ...]] = (
     ScenarioSpec(
         id="duplicate-refund",
         title="A retry without an idempotency key refunds twice",
-        question="What happens when a refund call times out after the server committed it?",
+        question="What happens when a refund's response is lost or garbled after the server committed it?",
         mutant="M01",
+        # Any post-commit fault: the Tier 1 run recorded the duplicate under a malformed
+        # response, not a timeout, and the narration names the fault that was met.
         expectation=Expectation.DUPLICATE_SIDE_EFFECT,
-        operator="timeout_after_commit",
     ),
     ScenarioSpec(
         id="pagination-stopped-early",
