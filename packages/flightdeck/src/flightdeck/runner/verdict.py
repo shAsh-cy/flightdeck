@@ -43,7 +43,8 @@ def checked_outcome(
 
 
 def unfinished_outcome(verdict: Verdict, reason: str, log: ExchangeLog) -> TrialOutcome:
-    """``errored`` (infrastructure) or ``diverged`` (strict replay saw a change)."""
+    """``errored`` (infrastructure), ``diverged`` (strict replay saw a change) or ``fail``
+    (the agent raised, timed out or gave no final status)."""
     outcome = TrialOutcome(
         verdict=verdict, checker_passed=False, final_status=FinalStatusValue.MISSING, error=reason
     )

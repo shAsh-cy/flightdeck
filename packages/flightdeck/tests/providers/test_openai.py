@@ -35,6 +35,7 @@ class FakeQuota:
         self.exhausted = exhausted
         self.reserved: list[int] = []
         self.settled: list[tuple[int, int, bool]] = []
+        self.closed = False
 
     def reserve(self, provider: str, model: str, estimated_tokens: int) -> Reservation:
         assert (provider, model) == ("groq", "m1")
@@ -47,6 +48,9 @@ class FakeQuota:
 
     def settle(self, reservation: Reservation, used_tokens: int, *, succeeded: bool) -> None:
         self.settled.append((reservation.id, used_tokens, succeeded))
+
+    def close(self) -> None:
+        self.closed = True
 
 
 class Sleeps:
@@ -330,11 +334,13 @@ async def test_the_key_never_reaches_a_frame_an_error_or_a_log(caplog: pytest.Lo
     assert isinstance(prov.__getattribute__("_key"), ApiKey)
 
 
-async def test_name_and_close_release_the_client() -> None:
-    prov = build(Script())
+async def test_name_and_close_release_the_client_and_the_ledger() -> None:
+    quota = FakeQuota()
+    prov = build(Script(), quota)
     assert prov.name == "groq"
     await prov.aclose()
     assert prov.__getattribute__("_client").is_closed
+    assert quota.closed
 
 
 def test_http_client_is_pooled_http2_for_https_and_ignores_the_environment() -> None:

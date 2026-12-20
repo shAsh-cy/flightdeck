@@ -180,7 +180,10 @@ class OpenAICompatibleProvider:
         raise ProviderError(f"{self._name}: no attempts left")  # pragma: no cover - _retry_delay raises first
 
     async def aclose(self) -> None:
-        await self._client.aclose()
+        try:
+            await self._client.aclose()
+        finally:
+            self._quota.close()
 
     def _headers(self, accept: str) -> dict[str, str]:
         headers = {"content-type": "application/json", "accept": accept}

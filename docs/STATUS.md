@@ -7,7 +7,7 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 <!-- GATES:BEGIN -->
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
-| check | pass | 453 | 0a9e51c | 2026-12-20 03:52 |
+| check | pass | 235 | cbc9577 | 2026-12-20 07:41 |
 | check-fast | pass | 19 | e85246f | 2026-12-19 21:07 |
 <!-- GATES:END -->
 
@@ -27,13 +27,16 @@ None measured yet; `make perf` has not run on this commit.
 
 - `.github/workflows/ci.yml` and `.github/actions/flightdeck-gate/action.yml`: run only after the owner pushes (docs/PUBLISHING.md).
 - Hosted providers (`make exp-groq`): tested against a local fake of the OpenAI-compatible API only; no hosted key is used during the build.
+- Streaming against llama-server, Groq and OpenRouter, and `flightdeck judge` with a hosted provider: tested against a local fake of the OpenAI-compatible API only.
+- The Streamable HTTP proxy: tested in process against the MCP SDK's server and client on loopback (`packages/flightdeck/tests/runner/test_http_process.py`); the e2e harness does not run it as separate processes, and no HTTP MCP server other than the SDK's has been tried.
+- The `graph` agent in a gate run, and LangGraph 1.3 (not in the local package cache).
 
-## P1 and P2 not done
+## P1 and P2
 
-- P1: the MCP Streamable HTTP transport for the proxy is not built; only stdio is proxied.
-- P1: the LangGraph subject is not built.
-- P1: streaming (SSE) on the model channel is not built. The gateway answers a request with `"stream": true` with HTTP 400, code `stream_not_supported`.
-- P1: the LLM judge labeller is not built. `flightdeck judge-agreement` (Cohen's kappa against at least 30 owner labels) and the labelling view are built; a command that produces the judge's labels with the local model is not.
+- P1 built: the MCP Streamable HTTP transport for the proxy (`flightdeck proxy --upstream URL`, docs/ADR/0016-streamable-http-proxy.md). Not supported: a standalone GET event stream (405; server messages outside a request are not relayed), resumption (`Last-Event-ID`), SSE event types other than `message`, and servers that need `Authorization` or cookies, which are not forwarded.
+- P1 built: the LangGraph subject, the `graph` agent (`flightdeck_subjects.agents.graph`, extra `flightdeck-subjects[langgraph]`, LangGraph 1.2.25 per the ADR 0001 addendum), one StateGraph per tool server over the loop agent's channels. One task per server records and strictly replays through Flightdeck with zero model tokens and tool forwards. `flightdeck record` and `replay` have no `--agent` option; the graph agent is reached through `gate --baseline/--candidate`.
+- P1 built: streaming (SSE) on the model channel. `"stream": true` works in record, strict replay and replay-then-live with the simulated model and OpenAI-compatible providers. The whole stream is received before the agent gets its first event (docs/ADR/0015-streamed-model-responses.md). No fault operator cuts a stream mid-event or drops the connection after the last chunk; adding one changes the fault-plan contract.
+- P1 built: the judge labeller. `flightdeck judge` labels the labelling set pass or fail with a model (default `local`, prompt `judge-v1`, temperature 0, fixed seed) into a judge file that `judge-agreement --judge` reads; the owner-label readers refuse a judge file (docs/ADR/0014-judge-file.md). Exercised on 3 trajectories of `cassettes/sim` with the local model, 208.7 to 242.9 s per call. The 100-trajectory judge run and E7 are not run: E7 waits for the owner's labels.
 - P2: forking a trajectory at a step from the UI is not built.
 
 ## Known issues
@@ -42,8 +45,8 @@ None measured yet; `make perf` has not run on this commit.
 - Logs are not redacted. The gate worker and `flightdeck proxy` write warnings and errors to stderr with exception text that has not passed through the redactor; cassettes, results and site data are redacted and scanned. Low: the subjects carry no secrets, and the logs are not committed.
 - `flightdeck.toml` is trusted input. A change to it can add upstream hosts to the allow-list or point `api_key_env` at another variable; review it like code (docs/THREAT_MODEL.md).
 - Known redaction misses, found by the security review: a 48-character hex string, a secret split by dots into short segments, and an `sk-` key shorter than the pattern requires. The corpus is synthetic and carries none.
+- In strict replay the Streamable HTTP proxy answers a notification or an unknown message with 202, because the upstream's own answer to those is relayed when recording but not recorded.
 - In replay-then-live the shadow run of the replayed prefix sends the redacted request bytes to the live tool server, not the agent's original bytes. The subjects' tool requests contain nothing redaction changes (docs/ADR/0003-execution-modes.md, addendum). Shadow mismatches are counted per trial and logged, and are not yet part of `TrialResult`.
-- An agent that exits without declaring a final status is scored errored (excluded) instead of fail. The `loop` agents always return a final status, so gate runs on the subjects are unaffected; an external agent in process mode is.
 - Statistics, low: the task-level bootstrap for pass^k undercovers with only 24 tasks, so its 95% intervals are somewhat narrower than nominal; the gate's sampling within a round is without replacement, which the error bounds treat as with replacement (docs/ADR/0012-gate-tests.md, addendum of 2026-12-20); and the Monte Carlo draws up to 400 pairs where the default corpus has 384 keys.
 - Fixed during integration, recorded here because earlier runs were affected: worker state folders were shared between processes on one machine (fixed in 2844e9b), and the trial bound was a fixed 600 s, too short for the local model on this CPU (now `trial_timeout_s` per provider).
 

@@ -1,8 +1,45 @@
 # Flightdeck
 
-Flightdeck is a regression gate for tool-using LLM agents. It sits between an agent and both of its dependencies, the model API and its MCP tools, records and replays whole trajectories, injects seeded faults on both channels, and tells you whether a candidate version of an agent regressed against a baseline, with stated error rates and token cost.
+Flightdeck is a regression gate for tool-using LLM agents. It sits between an agent and both of its dependencies, the model API (OpenAI-compatible HTTP) and its MCP tool servers, records whole trajectories across both channels into one hash chain, replays them, injects seeded faults on either channel, and decides whether a candidate version of an agent regressed against a baseline: pass, regression or inconclusive, with stated error rates and a stated token cost.
 
-Status: under construction. See `docs/STATUS.md`.
+It works without changes to the agent: the agent is pointed at Flightdeck's model URL and its MCP server command (stdio) or URL (Streamable HTTP) is wrapped by `flightdeck proxy`. The test subjects include the same agent written two ways, a hand-written loop (`loop`) and LangGraph graphs (`graph`, optional extra `flightdeck-subjects[langgraph]`), and Flightdeck intercepts both.
+
+## What it claims
+
+Record and replay, fault injection, pass^k and sequential testing all exist elsewhere (`docs/PRIOR_ART.md`). Flightdeck claims three properties, each measured in this repository:
+
+| Claim | Evidence |
+|---|---|
+| C1. Replay is sound and free: an unchanged agent replays every recorded trajectory exactly, with no model tokens and no tool calls reaching a server, and replay never answers a changed request. | `results/replay-fidelity.json` (E1) |
+| C2. The gate has teeth at a stated cost: on injected regressions and null changes it reaches the right decision, and the sequential strategies spend fewer trials than a fixed sample. | `results/mutants.json` (E2), `docs/MUTANTS.md`, `results/stats-validation.json` (E3) |
+| C3. Reliability is reported honestly: pass^k with intervals, per fault class, with simulated data labelled as such and experiments that were not run shown as not run. | `site/data/reliability.json` (E4), `docs/EXPERIMENTS.md` |
+
+The experiments were pre-registered in `docs/EXPERIMENTS.md` before any result existed. `docs/STATUS.md` lists what was run, what was not, and every missed target. `docs/WRONG.md` lists what turned out to be wrong during the build.
+
+## Quickstart
+
+These need no API key and spend no tokens. They use the committed corpus of 744 trajectories recorded with a deterministic simulated model.
+
+```
+git clone <this repository> flightdeck && cd flightdeck
+make setup                                                       # uv sync and npm ci
+uv run flightdeck replay --corpus sim --all --json               # C1: replay every trajectory
+uv run flightdeck gate --baseline loop --candidate loop --json   # an unchanged agent passes by replay
+make stats-validate                                              # E3: the gate's error rates, Monte Carlo
+make ui-build && uv run flightdeck ui                            # the site on http://127.0.0.1:8000
+```
+
+`uv run flightdeck doctor` checks the optional tools (the local model server, Playwright) and prints the command to install anything missing.
+
+## How it works
+
+**Channels.** The model channel is OpenAI-compatible Chat Completions, streamed (server-sent events) or not; a stream is recorded and replayed byte for byte and redacted across chunks. The tool channel is MCP in both protocol eras (2025-11-25 with its session, 2026-07-28 stateless) over stdio or Streamable HTTP; frames the proxy does not understand are forwarded unchanged and recorded.
+
+**Replay.** Every exchange on either channel gets a request key: sha256 over the channel and the request after declared normalisation (JSON-RPC ids, volatile headers and the like are dropped; each rule has a reason in `cassette/normalise.py`). A trajectory is a chain of step records, each hashing the one before it, so the last hash names the whole trajectory. Strict replay answers a request only from the step with the same channel, key, occurrence, frame kind and virtual time; anything else is a divergence with a structured diff. It never falls back to a nearest match. Secrets are redacted before anything is hashed or written, and the corpus is scanned before it is committed.
+
+**Faults.** A fault plan (`faultplans/*.toml`) names operators on each channel: timeouts before and after the server commits, rate limits with Retry-After, server errors, malformed and truncated results, dropped cursors, schema drift, stale reads, latency, and model-side timeouts, errors and broken tool calls. Whether a call is faulted is a pure function of the plan, the seed, the trial and the call's position among calls to the same target, so a baseline and a candidate face the same faults at the same logical calls even when one of them makes extra calls elsewhere (`docs/ADR/0004-fault-coordinates.md`).
+
+**The gate.** Baseline and candidate trials are paired by key (task, fault plan, seed, trial). Two sequential probability ratio tests run on the pairs: one on discordant pairs detects a regression, one on the rate of regression pairs lets an unchanged candidate pass. Keys are drawn in seeded random rounds and no pass is allowed before every task under every gate fault plan has been seen once. A duplicate side effect or a false confirmation that the baseline did not show is a regression at once. Running out of budget is inconclusive, never pass. With impact selection, the gate first replays the candidate against every recorded baseline trajectory; tasks that replay exactly cost nothing. The error bounds and why they hold are in `docs/ADR/0012-gate-tests.md`, and `make stats-validate` measures them.
 
 ## Results
 
@@ -10,6 +47,19 @@ Status: under construction. See `docs/STATUS.md`.
 No results yet. `flightdeck report --readme` writes this section.
 <!-- RESULTS:END -->
 
+## Limitations
+
+- The committed results use a simulated model. It is deterministic and reacts to error envelopes, but it does not read prompts for meaning, so prompt-level changes (M09, M10) can be measured only with a real model. Numbers from it are labelled "simulated model, not a measurement of any LLM".
+- The gate resolves an average drop in success of 0.2 across the corpus. A change that breaks a few tasks under rare faults can pass; `docs/MUTANTS.md` shows which injected regressions fall under that.
+- Replay is exact. Any change to what an agent sends, including whitespace in a prompt, makes the recorded trajectory unusable for that task and the gate runs live trials instead.
+- Process mode (`flightdeck gateway` and `flightdeck proxy`) and the in-process harness record identical trajectories without faults, but not under faults that take time; see `docs/ADR/0003-execution-modes.md`.
+- Streamed model responses are held whole: the agent gets the first event only after the upstream sent the last one (`docs/ADR/0015-streamed-model-responses.md`). The Streamable HTTP proxy does not relay a standalone GET event stream and does not forward `Authorization` or cookies (`docs/ADR/0016-streamable-http-proxy.md`).
+- CI on macOS and Windows and the GitHub Action have not run yet (`docs/PUBLISHING.md`).
+
+## Documentation
+
+`docs/DESIGN.md` (architecture and invariants), `docs/CLI.md`, `docs/FAULTS.md`, `docs/SUBJECTS.md` (the tool servers, the agent and the tasks), `docs/EXPERIMENTS.md`, `docs/MUTANTS.md`, `docs/PERF.md`, `docs/THREAT_MODEL.md`, `docs/PRIOR_ART.md`, `docs/ADR/`.
+
 ## Licence
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0. See `LICENSE` and `docs/ADR/0005-licence.md`.

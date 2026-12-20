@@ -265,6 +265,10 @@ class QuotaLedger(Protocol):
         """Record what the request really cost. Failed attempts count too."""
         ...
 
+    def close(self) -> None:
+        """Release the ledger's storage. The provider that owns the ledger calls it once."""
+        ...
+
 
 # ---------------------------------------------------------------- subjects, seen structurally
 

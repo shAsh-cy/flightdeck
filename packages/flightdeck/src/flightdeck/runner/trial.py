@@ -453,12 +453,18 @@ class TrialRunner:
     ) -> TrialResult:
         unfinished = self._failure_reason(trial, failure)
         if unfinished is not None or final is None:
-            verdict, reason = unfinished or (Verdict.ERRORED, "the agent returned no final status")
+            verdict, reason = unfinished or (Verdict.FAIL, "the agent returned no final status")
             return self._result(trial, unfinished_outcome(verdict, reason, trial.log), "", None)
-        if trial.reader is not None and not trial.branch.live:
-            # Replay-then-live never missed: every request was answered from the baseline
-            # trajectory and the tool server ran none, so the recorded outcome is the
-            # outcome and there is no branch to write.
+        if (
+            trial.reader is not None
+            and not trial.branch.live
+            and replay_mismatch(trial.log, trial.reader, final) is None
+        ):
+            # Replay-then-live never missed and the agent made every recorded exchange
+            # and ended with the recorded final status: the recording is the trajectory,
+            # so its outcome is the outcome and there is no branch to write. An agent
+            # that stopped early or ended differently is scored below on the live
+            # state, which the shadow run of the served prefix left (I2).
             recorded = trial.reader.manifest
             outcome = with_counts(recorded.outcome, trial.log)
             return self._result(trial, outcome, recorded.trajectory_hash, _relative(trial.spec.ref))

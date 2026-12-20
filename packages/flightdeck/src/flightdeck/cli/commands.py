@@ -498,13 +498,14 @@ def judge(args: argparse.Namespace) -> ExitCode:
     items = judge_items(cassette_dirs(paths.cassettes / str(args.corpus)), int(args.limit))
     if not items:
         raise ConfigError(f"corpus {args.corpus!r} has no recorded trajectories")
-    chosen, provider = compose.judge_provider(config, paths, str(args.provider), args.model)
+    chosen = compose.judge_config(config, str(args.provider), args.model)
     settings = judge_settings(str(args.provider), chosen, str(args.corpus))
     done = resume_entries(read_judge_file(out) if out.exists() else None, settings)
     pending = to_judge(items, done)
     _judge_estimate(args, paths, chosen, len(pending))
+    # Built last: JudgeRun.run closes it, so nothing that can fail may come between.
     run = JudgeRun(
-        provider=provider,
+        provider=compose.hosted_provider(config, paths, str(args.provider), chosen),
         settings=settings,
         timer=time.perf_counter,  # the CLI is the process boundary that may read a clock
         save=lambda judged: compose.write_json(out, msgspec.to_builtins(judged)),

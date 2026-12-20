@@ -47,3 +47,8 @@ Decision: shadow execution (`runner/shadow.py`). In replay-then-live, every tool
 - A live answer to a step recorded without faults is compared, after redaction, with the recorded response. A difference does not fail the trial; it is counted in `TrialIncidents.shadow_mismatches` and logged as a warning by `flightdeck.runner.shadow`. Over the committed corpus (four tasks, two trials, `clean` and `mixed-30`) the count is 0 (`tests/runner/test_real_branches.py`).
 - Strict replay is unchanged: its upstream refuses requests and it has no shadow stage, so it runs nothing on a tool server (C1).
 - The shadow request carries the redacted request bytes the stages see, not the agent's original bytes. Tool requests of the subjects contain nothing the rules redact; an agent that sends a secret to a tool would have the redacted form executed in the prefix.
+
+## Addendum, 2026-12-20: a trial that never misses but ends early
+
+A replay-then-live trial that never misses takes the recorded outcome only when the agent made every recorded exchange, in order, and ended with the recorded final status: the same check strict replay applies (`replay_mismatch`). Before this, a candidate that stopped before the end of the recording (a lower call limit, giving up instead of retrying) never went live and was scored with the baseline's outcome. Now such a trial is scored like a branch: the checker reads the live tool server's state, which the shadow run of the served prefix left, and the trial's own final status is used. No model or tool request is forwarded, so it costs no tokens. Strict replay is unchanged: there the same case is a divergence.
+

@@ -148,7 +148,7 @@ async def test_finish_is_answered_once_and_then_repeated(rig: Rig) -> None:
     first = await rig.host.finish(trial.token, None)
     assert first is not None
     payload = json.loads(first)
-    assert payload["verdict"] == "errored"
+    assert payload["verdict"] == "fail"
     assert payload["outcome"]["error"] == "the agent declared no final status"
     assert await rig.host.finish(trial.token, None) == first
     # A concluded trajectory no longer routes.

@@ -271,6 +271,9 @@ class FakeQuota:
     def settle(self, reservation: Reservation, used_tokens: int, *, succeeded: bool) -> None:
         del reservation, used_tokens, succeeded
 
+    def close(self) -> None:
+        pass
+
 
 class FakeServer:
     """An OpenAI-compatible chat completions endpoint: answers by the task line of the prompt."""

@@ -180,3 +180,23 @@ async def test_shadow_execution_reproduces_the_committed_corpus(
     assert [r.getMessage() for r in caplog.records] == []
     scratch = tmp_path / "scratch"
     assert not scratch.exists() or not any(scratch.iterdir()), "nothing branched, nothing written"
+
+
+@pytest.mark.slow
+async def test_a_candidate_that_stops_early_is_scored_not_given_the_recorded_outcome(
+    asm: compose.Assembly, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every request the candidate makes matches the recording, so replay-then-live never
+    # goes live; but it stops at its model call limit before the recording ends. The
+    # recorded pass must not be its outcome (I2): it is scored on the live state.
+    recorded = await asm.harness.run_one(asm.factory.spec("run-1", KEY, Mode.RECORD))
+    assert recorded.outcome.verdict is Verdict.PASS
+    calls = sum(1 for s in asm.cassettes.reader(asm.factory.ref(KEY)).steps() if s.channel == "model")
+    assert calls > 2, "refunds-01 needs more model calls than the candidate's limit"
+    monkeypatch.setattr("flightdeck_subjects.suite.MAX_MODEL_CALLS", 2)
+    stopped = await asm.harness.run_one(asm.factory.spec("run-2", KEY, Mode.REPLAY_THEN_LIVE))
+    assert (stopped.model_forwards, stopped.tool_forwards, stopped.live_tokens) == (0, 0, 0)
+    assert stopped.outcome.verdict is Verdict.FAIL, stopped.outcome
+    assert stopped.outcome.final_status.value == "missing"
+    assert not stopped.outcome.checker_passed
+    assert stopped.trajectory_hash != recorded.trajectory_hash

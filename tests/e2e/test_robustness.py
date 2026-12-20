@@ -106,7 +106,7 @@ def test_an_agent_killed_mid_trajectory_leaves_the_gateway_serving_and_no_casset
     assert not (gateway.cassette / "frames.jsonl").exists()
     result = gateway.finish(None)
     assert (result["verdict"], result["outcome"]["error"]) == (
-        "errored",
+        "fail",
         "the agent declared no final status",
     )
     assert result["cassette"] is None

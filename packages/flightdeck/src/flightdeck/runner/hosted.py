@@ -286,7 +286,7 @@ class ProcessHost:
     def _live_result(self, trial: HostedTrial, final: FinalStatusLike | None) -> TrialResult:
         unfinished = self._failure_reason(trial)
         if unfinished is None and final is None:
-            unfinished = (Verdict.ERRORED, "the agent declared no final status")
+            unfinished = (Verdict.FAIL, "the agent declared no final status")
         if unfinished is not None or final is None or trial.writer is None:
             return self._unfinished(trial, unfinished or (Verdict.ERRORED, "no cassette writer"))
         spec, task = trial.spec, self.task(trial.spec.task)

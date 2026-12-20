@@ -457,14 +457,12 @@ def hosted_provider(config: Config, paths: Paths, name: str, chosen: ProviderCon
     )
 
 
-def judge_provider(
-    config: Config, paths: Paths, name: str, model: str | None
-) -> tuple[ProviderConfig, Provider]:
-    """The provider the judge asks. The simulated model does not read text, so it cannot judge."""
+def judge_config(config: Config, name: str, model: str | None) -> ProviderConfig:
+    """The settings of the provider the judge asks. The simulated model does not read text."""
     chosen = provider_config(config, name, model)
     if chosen.kind == "simulated":
         raise ConfigError(f"provider {name!r} is simulated and cannot judge text; use a model provider")
-    return chosen, hosted_provider(config, paths, name, chosen)
+    return chosen
 
 
 # ---------------------------------------------------------------- fault plans
