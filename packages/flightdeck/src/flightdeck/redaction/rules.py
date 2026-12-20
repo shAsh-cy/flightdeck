@@ -127,6 +127,14 @@ by entropy. Random base64 with ``/`` nearly always mixes case inside a segment
 (the probability that 40 random base64 characters contain no upper-case letter
 is about 1e-9), so keys such as cloud secret keys are still judged whole."""
 
+IDENTIFIER_WORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-z]+|[A-Z][a-z]*|[A-Z]+|[0-9a-f]{1,16}")
+"""One word of a snake_case or kebab-case identifier: letters in one case, or a short
+hex id. A token with ``_`` or ``-`` whose words all look like this
+(``flightdeck_replay_in_process``, ``sim-branches-loop-139bae4d5778``) is judged word
+by word, like a path. Random keys mix case, or letters beyond f with digits, inside a
+word (a random six-character base-36 word is all hex with probability about 0.008),
+so keys with separators are still judged whole."""
+
 UUID_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )

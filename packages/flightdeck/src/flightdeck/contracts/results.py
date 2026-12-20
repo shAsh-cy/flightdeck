@@ -251,8 +251,9 @@ class HeatCell(msgspec.Struct, frozen=True, kw_only=True):
     simulated: bool
     success: Interval
     """Success rate under this fault class, Wilson interval."""
-    retention: Interval
-    """Success under the fault divided by clean success, bootstrap interval."""
+    retention: Interval | None
+    """Success under the fault divided by clean success, bootstrap interval. None when
+    clean success on these tasks is 0, where the ratio is undefined."""
     n_trials: int
 
 

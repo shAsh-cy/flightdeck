@@ -75,7 +75,9 @@ class PassKFn(Protocol):
 class RetentionFn(Protocol):
     """Success under a fault divided by clean success; both count lists are in the same task order."""
 
-    def __call__(self, fault: Counts, clean: Counts) -> IntervalLike: ...
+    def __call__(self, fault: Counts, clean: Counts, fault_class: str) -> IntervalLike | None:
+        """None when clean success is 0 and the ratio is undefined."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,9 +196,14 @@ def _heat_cell(
         model=who.model,
         simulated=who.simulated,
         success=interval(stats.wilson(passes, trials)),
-        retention=interval(stats.retention([counts[t] for t in shared], [clean[t] for t in shared])),
+        retention=_retention(stats, label, [counts[t] for t in shared], [clean[t] for t in shared]),
         n_trials=trials,
     )
+
+
+def _retention(stats: StatsFns, label: str, fault: Counts, clean: Counts) -> Interval | None:
+    value = stats.retention(fault, clean, label)
+    return None if value is None else interval(value)
 
 
 @dataclass(slots=True)

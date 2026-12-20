@@ -344,7 +344,14 @@
           "type": "integer"
         },
         "retention": {
-          "$ref": "#/$defs/Interval"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "simulated": {
           "type": "boolean"

@@ -14,6 +14,7 @@ from flightdeck.redaction.rules import (
     ENTROPY_RULE_NAME,
     EXEMPT_HEX_LENGTHS,
     HEX_PATTERN,
+    IDENTIFIER_WORD_PATTERN,
     KNOWN_FORMATS,
     PATH_SEGMENT_PATTERN,
     TOKEN_CHARS,
@@ -26,6 +27,7 @@ __all__ = ["SecretMatch", "SecretMatcher", "decode_text", "shannon_entropy"]
 _COMPILED: Final[tuple[tuple[SecretRule, re.Pattern[str]], ...]] = tuple(
     (rule, re.compile(rule.pattern, re.IGNORECASE if rule.ignore_case else 0)) for rule in KNOWN_FORMATS
 )
+_IDENTIFIER_SEPARATORS: Final[re.Pattern[str]] = re.compile(r"[_-]+")
 _MASK: Final[str] = "\x00"
 """Stands in for an already matched secret while looking for entropy tokens, so
 offsets are kept and a token never spans a known secret. Not a token character."""
@@ -130,6 +132,10 @@ class SecretMatcher:
             segments = token.split("/")
             if all(PATH_SEGMENT_PATTERN.fullmatch(segment) for segment in segments):
                 return any(self._is_random(segment) for segment in segments)
+        elif "_" in token or "-" in token:
+            words = [word for word in _IDENTIFIER_SEPARATORS.split(token) if word]
+            if words and all(IDENTIFIER_WORD_PATTERN.fullmatch(word) for word in words):
+                return any(self._is_random(word) for word in words)
         return self._is_random(token)
 
     def _is_random(self, token: str) -> bool:

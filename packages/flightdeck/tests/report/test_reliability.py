@@ -40,8 +40,10 @@ class FakeStats:
         self.calls.append(("at", list(counts), k))
         return Iv(1.0, 1.0, 1.0)
 
-    def retention(self, fault, clean) -> Iv:
+    def retention(self, fault, clean, fault_class) -> Iv | None:
         self.calls.append(("retention", list(fault), list(clean)))
+        if all(c[0] == 0 for c in clean):
+            return None
         return Iv(0.5, 0.25, 0.75)
 
     def fns(self) -> StatsFns:

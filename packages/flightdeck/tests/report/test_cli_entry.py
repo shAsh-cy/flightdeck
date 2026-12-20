@@ -31,7 +31,7 @@ def fake_stats() -> StatsFns:
         wilson=lambda s, n: one,
         pass_hat_k=lambda c, k: one,
         pass_at_k=lambda c, k: one,
-        retention=lambda f, c: one,
+        retention=lambda f, c, label: one,
     )
 
 

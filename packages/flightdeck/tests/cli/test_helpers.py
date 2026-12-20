@@ -195,6 +195,9 @@ def test_doctor_on_a_bare_machine_prints_every_fix(tmp_path: Path) -> None:
     ]
     assert all(f.fix for f in findings)
     assert "releases/download/b13525/" in check_llama_server(probe).fix
+    # The Ubuntu CPU build is published as a tarball only (docs/ADR/0001-versions.md).
+    assert "llama-b13525-bin-ubuntu-x64.tar.gz" in check_llama_server(probe).fix
+    assert "tar -xzf" in check_llama_server(probe).fix
     assert "Qwen3.5-4B-Q4_K_M.gguf" in check_model(probe).fix
 
 
@@ -374,3 +377,26 @@ def test_results_json_is_sorted_and_atomic(tmp_path: Path) -> None:
     compose.write_json(out, {"b": 1, "a": [1, 2]})
     assert out.read_text() == '{\n  "a": [\n    1,\n    2\n  ],\n  "b": 1\n}\n'
     assert sorted(p.name for p in out.parent.iterdir()) == ["x.json"]
+
+
+def test_retention_is_undefined_when_clean_success_is_zero() -> None:
+    paired = compose.PairedRetention(seed=1)
+    assert paired([(1, 4)], [(0, 4)], "tool-timeout") is None
+    defined = paired([(2, 4)], [(4, 4)], "tool-timeout")
+    assert defined is not None
+    assert 0.0 <= defined.lo <= defined.estimate <= defined.hi
+
+
+def test_each_process_gets_its_own_worker_state_folder(tmp_path: Path) -> None:
+    """Two processes sharing worker state files corrupted each other's tool servers."""
+    paths = compose.Paths.of(Config(), tmp_path / "flightdeck.toml")
+    first, second = compose.worker_root(paths), compose.worker_root(paths)
+    assert first != second
+    assert first.parent == second.parent == paths.workers
+    assert first.is_dir()
+    assert second.is_dir()
+
+
+def test_the_trial_bound_comes_from_the_provider() -> None:
+    assert ProviderConfig(kind="simulated", model="m").trial_timeout_s == 600.0
+    assert ProviderConfig(kind="openai", model="m", trial_timeout_s=7200).trial_timeout_s == 7200

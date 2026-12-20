@@ -64,7 +64,7 @@ def fake_stats() -> StatsFns:
         wilson=lambda s, n: Iv(s / n, 0.0, 1.0),
         pass_hat_k=lambda counts, k: Iv(0.123456789, 0.1, 0.2),
         pass_at_k=lambda counts, k: Iv(0.9, 0.8, 1.0),
-        retention=lambda f, c: Iv(0.5, 0.4, 0.6),
+        retention=lambda f, c, label: Iv(0.5, 0.4, 0.6),
     )
 
 

@@ -373,7 +373,7 @@ export interface HeatCell {
   fault_class: string;
   model: string;
   n_trials: number;
-  retention: Interval;
+  retention: Interval | null;
   simulated: boolean;
   success: Interval;
 }

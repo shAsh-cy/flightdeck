@@ -39,7 +39,10 @@ class RunningGateway:
 def _bind(host: str, port: int) -> socket.socket:
     """Bind the listening socket here rather than in uvicorn, which exits the process
     when it cannot bind; this way a busy port is an ordinary error."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # IPPROTO_TCP explicitly: asyncio sets TCP_NODELAY on accepted connections only
+    # when the socket's proto says TCP. Without it Nagle's algorithm and delayed ACKs
+    # added about 40 ms to every small response (measured in docs/PERF.md).
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         sock.bind((host, port))

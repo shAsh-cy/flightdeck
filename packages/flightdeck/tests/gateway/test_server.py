@@ -60,3 +60,16 @@ async def test_server_that_stops_during_startup_is_an_infrastructure_error(
     monkeypatch.setattr(uvicorn.Server, "serve", stop_at_once)
     with pytest.raises(InfrastructureError, match="stopped during startup"):
         await serve_gateway(create_gateway_app(registry), 0)
+
+
+def test_the_listening_socket_is_tcp_so_responses_are_not_delayed() -> None:
+    """asyncio sets TCP_NODELAY only on sockets whose proto is IPPROTO_TCP."""
+    import socket
+
+    from flightdeck.gateway.server import _bind
+
+    sock = _bind("127.0.0.1", 0)
+    try:
+        assert sock.proto == socket.IPPROTO_TCP
+    finally:
+        sock.close()

@@ -8,13 +8,16 @@ table to reconcile when packages change. Every factory here is small on purpose.
 from __future__ import annotations
 
 import asyncio
+import atexit
 import importlib
 import importlib.metadata
 import importlib.util
 import json
 import logging
 import os
+import shutil
 import subprocess
+import tempfile
 import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -91,10 +94,11 @@ from flightdeck.runner.ports import (
     TrialCoordinates,
 )
 from flightdeck.runner.registry import TrialRegistry
-from flightdeck.runner.store import NewRun, RunKind, RunRow, SqliteRunStore
+from flightdeck.runner.store import NewRun, RunKind, RunRow, RunState, SqliteRunStore, StoredTrial
 from flightdeck.runner.toolside import ToolSideParts, tool_sessions
 from flightdeck.runner.trial import ManifestInfo, TrialRunner, era_of
 from flightdeck.session import FileDraftSpool, TrajectorySession
+from flightdeck.stats.errors import ZeroCleanSuccessError
 from flightdeck.stats.intervals import wilson
 from flightdeck.stats.passk import pass_at_k_estimator, pass_hat_k_estimator
 from flightdeck.stats.retention import RetentionCount, retention
@@ -467,8 +471,9 @@ class Assembly:
 
     def runner_for(self, suite: Suite) -> TrialRunner:
         """Another suite (a candidate's code) on the same parts and pool."""
+        current = self.harness.runner
         return TrialRunner(
-            self.harness.runner.parts, suite, self.cassettes, self.harness.runner.manifest_info
+            current.parts, suite, self.cassettes, current.manifest_info, timeout_s=current.timeout_s
         )
 
 
@@ -502,6 +507,19 @@ def overridden(chosen: ProviderConfig, overrides: Mapping[str, OverrideValue]) -
         raise ConfigError(f"invalid provider overrides: {exc}") from exc
 
 
+def worker_root(paths: Paths) -> Path:
+    """A folder for this process's worker state, removed when the process exits.
+
+    Tool servers keep their state in SQLite files under it. A shared folder let two
+    Flightdeck processes on one machine (a gate and a mutant run) open the same files,
+    which corrupted both runs' trials.
+    """
+    paths.workers.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix=f"p{os.getpid()}-", dir=paths.workers))
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
+    return root
+
+
 def assemble(request: Request, cassettes: CassetteStore | None = None) -> Assembly:
     """Everything a trial-running command needs. ``cassettes`` replaces the store chosen
     by the request (the mutant worker routes candidate recordings elsewhere)."""
@@ -515,8 +533,8 @@ def assemble(request: Request, cassettes: CassetteStore | None = None) -> Assemb
     if cassettes is None:
         root = paths.experiment_cassettes if request.local_cassettes else paths.cassettes
         cassettes = cassette_store(root)
-    runner = TrialRunner(parts, suite, cassettes, manifest_info())
-    harness = Harness(runner, make_workers(request.workers, paths.workers, suite), chosen.concurrency)
+    runner = TrialRunner(parts, suite, cassettes, manifest_info(), timeout_s=chosen.trial_timeout_s)
+    harness = Harness(runner, make_workers(request.workers, worker_root(paths), suite), chosen.concurrency)
     tasks: dict[str, TaskLike] = {task.id: task for task in suite.tasks()}
     factory = SpecFactory(
         tasks=tasks,
@@ -623,19 +641,23 @@ def results_commit(repo: Path, results: Path) -> str:
 class PairedRetention:
     """report.reliability.RetentionFn over flightdeck.stats.retention.
 
-    The function is not told the fault class, so every heat cell draws its bootstrap
-    from one stream; each cell's interval is still valid on its own."""
+    The fault class keys the bootstrap stream, so cells resample independently."""
 
     seed: int
 
-    def __call__(self, fault: Sequence[tuple[int, int]], clean: Sequence[tuple[int, int]]) -> IntervalLike:
+    def __call__(
+        self, fault: Sequence[tuple[int, int]], clean: Sequence[tuple[int, int]], fault_class: str
+    ) -> IntervalLike | None:
         counts = [
             RetentionCount(
                 task=f"task-{i}", clean_passes=c[0], clean_trials=c[1], fault_passes=f[0], fault_trials=f[1]
             )
             for i, (f, c) in enumerate(zip(fault, clean, strict=True))
         ]
-        return retention(counts, fault_class="heatmap", seed=self.seed).interval
+        try:
+            return retention(counts, fault_class=fault_class, seed=self.seed).interval
+        except ZeroCleanSuccessError:
+            return None
 
 
 def report_stats(seed: int) -> StatsFns:
@@ -892,6 +914,53 @@ def baseline_run(store: SqliteRunStore, corpus: str) -> RunRow:
     if not runs:
         raise ConfigError(f"no baseline run of corpus {corpus!r} in the run store; run make corpus")
     return max(runs, key=lambda r: r.seq)
+
+
+def ensure_baseline(config: Config, config_path: Path, corpus: str = BASELINE_CORPUS) -> RunRow:
+    """The baseline run of ``corpus``, rebuilt from its committed cassette manifests when
+    the machine-local run store has none (a fresh clone).
+
+    Every manifest carries the trial's key, agent, outcome and trajectory hash, which is
+    all the gate reads from a baseline run, so nothing needs to be recorded again.
+    Called once in the parent process, before any worker starts.
+    """
+    paths = Paths.of(config, config_path)
+    paths.local.mkdir(parents=True, exist_ok=True)
+    with SqliteRunStore(paths.run_store) as store:
+        try:
+            return baseline_run(store, corpus)
+        except ConfigError:
+            return _import_baseline(store, cassette_store(paths.cassettes), corpus, config.project.suite)
+
+
+def _import_baseline(store: SqliteRunStore, cassettes: CassetteStore, corpus: str, suite: str) -> RunRow:
+    manifests = [(ref, cassettes.reader(ref).manifest) for ref in cassettes.refs(corpus)]
+    if not manifests:
+        raise ConfigError(f"no recorded trajectories in corpus {corpus!r}; run make corpus")
+    first = manifests[0][1]
+    run = store.create_run(
+        NewRun(
+            suite=suite,
+            kind=RunKind.RECORD,
+            agent=first.agent,
+            model=first.model,
+            provider=first.provider,
+            simulated=first.simulated,
+            config={"command": "record", "corpus": corpus, "scope": "all", "source": "manifests"},
+        )
+    )
+    with store.transaction():
+        for ref, m in manifests:
+            key = TrialKey(task=m.task, fault_plan=m.fault_plan, seed=m.seed, trial=m.trial)
+            store.record_trial(
+                StoredTrial(
+                    run_id=run.run_id, key=key, agent=m.agent, outcome=m.outcome,
+                    trajectory_hash=m.trajectory_hash, cassette=f"{corpus}/{ref.path()}",
+                )
+            )  # fmt: skip
+        store.mark_baseline(run.run_id)
+        store.set_status(run.run_id, RunState.COMPLETE)
+    return store.run(run.run_id)
 
 
 def candidate_identity(code: str, overrides: Mapping[str, object]) -> str:

@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import types
+from pathlib import Path
 
 import msgspec
 import pytest
@@ -166,10 +167,17 @@ def test_gate_and_report_delegate_with_their_deps(project: Project, capsys: Capt
     assert report_deps.results.label == "results"
 
 
-def test_gate_mutants_calibrates_then_delegates_and_summarises(project: Project, capsys: Capture) -> None:
+def test_gate_mutants_calibrates_then_delegates_and_summarises(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The baseline import has its own tests (test_baseline_import.py); this fake
+    # project has no recorded corpus to import.
+    ensured: list[Path] = []
+    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path: ensured.append(path))
     code = main(project.argv("gate", "--mutants", "--tier", "1", "--json"))
     captured = capsys.readouterr()
     assert code == ExitCode.OK
+    assert len(ensured) == 1, "the baseline is ensured once, before any worker starts"
     summary = json.loads(captured.out)
     assert (summary["results"], summary["rows"], summary["tier"]) == ("results/mutants.json", 0, 1)
     assert "calibrating" in captured.err

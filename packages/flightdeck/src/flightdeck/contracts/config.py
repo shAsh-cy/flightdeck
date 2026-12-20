@@ -39,6 +39,10 @@ class ProviderConfig(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_f
     """Path to a chmod 600 file outside the repository holding the key."""
     concurrency: PositiveInt = 1
     timeout_s: Annotated[float, msgspec.Meta(gt=0)] = 120.0
+    """Bound on one HTTP request to the provider."""
+    trial_timeout_s: Annotated[float, msgspec.Meta(gt=0)] = 600.0
+    """Wall-clock bound on one whole trial; a trial that reaches it is ``errored``. Raise it
+    for slow local models: a 12-call task at 50 s per call needs more than 600 s."""
     limits: Limits = Limits()
     competence: Annotated[float, msgspec.Meta(ge=0.0, le=1.0)] = 0.9
     """simulated only: probability of the correct action at each decision."""

@@ -181,7 +181,7 @@ async def test_gate_executor_replays_runs_and_recalls(make_world: Callable[..., 
     fresh = await executor.run("loop@base", missing)
     assert fresh.tokens == 24
     assert not world.cassettes.exists(world.factory.ref(missing)), "the baseline corpus is never written"
-    assert "sim.branches/loop-base/beta/beta-01/clean/s5-t0" in world.cassettes.saved
+    assert "sim-branches-loop-base/beta/beta-01/clean/s5-t0" in world.cassettes.saved
     assert len(world.store.trials(gate_run)) == 2
 
     recalled = executor.recorded("chatty@cand", KEY)

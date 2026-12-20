@@ -69,8 +69,9 @@ logger = logging.getLogger(__name__)
 
 GATEWAY_ORIGIN: Final = "http://flightdeck.local"
 DEFAULT_TRIAL_TIMEOUT_S: Final = 600.0
-"""A real-time bound on one trial. Agents sleep on the virtual clock, so only a hang
-reaches it; the trial is then ``errored``."""
+"""A real-time bound on one trial. Agents sleep on the virtual clock, so with the
+simulated model only a hang reaches it; the trial is then ``errored``. Real models are
+slow on CPU, so providers set their own bound (ProviderConfig.trial_timeout_s)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -106,8 +107,11 @@ def seed_state(suite: Suite, task_id: str, dest: Path) -> None:
 
 
 def branch_corpus(corpus: str, agent_id: str) -> str:
-    """Where replay-then-live branches of ``agent_id`` are written, beside the baseline."""
-    return f"{corpus}.branches/{agent_id.replace('@', '-')}"
+    """Where replay-then-live branches of ``agent_id`` are written, beside the baseline.
+
+    One path component: the cassette store refuses separators in a corpus name.
+    """
+    return f"{corpus}-branches-{agent_id.replace('@', '-')}"
 
 
 class ChannelExchanger:
@@ -173,6 +177,10 @@ class TrialRunner:
         self._info = manifest_info
         self._timeout_s = timeout_s
         self._tasks: Mapping[str, TaskLike] = {task.id: task for task in suite.tasks()}
+
+    @property
+    def timeout_s(self) -> float:
+        return self._timeout_s
 
     @property
     def parts(self) -> HarnessParts:

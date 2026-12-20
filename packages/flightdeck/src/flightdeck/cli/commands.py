@@ -295,6 +295,7 @@ def mutants(args: argparse.Namespace) -> ExitCode:
     progress and the estimate on stderr under --json and a summary as the document."""
     config_path = _config_path(args)
     config = compose.load_config(config_path)
+    compose.ensure_baseline(config, config_path)
     seconds = seconds_per_trial(args, compose.Paths.of(config, config_path))
     out = mutants_out(int(args.tier))
     argv = ["--mutants", "--tier", str(args.tier), "--out", out, "--seconds-per-trial", f"{seconds:g}"]

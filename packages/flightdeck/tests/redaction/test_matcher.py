@@ -87,6 +87,29 @@ def test_path_with_a_random_segment_is_still_a_finding() -> None:
     assert [m.rule for m in MATCHER.find(text)] == [ENTROPY_RULE_NAME]
 
 
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "flightdeck_replay_in_process",
+        "sim-branches-loop-139bae4d5778",
+        "Payment_Gateway-RETRY_after-deadbeef",
+    ],
+)
+def test_long_identifiers_made_of_words_are_not_findings(identifier: str) -> None:
+    assert MATCHER.find(identifier) == []
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "q8zr2l-wt9vxk-4nfb7m-hc1pdy-6sjg3r-aewx5u",  # one case, letters beyond f with digits
+        "Q8Zr2Lw_T9vXk4N_fB7mHc1_PdY6sJg_3RaE5uW",  # mixed case inside each word
+    ],
+)
+def test_random_keys_with_separators_are_still_findings(token: str) -> None:
+    assert [m.rule for m in MATCHER.find(token)] == [ENTROPY_RULE_NAME]
+
+
 def test_entropy_tokens_never_overlap_known_secrets() -> None:
     secret = KNOWN_SECRETS[0].secret
     text = "q8Zr2LwT9vXk4NfB7mHc1PdY6sJg3RaE5uWo0Ki_" + secret

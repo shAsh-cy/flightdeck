@@ -93,7 +93,7 @@ def check_llama_server(probe: Probe) -> Finding:
     found = (
         next((p for p in sorted(root.rglob("llama-server")) if p.is_file()), None) if root.is_dir() else None
     )
-    archive = f"llama-{LLAMA_RELEASE}-bin-ubuntu-x64.zip"
+    archive = f"llama-{LLAMA_RELEASE}-bin-ubuntu-x64.tar.gz"
     return Finding(
         name="llama-server",
         ok=found is not None,
@@ -101,7 +101,7 @@ def check_llama_server(probe: Probe) -> Finding:
         fix=(
             f"mkdir -p {root} && curl -L -o /tmp/{archive} "
             f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_RELEASE}/{archive} "
-            f"&& unzip -o /tmp/{archive} -d {root}"
+            f"&& tar -xzf /tmp/{archive} -C {root}"
         ),
     )
 

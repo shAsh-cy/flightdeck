@@ -137,7 +137,7 @@ async def test_replay_then_live_records_a_branch_for_a_changed_agent(rig: Rig) -
     assert result.cassette == f"{branch_corpus('sim', 'chatty@000000000000')}/alpha/alpha-01/clean/s7-t0"
     branch = rig.cassettes.saved[result.cassette].manifest
     assert branch.parent == recorded.trajectory_hash
-    assert branch.corpus == "sim.branches/chatty-000000000000"
+    assert branch.corpus == "sim-branches-chatty-000000000000"
 
 
 async def test_a_crashed_tool_server_is_errored_not_a_failure(rig: Rig) -> None:
@@ -223,3 +223,10 @@ def test_seeding_replaces_the_state_and_removes_stale_sidecars(tmp_path: Path) -
 def test_tokens_differ_per_trial() -> None:
     assert spec(trial=0).token() != spec(trial=1).token()
     assert spec().token() == spec().token()
+
+
+def test_branch_corpus_is_one_safe_path_component() -> None:
+    from flightdeck.cassette.files import safe_component
+
+    name = branch_corpus("sim", "loop@0123456789ab")
+    assert safe_component(name) == name

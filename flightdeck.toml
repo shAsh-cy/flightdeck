@@ -21,6 +21,8 @@ model = "qwen3.5-4b-q4_k_m"
 base_url = "http://127.0.0.1:18080/v1"
 concurrency = 1
 timeout_s = 600
+# About 50 s per model call on a shared 6-core CPU; long tasks make 12 or more calls.
+trial_timeout_s = 7200
 extra_body = { chat_template_kwargs = { enable_thinking = false } }
 
 # Free-tier limits as of December 2026. Re-check them before hosted runs.

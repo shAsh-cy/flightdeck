@@ -123,4 +123,6 @@ def test_report_statistics_are_bound_to_flightdeck_stats() -> None:
     assert stats.wilson(5, 10).lo < 0.5 < stats.wilson(5, 10).hi
     assert stats.pass_hat_k([(2, 2), (1, 2)], 2).estimate == 0.5
     assert stats.pass_at_k([(2, 2), (0, 2)], 1).estimate == 0.5
-    assert stats.retention([(1, 2), (1, 2)], [(2, 2), (2, 2)]).estimate == 0.5
+    kept = stats.retention([(1, 2), (1, 2)], [(2, 2), (2, 2)], "tool-timeout")
+    assert kept is not None
+    assert kept.estimate == 0.5
