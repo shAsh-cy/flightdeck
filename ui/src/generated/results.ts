@@ -479,6 +479,7 @@ export interface NarrationStep {
  * via the `definition` "ScenarioIndexEntry".
  */
 export interface ScenarioIndexEntry {
+  curated?: boolean;
   file: string;
   id: string;
   title: string;

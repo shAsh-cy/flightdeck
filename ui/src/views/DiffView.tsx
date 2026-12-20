@@ -47,7 +47,9 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
 }
 
 function ScenarioSwitcher({ entries, current }: { entries: readonly ScenarioIndexEntry[]; current: string }) {
-  const items = entries.map((e) => ({ id: e.id, label: e.title, href: hrefFor("diff", e.id) }));
+  // The curated scenarios, and the open one when it was reached from a gate row.
+  const shown = entries.filter((e) => e.curated !== false || e.id === current);
+  const items = shown.map((e) => ({ id: e.id, label: e.title, href: hrefFor("diff", e.id) }));
   return (
     <div className="switcher">
       <span className="switcher__label" id="switcher-label">Scenario</span>

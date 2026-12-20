@@ -60,7 +60,7 @@ Reliability (pass^k with 95% task-level bootstrap intervals):
 
 Command: `flightdeck run --experiment E4a --provider simulated`; read from the run store into `site/data/reliability.json` by `flightdeck report`.
 
-- E4a: not run. Command: `make exp-local`. Duration: calibrated from the Phase 2 smoke run and recorded in docs/STATUS.md.
+- E4a: not run. Command: `make exp-local`. Duration: not calibrated: on the build machine, under load, no smoke trial ended within the 1800 s request timeout (docs/STATUS.md); run it on an idle machine, it resumes.
 - E4b: not run. Command: `make exp-groq MODEL=<groq model id>`. Duration: set by the provider's daily limits; the run checkpoints and resumes the next day.
 
 Rows marked simulated: simulated model, not a measurement of any LLM.

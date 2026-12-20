@@ -974,6 +974,10 @@
     },
     "ScenarioIndexEntry": {
       "properties": {
+        "curated": {
+          "default": true,
+          "type": "boolean"
+        },
         "file": {
           "type": "string"
         },

@@ -222,6 +222,9 @@ class ScenarioIndexEntry(msgspec.Struct, frozen=True, kw_only=True):
     id: str
     title: str
     file: str
+    curated: bool = True
+    """One of the curated scenarios, offered in the diff view; the others are drawn from a
+    change's own run and opened from its gate row."""
 
 
 # ---------------------------------------------------------------- reliability

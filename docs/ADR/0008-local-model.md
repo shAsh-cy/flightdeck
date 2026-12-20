@@ -33,4 +33,4 @@ Measured on this machine, single request:
 
 - The model emits `reasoning_content` before tool calls by default (most of the 92 generated tokens above). Owner-run experiments pass `chat_template_kwargs: {"enable_thinking": false}` through the provider's `extra_body` to keep trials within the budget; the setting is recorded in each run's configuration. Whether that changes success rates is not measured here.
 - Tool call ids from llama-server are random. They are part of the recorded response, so replay is unaffected; live runs are not byte-reproducible, which is expected of a sampled model.
-- Durations for E4a are calibrated from the Phase 2 smoke run, not from this single request.
+- Durations for E4a were to be calibrated from the Phase 2 smoke run, not from this single request. On the build machine the smoke run could not calibrate them: under load no trial ended within the 1800 s request timeout (docs/STATUS.md, 2026-12-20).

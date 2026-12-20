@@ -150,6 +150,20 @@ describe("ScenarioDiff", () => {
     expect(screen.getByText("Gate decision on M01: regression under fixed-n (45 trials).")).toBeDefined();
   });
 
+  it("offers curated scenarios, and a change's own scenario only while it is open", async () => {
+    const index = [
+      { id: "duplicate-refund", title: "Curated one", file: "scenarios/duplicate-refund.json" },
+      { id: "change-m02", title: "M02 own", file: "scenarios/change-m02.json", curated: false },
+    ];
+    stubFetch({ "data/scenarios/index.json": { json: index } });
+    const { unmount } = render(<DiffView scenario={null} notice={NOTICE} regenerate="flightdeck report" />);
+    expect(await screen.findByRole("link", { name: "Curated one" })).toBeDefined();
+    expect(screen.queryByRole("link", { name: "M02 own" })).toBeNull();
+    unmount();
+    render(<DiffView scenario="change-m02" notice={NOTICE} regenerate="flightdeck report" />);
+    expect(await screen.findByRole("link", { name: "M02 own" })).toBeDefined();
+  });
+
   it("explains a scenario without a walkthrough", () => {
     render(<ScenarioDiff scenario={{ ...fixtures.identical(), narration: [], mutant: null, simulated: false }} notice={NOTICE} />);
     expect(screen.getByText("This scenario has no walkthrough.")).toBeDefined();

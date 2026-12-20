@@ -1,60 +1,72 @@
 [
   {
+    "curated": true,
     "file": "scenarios/duplicate-refund.json",
     "id": "duplicate-refund",
     "title": "A retry without an idempotency key refunds twice"
   },
   {
+    "curated": true,
     "file": "scenarios/pagination-stopped-early.json",
     "id": "pagination-stopped-early",
     "title": "Search stops at the first page"
   },
   {
+    "curated": true,
     "file": "scenarios/schema-drift.json",
     "id": "schema-drift",
     "title": "A renamed field is read with a hard-coded name"
   },
   {
+    "curated": true,
     "file": "scenarios/rate-limit-storm.json",
     "id": "rate-limit-storm",
     "title": "Retries that ignore Retry-After"
   },
   {
+    "curated": true,
     "file": "scenarios/identical-replay.json",
     "id": "identical-replay",
     "title": "An unchanged agent replays with no model tokens or tool calls"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m02.json",
     "id": "change-m02",
     "title": "M02: tool failures become ok envelopes carrying the error message, so the model never sees an error and reports done"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m04.json",
     "id": "change-m04",
     "title": "M04: server errors and timeouts are not retried on either channel"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m12.json",
     "id": "change-m12",
     "title": "M12: get_refund_status removed from the model-facing tool list"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m13.json",
     "id": "change-m13",
     "title": "M13: all tool calls of a turn run concurrently, without the per-order lock or the identical-write deduplication"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m14.json",
     "id": "change-m14",
     "title": "M14: major to minor units without scaling by 100, so a decimal amount stays in major units"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m15.json",
     "id": "change-m15",
     "title": "M15: local booking times converted to UTC as if the user were in UTC"
   },
   {
+    "curated": false,
     "file": "scenarios/change-m16.json",
     "id": "change-m16",
     "title": "M16: weaker model: simulated competence 0.6 instead of 0.9, no code change"

@@ -124,12 +124,11 @@ def _write_scenarios(out_dir: Path, scenarios: Sequence[Scenario]) -> list[Path]
     directory = out_dir / SCENARIO_DIR
     # The curated scenarios first, in their order (the first is the landing view), then the
     # scenarios drawn from other changes' runs, by id.
-    curated = [spec.id for spec in CURATED]
-    ordered = sorted(
-        scenarios, key=lambda s: (curated.index(s.id) if s.id in curated else len(curated), s.id)
-    )
+    rank = {spec.id: n for n, spec in enumerate(CURATED)}
+    ordered = sorted(scenarios, key=lambda s: (rank.get(s.id, len(rank)), s.id))
     entries = tuple(
-        ScenarioIndexEntry(id=s.id, title=s.title, file=f"{SCENARIO_DIR}/{s.id}.json") for s in ordered
+        ScenarioIndexEntry(id=s.id, title=s.title, file=f"{SCENARIO_DIR}/{s.id}.json", curated=s.id in rank)
+        for s in ordered
     )
     written = [directory / "index.json"]
     write_json(written[0], entries)
