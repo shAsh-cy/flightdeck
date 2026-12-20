@@ -1,0 +1,3257 @@
+{
+  "changed_request_matrix": [
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "unchanged",
+      "first_difference": null,
+      "mode": "method_params",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 9,
+      "case": "a_changed_argument_value",
+      "first_difference": {
+        "args": {
+          "query": "dock"
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "mode": "method_params",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "dock"
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": false,
+        "matched": 11,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 9,
+      "case": "b_added_argument",
+      "first_difference": {
+        "args": {
+          "cursor": "0",
+          "query": "keyboard"
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "mode": "method_params",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "cursor": "0",
+            "query": "keyboard"
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": false,
+        "matched": 11,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "c_reordered_calls",
+      "first_difference": null,
+      "mode": "method_params",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 11,
+      "calls_answered_as_live": 10,
+      "case": "d_call_repeated",
+      "first_difference": {
+        "args": {
+          "product_ids": [
+            "P-004",
+            "P-010"
+          ]
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [save_shortlist]",
+        "index": 9,
+        "tool": "save_shortlist"
+      },
+      "mode": "method_params",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [save_shortlist]",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "e_same_request_elsewhere",
+      "first_difference": null,
+      "mode": "method_params",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "unchanged",
+      "first_difference": null,
+      "mode": "sequential",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 9,
+      "case": "a_changed_argument_value",
+      "first_difference": {
+        "args": {
+          "query": "dock"
+        },
+        "client_saw": "served_other_answer",
+        "index": 5,
+        "live_text": "{\"items\":[{\"name\":\"Norvik USB-C Dock Station\",\"price_minor\":8999,\"product_id\":\"P-013\",\"rating\":4.35,\"stock\":15},{\"name\":\"Tessel USB-C Dock Dual\",\"price_minor\":9",
+        "served_text": "{\"items\":[{\"name\":\"Norvik Mechanical Keyboard TKL\",\"price_minor\":7999,\"product_id\":\"P-019\",\"rating\":4.2,\"stock\":11},{\"name\":\"Tessel Mechanical Keyboard Compact\"",
+        "tool": "search_products"
+      },
+      "mode": "sequential",
+      "outcome": "silent_wrong_answer",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "dock"
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"items\":[{\"name\":\"Norvik USB-C Dock Station\",\"price_minor\":8999,\"product_id\":\"P-013\",\"rating\":4.35,\"stock\":15},{\"name\":\"Tessel USB-C Dock Dual\",\"price_minor\":9",
+          "served_text": "{\"items\":[{\"name\":\"Norvik Mechanical Keyboard TKL\",\"price_minor\":7999,\"product_id\":\"P-019\",\"rating\":4.2,\"stock\":11},{\"name\":\"Tessel Mechanical Keyboard Compact\"",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "b_added_argument",
+      "first_difference": null,
+      "mode": "sequential",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "cursor": "0",
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 8,
+      "case": "c_reordered_calls",
+      "first_difference": {
+        "args": {
+          "product_id": "P-004"
+        },
+        "client_saw": "served_other_answer",
+        "index": 3,
+        "live_text": "{\"name\":\"Kestrel USB-C Hub Pro\",\"price_minor\":6999,\"product_id\":\"P-004\",\"rating\":4.7,\"stock\":21,\"version\":1}",
+        "served_text": "{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1}",
+        "tool": "get_product"
+      },
+      "mode": "sequential",
+      "outcome": "silent_wrong_answer",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"name\":\"Kestrel USB-C Hub Pro\",\"price_minor\":6999,\"product_id\":\"P-004\",\"rating\":4.7,\"stock\":21,\"version\":1}",
+          "served_text": "{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1}",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1}",
+          "served_text": "{\"name\":\"Kestrel USB-C Hub Pro\",\"price_minor\":6999,\"product_id\":\"P-004\",\"rating\":4.7,\"stock\":21,\"version\":1}",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 11,
+      "calls_answered_as_live": 9,
+      "case": "d_call_repeated",
+      "first_difference": {
+        "args": {
+          "product_ids": [
+            "P-004",
+            "P-010"
+          ]
+        },
+        "client_saw": "served_other_answer",
+        "index": 9,
+        "live_text": "{\"product_ids\":[\"P-004\",\"P-010\"],\"shortlist_id\":\"S-0001\",\"version\":2}",
+        "served_text": "{\"name\":\"Quill USB-C Hub Plus\",\"price_minor\":4199,\"product_id\":\"P-012\",\"rating\":4.4,\"stock\":8,\"version\":1}",
+        "tool": "save_shortlist"
+      },
+      "mode": "sequential",
+      "outcome": "silent_wrong_answer",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"product_ids\":[\"P-004\",\"P-010\"],\"shortlist_id\":\"S-0001\",\"version\":2}",
+          "served_text": "{\"name\":\"Quill USB-C Hub Plus\",\"price_minor\":4199,\"product_id\":\"P-012\",\"rating\":4.4,\"stock\":8,\"version\":1}",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [get_product]",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 6,
+      "case": "e_same_request_elsewhere",
+      "first_difference": {
+        "args": {
+          "product_ids": [
+            "P-002",
+            "P-004",
+            "P-010"
+          ]
+        },
+        "client_saw": "served_other_answer",
+        "index": 6,
+        "live_text": "{\"products\":[{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1},{\"name\":\"Kestrel USB-C Hub Pro\",\"pric",
+        "served_text": "{\"name\":\"Corvo USB-C Hub Max\",\"price_minor\":7999,\"product_id\":\"P-010\",\"rating\":4.8,\"stock\":17,\"version\":1}",
+        "tool": "compare"
+      },
+      "mode": "sequential",
+      "outcome": "silent_wrong_answer",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"products\":[{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1},{\"name\":\"Kestrel USB-C Hub Pro\",\"pric",
+          "served_text": "{\"name\":\"Corvo USB-C Hub Max\",\"price_minor\":7999,\"product_id\":\"P-010\",\"rating\":4.8,\"stock\":17,\"version\":1}",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"product_ids\":[\"P-004\",\"P-010\"],\"shortlist_id\":\"S-0001\",\"version\":1}",
+          "served_text": "{\"products\":[{\"name\":\"Tessel USB-C Hub 7-in-1\",\"price_minor\":4599,\"product_id\":\"P-002\",\"rating\":4.6,\"stock\":7,\"version\":1},{\"name\":\"Kestrel USB-C Hub Pro\",\"pric",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"name\":\"Quill USB-C Hub Plus\",\"price_minor\":4199,\"product_id\":\"P-012\",\"rating\":4.4,\"stock\":8,\"version\":1}",
+          "served_text": "{\"product_ids\":[\"P-004\",\"P-010\"],\"shortlist_id\":\"S-0001\",\"version\":1}",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_other_answer",
+          "live_text": "{\"name\":\"Corvo USB-C Hub Max\",\"price_minor\":7999,\"product_id\":\"P-010\",\"rating\":4.8,\"stock\":17,\"version\":1}",
+          "served_text": "{\"name\":\"Quill USB-C Hub Plus\",\"price_minor\":4199,\"product_id\":\"P-012\",\"rating\":4.4,\"stock\":8,\"version\":1}",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "unchanged",
+      "first_difference": null,
+      "mode": "strict",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 9,
+      "case": "a_changed_argument_value",
+      "first_difference": {
+        "args": {
+          "query": "dock"
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "mode": "strict",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "dock"
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": false,
+        "matched": 11,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 9,
+      "case": "b_added_argument",
+      "first_difference": {
+        "args": {
+          "cursor": "0",
+          "query": "keyboard"
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "mode": "strict",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "cursor": "0",
+            "query": "keyboard"
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [search_products]",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": false,
+        "matched": 11,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "c_reordered_calls",
+      "first_difference": null,
+      "mode": "strict",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 11,
+      "calls_answered_as_live": 10,
+      "case": "d_call_repeated",
+      "first_difference": {
+        "args": {
+          "product_ids": [
+            "P-004",
+            "P-010"
+          ]
+        },
+        "client_saw": "error",
+        "error": "MCPError -32600: No matching interaction for tools/call [save_shortlist]",
+        "index": 9,
+        "tool": "save_shortlist"
+      },
+      "mode": "strict",
+      "outcome": "error",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "error",
+          "error": "MCPError -32600: No matching interaction for tools/call [save_shortlist]",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 1
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "e_same_request_elsewhere",
+      "first_difference": null,
+      "mode": "strict",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "replay_server_report": {
+        "all_consumed": true,
+        "matched": 12,
+        "recorded": 12,
+        "unmatched": 0
+      },
+      "session_failure": null,
+      "tool": "mcp-recorder"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "unchanged",
+      "first_difference": null,
+      "matched": true,
+      "mode": "replay",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": null,
+      "trial_verdict": "fail"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 5,
+      "case": "a_changed_argument_value",
+      "first_difference": {
+        "args": {
+          "query": "dock"
+        },
+        "client_saw": "no_response",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "matched": false,
+      "mode": "replay",
+      "outcome": "session_torn_down",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "dock"
+          },
+          "client_saw": "no_response",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "not_sent",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "not_sent",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "not_sent",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "not_sent",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": "ReplayDivergenceError: replay diverged at step 8 (tool)",
+      "trial_verdict": "diverged"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 5,
+      "case": "b_added_argument",
+      "first_difference": {
+        "args": {
+          "cursor": "0",
+          "query": "keyboard"
+        },
+        "client_saw": "no_response",
+        "index": 5,
+        "tool": "search_products"
+      },
+      "matched": false,
+      "mode": "replay",
+      "outcome": "session_torn_down",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "cursor": "0",
+            "query": "keyboard"
+          },
+          "client_saw": "no_response",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "not_sent",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "not_sent",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "not_sent",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "not_sent",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": "ReplayDivergenceError: replay diverged at step 8 (tool)",
+      "trial_verdict": "diverged"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "c_reordered_calls",
+      "first_difference": null,
+      "matched": false,
+      "mode": "replay",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": "step 6: replay sent tool 3254380a6e15#0 at step 6, recording has tool d64a6c3ecf3a#0 at step 6",
+      "trial_verdict": "diverged"
+    },
+    {
+      "calls": 11,
+      "calls_answered_as_live": 9,
+      "case": "d_call_repeated",
+      "first_difference": {
+        "args": {
+          "product_ids": [
+            "P-004",
+            "P-010"
+          ]
+        },
+        "client_saw": "no_response",
+        "index": 9,
+        "tool": "save_shortlist"
+      },
+      "matched": false,
+      "mode": "replay",
+      "outcome": "session_torn_down",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "no_response",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "not_sent",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": "ReplayDivergenceError: replay diverged at step 12 (tool)",
+      "trial_verdict": "diverged"
+    },
+    {
+      "calls": 10,
+      "calls_answered_as_live": 10,
+      "case": "e_same_request_elsewhere",
+      "first_difference": null,
+      "matched": false,
+      "mode": "replay",
+      "outcome": "served_live_answers",
+      "per_call": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "client_saw": "served_live_answer",
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "client_saw": "served_live_answer",
+          "tool": "get_product"
+        }
+      ],
+      "shortlist_rows_after": 0,
+      "tool": "flightdeck",
+      "tool_forwards": 0,
+      "trial_error": "step 9: replay sent tool b85e3884f129#0 at step 9, recording has tool ceb7296aded8#0 at step 9",
+      "trial_verdict": "diverged"
+    }
+  ],
+  "command": "uv run python scripts/head_to_head.py --recorder-python <mcp-recorder venv>/bin/python --out results/head-to-head.json --sessions 100 --warmup 3",
+  "commit": "1658d93c61c7",
+  "experiment": "E6",
+  "load_average_1_5_15": {
+    "after": [
+      15.35,
+      13.99,
+      14.11
+    ],
+    "before": [
+      15.17,
+      13.33,
+      14.36
+    ]
+  },
+  "machine": "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18",
+  "method": {
+    "flightdeck_replay_in_process": "SDK client over Flightdeck's in-process harness (TrialRunner, mode replay): memory transports, the tool pipeline with redaction, cassette stage and fault stage; one trial per session",
+    "floor_*_echo": "the same three transports to the perf harness's echo server (flightdeck.report.perf_servers.mcp_server), which does no work: the transport floor alone. Every catalog tools/call writes its state file (the virtual clock advances), so the live floors include that write",
+    "floor_http_live": "SDK client to the live catalog server served over Streamable HTTP by the MCP SDK (MCPServer.run('streamable-http')) on 127.0.0.1; one long session",
+    "floor_memory_live": "SDK client to the live catalog server over one in-memory transport pair (flightdeck_core.sdk_bridge), no Flightdeck stages; one long session",
+    "floor_stdio_live": "SDK client to the live catalog server subprocess over stdio; one long session",
+    "mcp_recorder_replay_http": "SDK client over Streamable HTTP to the recorder's replay app (create_replay_app, match method_params) on 127.0.0.1; one fresh replay process per session",
+    "recorder_launch": "the recorder's CLI binds 0.0.0.0, so the script runs the same app factories on 127.0.0.1; recording needs a shim that maps on_startup/on_shutdown onto a Starlette lifespan",
+    "sessions": "timed sessions are counted after the untimed warmup sessions; a live floor runs the script warmup + sessions times in one MCP session",
+    "timing": "time.perf_counter_ns around each client.call_tool; p50 and p99 are nearest rank (flightdeck.report.perf_model.percentile)"
+  },
+  "session": {
+    "calls": [
+      {
+        "args": {
+          "query": "usb-c hub"
+        },
+        "tool": "search_products"
+      },
+      {
+        "args": {
+          "cursor": "5",
+          "query": "usb-c hub"
+        },
+        "tool": "search_products"
+      },
+      {
+        "args": {
+          "cursor": "10",
+          "query": "usb-c hub"
+        },
+        "tool": "search_products"
+      },
+      {
+        "args": {
+          "product_id": "P-002"
+        },
+        "tool": "get_product"
+      },
+      {
+        "args": {
+          "product_id": "P-004"
+        },
+        "tool": "get_product"
+      },
+      {
+        "args": {
+          "query": "keyboard"
+        },
+        "tool": "search_products"
+      },
+      {
+        "args": {
+          "product_id": "P-010"
+        },
+        "tool": "get_product"
+      },
+      {
+        "args": {
+          "product_ids": [
+            "P-002",
+            "P-004",
+            "P-010"
+          ]
+        },
+        "tool": "compare"
+      },
+      {
+        "args": {
+          "product_ids": [
+            "P-004",
+            "P-010"
+          ]
+        },
+        "tool": "save_shortlist"
+      },
+      {
+        "args": {
+          "product_id": "P-012"
+        },
+        "tool": "get_product"
+      }
+    ],
+    "cases": {
+      "a_changed_argument_value": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "dock"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        }
+      ],
+      "b_added_argument": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "cursor": "0",
+            "query": "keyboard"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        }
+      ],
+      "c_reordered_calls": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        }
+      ],
+      "d_call_repeated": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        }
+      ],
+      "e_same_request_elsewhere": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        }
+      ],
+      "unchanged": [
+        {
+          "args": {
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "5",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "cursor": "10",
+            "query": "usb-c hub"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-002"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_id": "P-004"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "query": "keyboard"
+          },
+          "tool": "search_products"
+        },
+        {
+          "args": {
+            "product_id": "P-010"
+          },
+          "tool": "get_product"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-002",
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "compare"
+        },
+        {
+          "args": {
+            "product_ids": [
+              "P-004",
+              "P-010"
+            ]
+          },
+          "tool": "save_shortlist"
+        },
+        {
+          "args": {
+            "product_id": "P-012"
+          },
+          "tool": "get_product"
+        }
+      ]
+    },
+    "client": "mcp.Client(mode='legacy', cache=None, validate_tool_results=False): initialize, notifications/initialized, tools/list, then the calls below",
+    "server": "python -m flightdeck_subjects.servers.catalog --state <seed of catalog-01>, written by flightdeck_subjects.seeds.build_seed"
+  },
+  "side_effects": {
+    "flightdeck": {
+      "note": "tool_forwards counts requests that reached the tool server; the runner reseeds the state file before each trial, so a shortlist row after a replay would mean save_shortlist reached the server",
+      "record_tool_forwards": 13,
+      "replay_tool_forwards_total": 0,
+      "replay_trials": 109,
+      "replay_trials_with_shortlist_rows_after": 0
+    },
+    "mcp_recorder": {
+      "replay_processes_given_a_target": false,
+      "replay_sessions": "every timing session and every matrix row",
+      "state_file_unchanged_by_all_replays": true
+    }
+  },
+  "timings_us": {
+    "flightdeck_replay_in_process": {
+      "all": {
+        "n": 1000,
+        "p50_us": 1293.4,
+        "p99_us": 10028.3
+      },
+      "compare": {
+        "n": 100,
+        "p50_us": 1313.5,
+        "p99_us": 9779.2
+      },
+      "get_product": {
+        "n": 400,
+        "p50_us": 1083.8,
+        "p99_us": 9633.3
+      },
+      "save_shortlist": {
+        "n": 100,
+        "p50_us": 1027.7,
+        "p99_us": 9080.3
+      },
+      "search_products": {
+        "n": 400,
+        "p50_us": 1545.0,
+        "p99_us": 10153.4
+      }
+    },
+    "floor_http_echo": {
+      "all": {
+        "n": 1000,
+        "p50_us": 17850.0,
+        "p99_us": 38817.5
+      },
+      "echo": {
+        "n": 1000,
+        "p50_us": 17850.0,
+        "p99_us": 38817.5
+      }
+    },
+    "floor_http_live": {
+      "all": {
+        "n": 1000,
+        "p50_us": 72512.4,
+        "p99_us": 922492.4
+      },
+      "compare": {
+        "n": 100,
+        "p50_us": 74333.7,
+        "p99_us": 570403.7
+      },
+      "get_product": {
+        "n": 400,
+        "p50_us": 70418.2,
+        "p99_us": 667753.8
+      },
+      "save_shortlist": {
+        "n": 100,
+        "p50_us": 70789.5,
+        "p99_us": 646615.4
+      },
+      "search_products": {
+        "n": 400,
+        "p50_us": 75029.7,
+        "p99_us": 923163.5
+      }
+    },
+    "floor_memory_echo": {
+      "all": {
+        "n": 1000,
+        "p50_us": 1890.0,
+        "p99_us": 18504.6
+      },
+      "echo": {
+        "n": 1000,
+        "p50_us": 1890.0,
+        "p99_us": 18504.6
+      }
+    },
+    "floor_memory_live": {
+      "all": {
+        "n": 1000,
+        "p50_us": 47351.8,
+        "p99_us": 87697.1
+      },
+      "compare": {
+        "n": 100,
+        "p50_us": 46552.2,
+        "p99_us": 84283.6
+      },
+      "get_product": {
+        "n": 400,
+        "p50_us": 47259.9,
+        "p99_us": 86414.8
+      },
+      "save_shortlist": {
+        "n": 100,
+        "p50_us": 47715.2,
+        "p99_us": 78839.8
+      },
+      "search_products": {
+        "n": 400,
+        "p50_us": 47483.7,
+        "p99_us": 89953.9
+      }
+    },
+    "floor_stdio_echo": {
+      "all": {
+        "n": 1000,
+        "p50_us": 3332.6,
+        "p99_us": 20163.0
+      },
+      "echo": {
+        "n": 1000,
+        "p50_us": 3332.6,
+        "p99_us": 20163.0
+      }
+    },
+    "floor_stdio_live": {
+      "all": {
+        "n": 1000,
+        "p50_us": 58652.3,
+        "p99_us": 649803.8
+      },
+      "compare": {
+        "n": 100,
+        "p50_us": 56163.2,
+        "p99_us": 541061.4
+      },
+      "get_product": {
+        "n": 400,
+        "p50_us": 58028.3,
+        "p99_us": 1331403.1
+      },
+      "save_shortlist": {
+        "n": 100,
+        "p50_us": 59140.8,
+        "p99_us": 597134.3
+      },
+      "search_products": {
+        "n": 400,
+        "p50_us": 59107.2,
+        "p99_us": 211088.1
+      }
+    },
+    "mcp_recorder_replay_http": {
+      "all": {
+        "n": 1000,
+        "p50_us": 5384.6,
+        "p99_us": 19368.6
+      },
+      "compare": {
+        "n": 100,
+        "p50_us": 5388.7,
+        "p99_us": 19042.9
+      },
+      "get_product": {
+        "n": 400,
+        "p50_us": 4754.6,
+        "p99_us": 19872.1
+      },
+      "save_shortlist": {
+        "n": 100,
+        "p50_us": 5682.1,
+        "p99_us": 19378.3
+      },
+      "search_products": {
+        "n": 400,
+        "p50_us": 5922.3,
+        "p99_us": 18063.3
+      }
+    }
+  },
+  "versions": {
+    "flightdeck_env": {
+      "flightdeck": "0.1.0",
+      "flightdeck-core": "0.1.0",
+      "flightdeck-subjects": "0.1.0",
+      "mcp": "2.4.0",
+      "mcp-types": "2.4.0",
+      "python": "3.13.18"
+    },
+    "recorder_env": {
+      "httpx": "0.29.0",
+      "mcp": null,
+      "mcp-recorder": "0.5.0",
+      "pydantic": "2.14.4",
+      "python": "3.13.18",
+      "starlette": "1.11.2",
+      "uvicorn": "0.58.0"
+    }
+  }
+}
