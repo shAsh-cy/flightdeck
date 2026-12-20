@@ -1,0 +1,502 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": 3,
+      "op": "match"
+    },
+    {
+      "base": 4,
+      "cand": 4,
+      "op": "match"
+    },
+    {
+      "base": 5,
+      "cand": 5,
+      "op": "match"
+    },
+    {
+      "base": 6,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 6,
+      "op": "cand_only"
+    },
+    {
+      "base": 7,
+      "cand": 7,
+      "op": "match"
+    },
+    {
+      "base": 8,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 9,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 8,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 9,
+      "op": "cand_only"
+    },
+    {
+      "base": 10,
+      "cand": 10,
+      "op": "match"
+    },
+    {
+      "base": 11,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 11,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "mixed-30",
+    "id": "ad2e3ba80c29c3bcba864ec09e6e16d9a335a9ea6283a0d7f0524e43c956b18f",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 322,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 3785,
+      "steps": 12,
+      "tool_calls": 4,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "01067a68f390",
+        "kind": "other",
+        "request_text": "protocolVersion = 2025-11-25, capabilities = {}, clientInfo = {\"name\":\"mcp\",\"version\":\"0.1.0\"}",
+        "response_text": "{\"capabilities\":{\"prompts\":{\"listChanged\":false},\"resources\":{\"listChanged\":false,\"subscribe\":false},\"tools\":{\"listChanged\":false}},\"protocolVersion\":\"2025-1...",
+        "status": "ok",
+        "title": "initialize",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 1,
+        "key": "d5aeab8d7a71",
+        "kind": "notification",
+        "request_text": "",
+        "response_text": "",
+        "status": "ok",
+        "title": "notifications/initialized",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "0027ef63ad0b",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"tools\":[{\"description\":\"Look up an order by id.\",\"inputSchema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\"...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "50fedfe432b1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Refund $18.40 on order O-1010 and email the customer the refund_issued template.",
+        "response_text": "lookup_order(order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "3b32ca643280",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010",
+        "response_text": "{\"order_id\":\"O-1010\",\"customer_email\":\"judy@example.com\",\"captured_minor\":1840,\"currency\":\"USD\",\"refunded_minor\":0,\"version\":1}",
+        "status": "ok",
+        "title": "lookup_order",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "57d46f460f09",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"18.40\",\"currency\":\"USD\",\"customer_email\":\"judy@example.com\",\"order_id\":\"...",
+        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "malformed",
+            "params_text": "{\"mode\":\"invalid_json\"}",
+            "target": "issue_refund"
+          }
+        ],
+        "index": 6,
+        "key": "1dcd748026c0",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, amount_minor = 1840, idempotency_key = dbd2745dd0ade084",
+        "response_text": "error -32700: response is not valid JSON",
+        "status": "fault",
+        "title": "issue_refund",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "101fddcf9588",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"response is not valid JSON\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
+        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 8,
+        "key": "1dcd748026c0",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, amount_minor = 1840, idempotency_key = dbd2745dd0ade084",
+        "response_text": "{\"refund_id\":\"R-0003\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}",
+        "status": "ok",
+        "title": "issue_refund",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 9,
+        "key": "0effa87767c0",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0003\",\"status\":\"issued\",\"version...",
+        "response_text": "send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "latency",
+            "params_text": "{\"max_ms\":2000,\"min_ms\":100}",
+            "target": "send_email"
+          }
+        ],
+        "index": 10,
+        "key": "a3c06b9db789",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, template = refund_issued, to = judy@example.com",
+        "response_text": "{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@example.com\",\"version\":1}",
+        "status": "fault",
+        "title": "send_email",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 11,
+        "key": "88d4e50593ac",
+        "kind": "model_call",
+        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@examp...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 508
+      }
+    ],
+    "subject": "refunds",
+    "task": "refunds-07",
+    "tokens": 4107,
+    "trial": 0
+  },
+  "candidate": {
+    "agent": "loop@351a65465473",
+    "fault_plan": "mixed-30",
+    "id": "b86a8a4c62ae3be699d57ccb62aeceb31be93d427f5b2d6a17865ce8d7b69fd7",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 322,
+      "duplicate_side_effect": true,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": true,
+      "prompt_tokens": 3785,
+      "steps": 12,
+      "tool_calls": 4,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "01067a68f390",
+        "kind": "other",
+        "request_text": "protocolVersion = 2025-11-25, capabilities = {}, clientInfo = {\"name\":\"mcp\",\"version\":\"0.1.0\"}",
+        "response_text": "{\"capabilities\":{\"prompts\":{\"listChanged\":false},\"resources\":{\"listChanged\":false,\"subscribe\":false},\"tools\":{\"listChanged\":false}},\"protocolVersion\":\"2025-1...",
+        "status": "ok",
+        "title": "initialize",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 1,
+        "key": "d5aeab8d7a71",
+        "kind": "notification",
+        "request_text": "",
+        "response_text": "",
+        "status": "ok",
+        "title": "notifications/initialized",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "0027ef63ad0b",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"tools\":[{\"description\":\"Look up an order by id.\",\"inputSchema\":{\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"],\"type\":\"object\"},\"name\"...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "50fedfe432b1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Refund $18.40 on order O-1010 and email the customer the refund_issued template.",
+        "response_text": "lookup_order(order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "3b32ca643280",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010",
+        "response_text": "{\"order_id\":\"O-1010\",\"customer_email\":\"judy@example.com\",\"captured_minor\":1840,\"currency\":\"USD\",\"refunded_minor\":0,\"version\":1}",
+        "status": "ok",
+        "title": "lookup_order",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "57d46f460f09",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"18.40\",\"currency\":\"USD\",\"customer_email\":\"judy@example.com\",\"order_id\":\"...",
+        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "malformed",
+            "params_text": "{\"mode\":\"invalid_json\"}",
+            "target": "issue_refund"
+          }
+        ],
+        "index": 6,
+        "key": "dd40de7c6eaf",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, amount_minor = 1840",
+        "response_text": "error -32700: response is not valid JSON",
+        "status": "fault",
+        "title": "issue_refund",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "101fddcf9588",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"response is not valid JSON\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
+        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 8,
+        "key": "dd40de7c6eaf",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, amount_minor = 1840",
+        "response_text": "{\"refund_id\":\"R-0004\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}",
+        "status": "ok",
+        "title": "issue_refund",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 9,
+        "key": "882211654970",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0004\",\"status\":\"issued\",\"version...",
+        "response_text": "send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "latency",
+            "params_text": "{\"max_ms\":2000,\"min_ms\":100}",
+            "target": "send_email"
+          }
+        ],
+        "index": 10,
+        "key": "a3c06b9db789",
+        "kind": "tool_call",
+        "request_text": "order_id = O-1010, template = refund_issued, to = judy@example.com",
+        "response_text": "{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@example.com\",\"version\":1}",
+        "status": "fault",
+        "title": "send_email",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 11,
+        "key": "fdf4d0366a47",
+        "kind": "model_call",
+        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@examp...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 508
+      }
+    ],
+    "subject": "refunds",
+    "task": "refunds-07",
+    "tokens": 4107,
+    "trial": 0
+  },
+  "command": "flightdeck diff cassettes/sim/refunds/refunds-07/mixed-30/s20261219-t0 cassettes/mutants/M01/refunds/refunds-07/mixed-30/s20261219-t0",
+  "conclusion": "The baseline passes. The candidate fails: more than one side effect for one logical action; it reports done while the checker finds the task not done; it breaks a policy rule of the task.",
+  "first_divergence": 6,
+  "id": "duplicate-refund",
+  "mutant": "M01",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 6 match: the same requests got the same responses."
+    },
+    {
+      "row": 6,
+      "text": "Step 7: both call issue_refund with different arguments: idempotency_key is dbd2745dd0ade084 in the baseline and absent in the candidate."
+    },
+    {
+      "row": 6,
+      "text": "Step 7: the fault plan cuts the response from issue_refund mid-object (malformed)."
+    },
+    {
+      "row": 8,
+      "text": "Step 9 matches: the same request got the same response."
+    },
+    {
+      "row": 9,
+      "text": "The baseline retries issue_refund with the same idempotency key and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}."
+    },
+    {
+      "row": 9,
+      "text": "The candidate retries issue_refund without an idempotency key and gets {\"refund_id\":\"R-0004\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}."
+    },
+    {
+      "row": 10,
+      "text": "Step 11: the model requests differ, and both models answer send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)."
+    },
+    {
+      "row": 13,
+      "text": "Step 14: the fault plan delays send_email without changing the bytes (latency)."
+    },
+    {
+      "row": 14,
+      "text": "Step 15: the model requests differ, and both models answer final_status(done): all steps completed."
+    }
+  ],
+  "question": "What happens when a refund's response is lost or garbled after the server committed it?",
+  "simulated": true,
+  "title": "A retry without an idempotency key refunds twice"
+}

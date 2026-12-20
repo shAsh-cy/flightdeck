@@ -1,0 +1,132 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "op": "match"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "clean",
+    "id": "da012b4a4b4f10ff9d88d7c2481eb7db2fee0d321f1306b293ce34a06fb07ef7",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 63,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 500,
+      "steps": 2,
+      "tool_calls": 0,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "747794d46b46",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
+        "response_text": "final_status(done): finished",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-01",
+    "tokens": 563,
+    "trial": 1
+  },
+  "candidate": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "clean",
+    "id": "da012b4a4b4f10ff9d88d7c2481eb7db2fee0d321f1306b293ce34a06fb07ef7",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 63,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 500,
+      "steps": 2,
+      "tool_calls": 0,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "747794d46b46",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
+        "response_text": "final_status(done): finished",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-01",
+    "tokens": 0,
+    "trial": 1
+  },
+  "command": "flightdeck diff cassettes/sim/calendar/calendar-01/clean/s20261219-t1 cassettes/sim/calendar/calendar-01/clean/s20261219-t1",
+  "conclusion": "The candidate replays the recorded trajectory exactly: 0 model tokens, 0 tool calls reached a server.",
+  "first_divergence": null,
+  "id": "identical-replay",
+  "mutant": null,
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 2 match: the same requests got the same responses."
+    }
+  ],
+  "question": "What does it cost to check an agent that did not change?",
+  "simulated": true,
+  "title": "An unchanged agent replays for free"
+}

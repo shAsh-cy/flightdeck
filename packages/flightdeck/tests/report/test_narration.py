@@ -152,7 +152,7 @@ def test_pagination_stopped_early(fx) -> None:
     texts = _texts(fx, base, cand, subject="catalog", task="catalog-01")
     assert texts[0] == "Step 1 matches: the same request got the same response."
     assert texts[1] == (
-        "The baseline requests the next page of search_products (cursor=c2, query=lamp) and gets "
+        "The baseline requests the next page of search_products (cursor = c2, query = lamp) and gets "
         '{"items":[2],"next_cursor":null}.'
     )
     assert texts[2] == (
@@ -200,7 +200,7 @@ def test_unpaired_steps_on_each_side(fx) -> None:
     texts = _texts(fx, base, cand)
     assert "The baseline sends the notification notifications/progress." in texts
     assert "The candidate sends ping and gets {}." in texts
-    assert 'The candidate calls send_email(order_id=A-1) and gets {"email_id":"E-1"}.' in texts
+    assert 'The candidate calls send_email(order_id = A-1) and gets {"email_id":"E-1"}.' in texts
     assert (
         "Step 2: the model requests differ; the baseline's model answers hello; for the "
         "candidate the fault plan "

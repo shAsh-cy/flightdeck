@@ -44,7 +44,25 @@ make ui-build && uv run flightdeck ui                            # the site on h
 ## Results
 
 <!-- RESULTS:BEGIN -->
-No results yet. `flightdeck report --readme` writes this section.
+| Claim | Value | Command | Source |
+|---|---|---|---|
+| Replay fidelity | 744 of 744 (simulated model) | `flightdeck replay --corpus sim --all` | `results/replay-fidelity.json` |
+| Mutants detected | 10 of 15 (sequential-impact), 0 of 5 null changes flagged (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
+| Median tokens per gate decision | fixed-n 6924, sequential 2792, sequential-impact 3352 (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
+| Proxy overhead p50 | 18.144 ms | `python -m flightdeck.report.perf --runs 5 --out results/perf.json` | `results/perf.json` |
+
+Reliability (pass^k with 95% task-level bootstrap intervals):
+
+| Model | Fault rate | pass^1 | pass^8 | Errored |
+|---|---|---|---|---|
+| simulated-v1 (simulated) | 0% | 0.85 [0.79, 0.90], 24 tasks | 0.33 [0.17, 0.54], 24 tasks | 0 |
+| simulated-v1 (simulated) | 30% | 0.78 [0.72, 0.83], 24 tasks | 0.04 [0.00, 0.12], 24 tasks | 0 |
+
+- E4a: not run. Command: `make exp-local`. Duration: calibrated from the Phase 2 smoke run and recorded in docs/STATUS.md.
+- E4b: not run. Command: `make exp-groq MODEL=<groq model id>`. Duration: set by the provider's daily limits; the run checkpoints and resumes the next day.
+
+Rows marked simulated: simulated model, not a measurement of any LLM.
+Data from commit a17748ce751c2dda29f7242ceea7847fb9fc0929. Regenerate with `flightdeck report --readme`.
 <!-- RESULTS:END -->
 
 ## Limitations

@@ -1,0 +1,896 @@
+{
+  "alpha": 0.05,
+  "beta": 0.2,
+  "budget_trials": 400,
+  "cells": [
+    {
+      "discordance": 0.65,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0261,
+      "mean_trials": 120.1495,
+      "mean_trials_to_pass": 110.6432,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.9364,
+        "hi": 0.9379,
+        "level": 0.95,
+        "lo": 0.9349
+      },
+      "rejection_rate": {
+        "estimate": 0.0376,
+        "hi": 0.0387,
+        "level": 0.95,
+        "lo": 0.0364
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0592,
+      "mean_trials": 145.8656,
+      "mean_trials_to_pass": 127.5712,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.9079,
+        "hi": 0.9097,
+        "level": 0.95,
+        "lo": 0.9061
+      },
+      "rejection_rate": {
+        "estimate": 0.0329,
+        "hi": 0.034,
+        "level": 0.95,
+        "lo": 0.0318
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.25,
+      "effect": 0.0,
+      "inconclusive_rate": 0.1639,
+      "mean_trials": 169.387,
+      "mean_trials_to_pass": 121.5573,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.8196,
+        "hi": 0.822,
+        "level": 0.95,
+        "lo": 0.8172
+      },
+      "rejection_rate": {
+        "estimate": 0.0165,
+        "hi": 0.0173,
+        "level": 0.95,
+        "lo": 0.0157
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.647,
+      "effect": 0.1,
+      "inconclusive_rate": 0.105,
+      "mean_trials": 189.3354,
+      "mean_trials_to_pass": 130.6484,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.3167,
+        "hi": 0.3196,
+        "level": 0.95,
+        "lo": 0.3138
+      },
+      "rejection_rate": {
+        "estimate": 0.5784,
+        "hi": 0.5814,
+        "level": 0.95,
+        "lo": 0.5753
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.1,
+      "inconclusive_rate": 0.1183,
+      "mean_trials": 208.597,
+      "mean_trials_to_pass": 131.6567,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.1582,
+        "hi": 0.1605,
+        "level": 0.95,
+        "lo": 0.1559
+      },
+      "rejection_rate": {
+        "estimate": 0.7235,
+        "hi": 0.7263,
+        "level": 0.95,
+        "lo": 0.7207
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.2551,
+      "effect": 0.1,
+      "inconclusive_rate": 0.0255,
+      "mean_trials": 179.2374,
+      "mean_trials_to_pass": 61.795,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.1041,
+        "hi": 0.106,
+        "level": 0.95,
+        "lo": 0.1022
+      },
+      "rejection_rate": {
+        "estimate": 0.8704,
+        "hi": 0.8725,
+        "level": 0.95,
+        "lo": 0.8683
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.6375,
+      "effect": 0.2,
+      "inconclusive_rate": 0.001,
+      "mean_trials": 108.6811,
+      "mean_trials_to_pass": 77.9843,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0178,
+        "hi": 0.0186,
+        "level": 0.95,
+        "lo": 0.017
+      },
+      "rejection_rate": {
+        "estimate": 0.9812,
+        "hi": 0.982,
+        "level": 0.95,
+        "lo": 0.9804
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0001,
+      "mean_trials": 100.9281,
+      "mean_trials_to_pass": 71.61,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0034,
+        "hi": 0.0038,
+        "level": 0.95,
+        "lo": 0.003
+      },
+      "rejection_rate": {
+        "estimate": 0.9965,
+        "hi": 0.9968,
+        "level": 0.95,
+        "lo": 0.9961
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.2709,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 87.1322,
+      "mean_trials_to_pass": 52.9254,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0094,
+        "hi": 0.01,
+        "level": 0.95,
+        "lo": 0.0088
+      },
+      "rejection_rate": {
+        "estimate": 0.9906,
+        "hi": 0.9912,
+        "level": 0.95,
+        "lo": 0.99
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.62,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 63.8786,
+      "mean_trials_to_pass": 51.9444,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0002,
+        "hi": 0.0003,
+        "level": 0.95,
+        "lo": 0.0001
+      },
+      "rejection_rate": {
+        "estimate": 0.9998,
+        "hi": 0.9999,
+        "level": 0.95,
+        "lo": 0.9997
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 60.8378,
+      "mean_trials_to_pass": null,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0,
+        "hi": 0.0,
+        "level": 0.95,
+        "lo": 0.0
+      },
+      "rejection_rate": {
+        "estimate": 1.0,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 1.0
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.3,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 56.6843,
+      "mean_trials_to_pass": 52.0182,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.0006,
+        "hi": 0.0007,
+        "level": 0.95,
+        "lo": 0.0004
+      },
+      "rejection_rate": {
+        "estimate": 0.9994,
+        "hi": 0.9996,
+        "level": 0.95,
+        "lo": 0.9993
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.546,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0467,
+      "mean_trials": 137.5785,
+      "mean_trials_to_pass": 122.3758,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.918,
+        "hi": 0.9197,
+        "level": 0.95,
+        "lo": 0.9163
+      },
+      "rejection_rate": {
+        "estimate": 0.0353,
+        "hi": 0.0364,
+        "level": 0.95,
+        "lo": 0.0341
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.42,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0909,
+      "mean_trials": 165.4414,
+      "mean_trials_to_pass": 139.5383,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.8788,
+        "hi": 0.8808,
+        "level": 0.95,
+        "lo": 0.8768
+      },
+      "rejection_rate": {
+        "estimate": 0.0303,
+        "hi": 0.0313,
+        "level": 0.95,
+        "lo": 0.0292
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.21,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0832,
+      "mean_trials": 120.482,
+      "mean_trials_to_pass": 93.2981,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.9065,
+        "hi": 0.9083,
+        "level": 0.95,
+        "lo": 0.9047
+      },
+      "rejection_rate": {
+        "estimate": 0.0103,
+        "hi": 0.0109,
+        "level": 0.95,
+        "lo": 0.0096
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5947,
+      "effect": 0.1,
+      "inconclusive_rate": 0.1147,
+      "mean_trials": 197.4708,
+      "mean_trials_to_pass": 131.6833,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.2588,
+        "hi": 0.2615,
+        "level": 0.95,
+        "lo": 0.2561
+      },
+      "rejection_rate": {
+        "estimate": 0.6265,
+        "hi": 0.6295,
+        "level": 0.95,
+        "lo": 0.6235
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.46,
+      "effect": 0.1,
+      "inconclusive_rate": 0.115,
+      "mean_trials": 211.7236,
+      "mean_trials_to_pass": 131.6966,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.1177,
+        "hi": 0.1197,
+        "level": 0.95,
+        "lo": 0.1157
+      },
+      "rejection_rate": {
+        "estimate": 0.7673,
+        "hi": 0.7699,
+        "level": 0.95,
+        "lo": 0.7647
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.2355,
+      "effect": 0.1,
+      "inconclusive_rate": 0.0156,
+      "mean_trials": 168.4275,
+      "mean_trials_to_pass": 63.619,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.1466,
+        "hi": 0.1488,
+        "level": 0.95,
+        "lo": 0.1444
+      },
+      "rejection_rate": {
+        "estimate": 0.8378,
+        "hi": 0.8401,
+        "level": 0.95,
+        "lo": 0.8355
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.6375,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0012,
+      "mean_trials": 108.7894,
+      "mean_trials_to_pass": 80.1779,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0175,
+        "hi": 0.0183,
+        "level": 0.95,
+        "lo": 0.0167
+      },
+      "rejection_rate": {
+        "estimate": 0.9813,
+        "hi": 0.9822,
+        "level": 0.95,
+        "lo": 0.9805
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0001,
+      "mean_trials": 100.9747,
+      "mean_trials_to_pass": 74.1515,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0033,
+        "hi": 0.0037,
+        "level": 0.95,
+        "lo": 0.0029
+      },
+      "rejection_rate": {
+        "estimate": 0.9966,
+        "hi": 0.9969,
+        "level": 0.95,
+        "lo": 0.9962
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.2709,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 87.1752,
+      "mean_trials_to_pass": 52.5434,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0096,
+        "hi": 0.0102,
+        "level": 0.95,
+        "lo": 0.009
+      },
+      "rejection_rate": {
+        "estimate": 0.9904,
+        "hi": 0.991,
+        "level": 0.95,
+        "lo": 0.9898
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.6747,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 65.3497,
+      "mean_trials_to_pass": 58.0685,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0007,
+        "hi": 0.0009,
+        "level": 0.95,
+        "lo": 0.0006
+      },
+      "rejection_rate": {
+        "estimate": 0.9993,
+        "hi": 0.9994,
+        "level": 0.95,
+        "lo": 0.9991
+      },
+      "rho": -0.3,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.54,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 61.7744,
+      "mean_trials_to_pass": 59.0,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0,
+        "hi": 0.0001,
+        "level": 0.95,
+        "lo": 0.0
+      },
+      "rejection_rate": {
+        "estimate": 1.0,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.9999
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.3155,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 56.6564,
+      "mean_trials_to_pass": 50.7667,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.7,
+      "pass_rate": {
+        "estimate": 0.0003,
+        "hi": 0.0004,
+        "level": 0.95,
+        "lo": 0.0002
+      },
+      "rejection_rate": {
+        "estimate": 0.9997,
+        "hi": 0.9998,
+        "level": 0.95,
+        "lo": 0.9996
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.18,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0181,
+      "mean_trials": 82.4921,
+      "mean_trials_to_pass": 75.7365,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.9767,
+        "hi": 0.9777,
+        "level": 0.95,
+        "lo": 0.9758
+      },
+      "rejection_rate": {
+        "estimate": 0.0052,
+        "hi": 0.0056,
+        "level": 0.95,
+        "lo": 0.0047
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.09,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 49.2077,
+      "mean_trials_to_pass": 49.202,
+      "mixture": null,
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 1.0,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.9999
+      },
+      "rejection_rate": {
+        "estimate": 0.0001,
+        "hi": 0.0001,
+        "level": 0.95,
+        "lo": 0.0
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.26,
+      "effect": 0.1,
+      "inconclusive_rate": 0.029,
+      "mean_trials": 182.0207,
+      "mean_trials_to_pass": 61.7311,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.0967,
+        "hi": 0.0986,
+        "level": 0.95,
+        "lo": 0.0949
+      },
+      "rejection_rate": {
+        "estimate": 0.8743,
+        "hi": 0.8764,
+        "level": 0.95,
+        "lo": 0.8723
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.14,
+      "effect": 0.1,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 97.9959,
+      "mean_trials_to_pass": 70.2687,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.5994,
+        "hi": 0.6024,
+        "level": 0.95,
+        "lo": 0.5963
+      },
+      "rejection_rate": {
+        "estimate": 0.4006,
+        "hi": 0.4037,
+        "level": 0.95,
+        "lo": 0.3976
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.34,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 91.3896,
+      "mean_trials_to_pass": 51.4341,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.0018,
+        "hi": 0.0021,
+        "level": 0.95,
+        "lo": 0.0016
+      },
+      "rejection_rate": {
+        "estimate": 0.9982,
+        "hi": 0.9984,
+        "level": 0.95,
+        "lo": 0.9979
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.2025,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 82.5388,
+      "mean_trials_to_pass": 55.9651,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.0401,
+        "hi": 0.0413,
+        "level": 0.95,
+        "lo": 0.0389
+      },
+      "rejection_rate": {
+        "estimate": 0.9599,
+        "hi": 0.9611,
+        "level": 0.95,
+        "lo": 0.9587
+      },
+      "rho": 0.5,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.42,
+      "effect": 0.3,
+      "inconclusive_rate": 0.0,
+      "mean_trials": 58.8245,
+      "mean_trials_to_pass": 48.0,
+      "mixture": null,
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.9,
+      "pass_rate": {
+        "estimate": 0.0,
+        "hi": 0.0,
+        "level": 0.95,
+        "lo": 0.0
+      },
+      "rejection_rate": {
+        "estimate": 1.0,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 1.0
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.54,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0003,
+      "mean_trials": 103.6944,
+      "mean_trials_to_pass": 72.2262,
+      "mixture": "half unchanged at 0.5, half drop 0.4 at 0.7",
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.6,
+      "pass_rate": {
+        "estimate": 0.0053,
+        "hi": 0.0058,
+        "level": 0.95,
+        "lo": 0.0049
+      },
+      "rejection_rate": {
+        "estimate": 0.9944,
+        "hi": 0.9949,
+        "level": 0.95,
+        "lo": 0.9939
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.6,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0006,
+      "mean_trials": 106.7945,
+      "mean_trials_to_pass": 77.2536,
+      "mixture": "half up 0.2 from 0.4, half drop 0.6 at 0.8",
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.6,
+      "pass_rate": {
+        "estimate": 0.0123,
+        "hi": 0.013,
+        "level": 0.95,
+        "lo": 0.0117
+      },
+      "rejection_rate": {
+        "estimate": 0.987,
+        "hi": 0.9878,
+        "level": 0.95,
+        "lo": 0.9863
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.84,
+      "effect": 0.2,
+      "inconclusive_rate": 0.0051,
+      "mean_trials": 115.6626,
+      "mean_trials_to_pass": 86.8925,
+      "mixture": "half up 0.6 from 0.2, half drop 1.0 at 1.0",
+      "nominal": 0.8,
+      "ok": true,
+      "p_baseline": 0.6,
+      "pass_rate": {
+        "estimate": 0.0733,
+        "hi": 0.0749,
+        "level": 0.95,
+        "lo": 0.0717
+      },
+      "rejection_rate": {
+        "estimate": 0.9216,
+        "hi": 0.9232,
+        "level": 0.95,
+        "lo": 0.9199
+      },
+      "rho": 0.0,
+      "streams": 100000
+    },
+    {
+      "discordance": 0.5,
+      "effect": 0.0,
+      "inconclusive_rate": 0.0603,
+      "mean_trials": 146.1024,
+      "mean_trials_to_pass": 127.572,
+      "mixture": "half up 0.2 from 0.5, half drop 0.2 at 0.5",
+      "nominal": 0.05,
+      "ok": true,
+      "p_baseline": 0.5,
+      "pass_rate": {
+        "estimate": 0.9067,
+        "hi": 0.9085,
+        "level": 0.95,
+        "lo": 0.9049
+      },
+      "rejection_rate": {
+        "estimate": 0.033,
+        "hi": 0.0341,
+        "level": 0.95,
+        "lo": 0.0319
+      },
+      "rho": 0.0,
+      "streams": 100000
+    }
+  ],
+  "command": "python -m flightdeck.stats.validate --out results/stats-validation.json --streams 100000 --seed 20261219 --min-pairs-before-pass 48",
+  "min_effect": 0.2,
+  "min_pairs_before_pass": 48,
+  "seed": 20261219,
+  "skipped": [
+    "p=0.9 delta=0.0 rho=-0.3: rho=-0.3 is infeasible for margins 0.9, 0.9: p11=0.783000 outside [0.800000, 0.900000]",
+    "p=0.9 delta=0.1 rho=-0.3: rho=-0.3 is infeasible for margins 0.9, 0.8: p11=0.684000 outside [0.700000, 0.800000]",
+    "p=0.9 delta=0.2 rho=-0.3: rho=-0.3 is infeasible for margins 0.9, 0.7: p11=0.588757 outside [0.600000, 0.700000]",
+    "p=0.9 delta=0.3 rho=-0.3: rho=-0.3 is infeasible for margins 0.9, 0.6: p11=0.495909 outside [0.500000, 0.600000]",
+    "p=0.9 delta=0.3 rho=0.5: rho=0.5 is infeasible for margins 0.9, 0.6: p11=0.613485 outside [0.500000, 0.600000]"
+  ],
+  "status": "measured",
+  "verdict": "pass",
+  "verdict_rule": "fail if any cell with effect 0 has a rejection rate above alpha by more than its Monte Carlo 95% half-width, or any cell with effect at least min_effect has a pass rate above beta by more than its half-width; power below 1 - beta is reported, not a failure"
+}

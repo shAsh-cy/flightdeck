@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "command": "flightdeck replay --corpus sim --all",
+      "detail": "trajectories replayed with the same hash chain, final state and verdict",
+      "id": "replay-fidelity",
+      "label": "Replay fidelity",
+      "simulated": true,
+      "source": "results/replay-fidelity.json",
+      "status": "measured",
+      "value": "744 of 744"
+    },
+    {
+      "command": "flightdeck gate --mutants --tier 1",
+      "detail": "sequential-impact strategy, tier 1. fixed-n: 11 of 15 mutants, 0 of 5 null changes flagged; sequential: 10 of 15 mutants, 0 of 5 null changes flagged; sequential-impact: 10 of 15 mutants, 0 of 5 null changes flagged",
+      "id": "mutants-detected",
+      "label": "Mutants detected",
+      "simulated": true,
+      "source": "results/mutants.json",
+      "status": "measured",
+      "value": "10 of 15 (sequential-impact), 0 of 5 null changes flagged"
+    },
+    {
+      "command": "flightdeck gate --mutants --tier 1",
+      "detail": "median estimated tokens of the simulated model per gate decision, by strategy",
+      "id": "tokens-per-decision",
+      "label": "Median tokens per gate decision",
+      "simulated": true,
+      "source": "results/mutants.json",
+      "status": "measured",
+      "value": "fixed-n 6924, sequential 2792, sequential-impact 3352"
+    },
+    {
+      "command": "python -m flightdeck.report.perf --runs 5 --out results/perf.json",
+      "detail": "median of 5 runs (min 14.949 ms, max 19.839 ms) on AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18; target at most 1 ms or 10% of the floor, whichever is larger: missed",
+      "id": "proxy-overhead",
+      "label": "Proxy overhead p50",
+      "simulated": false,
+      "source": "results/perf.json",
+      "status": "measured",
+      "value": "18.144 ms"
+    }
+  ]
+}

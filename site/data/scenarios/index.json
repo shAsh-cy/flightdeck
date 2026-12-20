@@ -1,0 +1,27 @@
+[
+  {
+    "file": "scenarios/duplicate-refund.json",
+    "id": "duplicate-refund",
+    "title": "A retry without an idempotency key refunds twice"
+  },
+  {
+    "file": "scenarios/identical-replay.json",
+    "id": "identical-replay",
+    "title": "An unchanged agent replays for free"
+  },
+  {
+    "file": "scenarios/pagination-stopped-early.json",
+    "id": "pagination-stopped-early",
+    "title": "Search stops at the first page"
+  },
+  {
+    "file": "scenarios/rate-limit-storm.json",
+    "id": "rate-limit-storm",
+    "title": "Retries that ignore Retry-After"
+  },
+  {
+    "file": "scenarios/schema-drift.json",
+    "id": "schema-drift",
+    "title": "A renamed field is read with a hard-coded name"
+  }
+]

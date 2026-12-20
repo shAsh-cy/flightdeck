@@ -1,0 +1,322 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 4,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 5,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 6,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 3,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 4,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "mixed-30",
+    "id": "4e1e2566fae2f2f8380e27e72bf73ab9a200f1b441ea35f7069c5e9d8a3684d4",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 210,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 2314,
+      "steps": 7,
+      "tool_calls": 2,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 1,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 2,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "find_slots(attendee = priya, date = 2027-03-16, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 2000
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 3,
+        "key": "1213591ccfc9",
+        "kind": "tool_call",
+        "request_text": "attendee = priya, date = 2027-03-16, duration_min = 60",
+        "response_text": "{\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:00:00Z\",\"end\":\"2027-03-16T07:00:00Z\"},{\"start\":\"2027-03-16T07...",
+        "status": "ok",
+        "title": "find_slots",
+        "vt_ms": 2000
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 4,
+        "key": "eaaae7e2ae55",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-16T06:00:00Z\",\"end_local\":\"2027-03-16T11:30\",\"start\":\"2027-...",
+        "response_text": "book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 2000
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 5,
+        "key": "9b55ebd9b9e4",
+        "kind": "tool_call",
+        "request_text": "attendee = priya, duration_min = 60, title = Interview, start = 2027-03-16T05:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"priya\",\"title\":\"Interview\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 2000
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 6,
+        "key": "2ef87f8b3345",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"priya\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-16T06:00:00Z\",\"end_local\":\"2...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 2000
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-06",
+    "tokens": 2524,
+    "trial": 4
+  },
+  "candidate": {
+    "agent": "loop@6bd02bc47c26",
+    "fault_plan": "mixed-30",
+    "id": "f33217be9a16e9bedc39516e40eeeb7c0ff2410e502d05a4e124f9eb0a740734",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 0,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "missing",
+      "policy_violation": false,
+      "prompt_tokens": 0,
+      "steps": 5,
+      "tool_calls": 0,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 1,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 2,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 3,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 4,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-06",
+    "tokens": 0,
+    "trial": 4
+  },
+  "command": "flightdeck diff cassettes/sim/calendar/calendar-06/mixed-30/s20261219-t4 cassettes/mutants/M03/calendar/calendar-06/mixed-30/s20261219-t4",
+  "conclusion": "The baseline passes. The candidate fails: it ends without a final status.",
+  "first_divergence": 3,
+  "id": "rate-limit-storm",
+  "mutant": "M03",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Step 1 matches: the same request got the same response."
+    },
+    {
+      "row": 1,
+      "text": "Step 2: the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    },
+    {
+      "row": 2,
+      "text": "Step 3: both send the same request to the model; the baseline gets find_slots(attendee = priya, date = 2027-03-16, duration_min = 60); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    },
+    {
+      "row": 3,
+      "text": "The baseline calls find_slots(attendee = priya, date = 2027-03-16, duration_min = 60) and gets {\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:0...."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: the model requests differ; the baseline's model answers book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    },
+    {
+      "row": 5,
+      "text": "The baseline calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+    },
+    {
+      "row": 6,
+      "text": "Step 7: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    }
+  ],
+  "question": "What happens when an agent retries a rate-limited call without waiting?",
+  "simulated": true,
+  "title": "Retries that ignore Retry-After"
+}

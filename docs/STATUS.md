@@ -15,8 +15,8 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 
 | Claim | Measured value | Command |
 |---|---|---|
-| C1 replay is sound and free | 744 of 744 trajectories replayed exactly, 0 model tokens, 0 tool side effects, simulated model (`results/replay-fidelity.json`). Masking audit: in progress with the Tier 1 mutant run. | `flightdeck replay --corpus sim --all --json` |
-| C2 the gate has teeth at a stated cost | Tier 1 mutant run in progress. Monte Carlo of the decision rule: verdict pass (`results/stats-validation.json`). | `make mutants`, `make stats-validate` |
+| C1 replay is sound and free | 744 of 744 trajectories replayed with identical chain, final state and verdict, 0 model tokens, 0 tool side effects, simulated model (`results/replay-fidelity.json`; last run at f9284ee). 0 masked changes in 60 mutant gate runs (`results/mutants.json`). | `flightdeck replay --corpus sim --all --json`, `make mutants` |
+| C2 the gate has teeth at a stated cost | Tier 1, simulated model: fixed-n 11 of 15 mutants in 5051 candidate trials, sequential 10 of 15 in 885, sequential with impact selection 10 of 15 in 378; 0 of 5 null changes flagged by each; median estimated tokens per decision 6924, 2792 and 3352 (`results/mutants.json`; docs/MUTANTS.md has a decision for every miss). Monte Carlo of the decision rule: verdict pass, type I error at most 0.038, power at delta 0.2 at least 0.92 (`results/stats-validation.json`). | `make mutants`, `make stats-validate` |
 | C3 reliability is reported honestly | not run on a real model; local-model smoke run in progress | `make exp-local`, `make exp-groq MODEL=...` |
 
 ## Missed targets

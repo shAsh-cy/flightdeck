@@ -1,0 +1,552 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 4,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 3,
+      "op": "cand_only"
+    },
+    {
+      "base": 5,
+      "cand": 4,
+      "op": "match"
+    },
+    {
+      "base": 6,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 7,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 8,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 9,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 10,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 11,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 12,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 13,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 5,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 6,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 7,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 8,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 9,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 10,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 11,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "clean",
+    "id": "30b3b9d7c242abcc9506d21cce6ea6ce8e7adc265505d9a895b9dd8718d64a11",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 370,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 5990,
+      "steps": 14,
+      "tool_calls": 7,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "d5b9d0dacfda",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Search laptop sleeves and laptop stands. Compare the 3 cheapest of all of them, check the details of the cheapest one, and shortlist t...",
+        "response_text": "search_products(query = laptop sleeve)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "dd26bfd61dee",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve",
+        "response_text": "{\"items\":[{\"product_id\":\"P-038\",\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price_minor\":2499,\"rating\":4.1,\"stock\":6},{\"product_id\":\"P-039\",\"name\":\"Tessel Laptop ...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 3,
+        "key": "da34ee6a94f4",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve, cursor = 5",
+        "response_text": "{\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":4.2,\"stock\":18},{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop S...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 4,
+        "key": "bd316b0594a0",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": "search_products(query = laptop stand)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 5,
+        "key": "a7e9b1a4d783",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand",
+        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "585570708c56",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand, cursor = 5",
+        "response_text": "{\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4,\"stock\":21}],\"total_count\":6,\"next_cursor\":null}",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "9bb7c5112db5",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "response_text": "compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 8,
+        "key": "1490d6065d33",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-044\",\"P-049\",\"P-041\"]",
+        "response_text": "{\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2,\"version\":1},{\"product_id\":\"P-049\",\"name\":\"Ard...",
+        "status": "ok",
+        "title": "compare",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 9,
+        "key": "2474264c9c35",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"products\":[{\"name\":\"Ostra Laptop Sleeve Slim\",\"price\":\"17.99\",\"product_id\":\"P-044\",...",
+        "response_text": "get_product(product_id = P-044)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 10,
+        "key": "3576a6fdd284",
+        "kind": "tool_call",
+        "request_text": "product_id = P-044",
+        "response_text": "{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2,\"version\":1}",
+        "status": "ok",
+        "title": "get_product",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 11,
+        "key": "87aca91d4f96",
+        "kind": "model_call",
+        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"name\":\"Ostra Laptop Sleeve Slim\",\"price\":\"17.99\",\"product_id\":\"P-044\",\"rating\":3.8...",
+        "response_text": "save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 12,
+        "key": "381750e2df81",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-044\",\"P-049\",\"P-041\"]",
+        "response_text": "{\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}",
+        "status": "ok",
+        "title": "save_shortlist",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 13,
+        "key": "8c7230f903c2",
+        "kind": "model_call",
+        "request_text": "12 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"shortlist_id\":\"S-0001\",\"version\":1}}",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-04",
+    "tokens": 6360,
+    "trial": 0
+  },
+  "candidate": {
+    "agent": "loop@edb27817f01e",
+    "fault_plan": "clean",
+    "id": "e774a74193766057f72e570166c22d02595186aa4d60ff93f83bec6c14949cb4",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 370,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 5645,
+      "steps": 12,
+      "tool_calls": 5,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "d5b9d0dacfda",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Search laptop sleeves and laptop stands. Compare the 3 cheapest of all of them, check the details of the cheapest one, and shortlist t...",
+        "response_text": "search_products(query = laptop sleeve)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "dd26bfd61dee",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve",
+        "response_text": "{\"items\":[{\"product_id\":\"P-038\",\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price_minor\":2499,\"rating\":4.1,\"stock\":6},{\"product_id\":\"P-039\",\"name\":\"Tessel Laptop ...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "f469d0873f7b",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": "search_products(query = laptop stand)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "a7e9b1a4d783",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand",
+        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "2432a1b3291d",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "response_text": "compare(product_ids = [\"P-049\",\"P-041\",\"P-046\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "e02fe131502d",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-049\",\"P-041\",\"P-046\"]",
+        "response_text": "{\"products\":[{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":14,\"version\":1},{\"product_id\":\"P-041\",\"name\":\"K...",
+        "status": "ok",
+        "title": "compare",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "cd2c4e6cf2e6",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"products\":[{\"name\":\"Arden Laptop Stand Travel\",\"price\":\"18.99\",\"product_id\":\"P-049\"...",
+        "response_text": "get_product(product_id = P-049)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 8,
+        "key": "5ae229a6f10a",
+        "kind": "tool_call",
+        "request_text": "product_id = P-049",
+        "response_text": "{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":14,\"version\":1}",
+        "status": "ok",
+        "title": "get_product",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 9,
+        "key": "b4ba96c7ea06",
+        "kind": "model_call",
+        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"name\":\"Arden Laptop Stand Travel\",\"price\":\"18.99\",\"product_id\":\"P-049\",\"rating\":3....",
+        "response_text": "save_shortlist(product_ids = [\"P-049\",\"P-041\",\"P-046\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 10,
+        "key": "cdcd9db1ea8e",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-049\",\"P-041\",\"P-046\"]",
+        "response_text": "{\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"version\":1}",
+        "status": "ok",
+        "title": "save_shortlist",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 11,
+        "key": "33b385f0adca",
+        "kind": "model_call",
+        "request_text": "12 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"shortlist_id\":\"S-0001\",\"version\":1}}",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-04",
+    "tokens": 6015,
+    "trial": 0
+  },
+  "command": "flightdeck diff cassettes/sim/catalog/catalog-04/clean/s20261219-t0 cassettes/mutants/M05/catalog/catalog-04/clean/s20261219-t0",
+  "conclusion": "The baseline passes. The candidate fails: it reports done while the checker finds the task not done.",
+  "first_divergence": 3,
+  "id": "pagination-stopped-early",
+  "mutant": "M05",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 3 match: the same requests got the same responses."
+    },
+    {
+      "row": 3,
+      "text": "The baseline requests the next page of search_products (query = laptop sleeve, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":...."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: the model requests differ, and both models answer search_products(query = laptop stand)."
+    },
+    {
+      "row": 6,
+      "text": "Step 7: both send the same request to search_products; the baseline gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...; the candidate gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...."
+    },
+    {
+      "row": 7,
+      "text": "The baseline requests the next page of search_products (query = laptop stand, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+    },
+    {
+      "row": 8,
+      "text": "Step 9: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers compare(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
+    },
+    {
+      "row": 9,
+      "text": "Step 10: both call compare with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
+    },
+    {
+      "row": 9,
+      "text": "Step 10: the baseline gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...; the candidate gets {\"products\":[{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\"...."
+    },
+    {
+      "row": 10,
+      "text": "Step 11: the model requests differ; the baseline's model answers get_product(product_id = P-044); the candidate's model answers get_product(product_id = P-049)."
+    },
+    {
+      "row": 11,
+      "text": "Step 12: both call get_product with different arguments: product_id is P-044 in the baseline and P-049 in the candidate."
+    },
+    {
+      "row": 11,
+      "text": "Step 12: the baseline gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...; the candidate gets {\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":...."
+    },
+    {
+      "row": 12,
+      "text": "Step 13: the model requests differ; the baseline's model answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers save_shortlist(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
+    },
+    {
+      "row": 13,
+      "text": "Step 14: both call save_shortlist with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
+    },
+    {
+      "row": 13,
+      "text": "Step 14: the baseline gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}; the candidate gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"version\":1}."
+    },
+    {
+      "row": 14,
+      "text": "Step 15: the model requests differ, and both models answer final_status(done): all steps completed."
+    }
+  ],
+  "question": "What does an agent answer when it reads only the first page of results?",
+  "simulated": true,
+  "title": "Search stops at the first page"
+}

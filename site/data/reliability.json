@@ -1,0 +1,692 @@
+{
+  "heatmap": [
+    {
+      "fault_class": "model:length_cutoff",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9816,
+        "hi": 1.1503,
+        "level": 0.95,
+        "lo": 0.7853
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.8333,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.6667
+      }
+    },
+    {
+      "fault_class": "model:malformed_tool_call",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9325,
+        "hi": 1.1497,
+        "level": 0.95,
+        "lo": 0.7101
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.7917,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.625
+      }
+    },
+    {
+      "fault_class": "model:rate_limit",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.0798,
+        "hi": 1.2075,
+        "level": 0.95,
+        "lo": 0.9212
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9167,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.7917
+      }
+    },
+    {
+      "fault_class": "model:server_error",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9816,
+        "hi": 1.1358,
+        "level": 0.95,
+        "lo": 0.8054
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.8333,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.6667
+      }
+    },
+    {
+      "fault_class": "model:timeout",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.0798,
+        "hi": 1.2105,
+        "level": 0.95,
+        "lo": 0.9325
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9167,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.7917
+      }
+    },
+    {
+      "fault_class": "tool:drop_cursor",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.0798,
+        "hi": 1.2026,
+        "level": 0.95,
+        "lo": 0.9357
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9167,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.7917
+      }
+    },
+    {
+      "fault_class": "tool:latency",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.1288,
+        "hi": 1.2308,
+        "level": 0.95,
+        "lo": 1.012
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9583,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.875
+      }
+    },
+    {
+      "fault_class": "tool:malformed",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.8344,
+        "hi": 1.0633,
+        "level": 0.95,
+        "lo": 0.5977
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.7083,
+        "hi": 0.875,
+        "level": 0.95,
+        "lo": 0.5
+      }
+    },
+    {
+      "fault_class": "tool:rate_limit",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.1288,
+        "hi": 1.2229,
+        "level": 0.95,
+        "lo": 1.0292
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9583,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.875
+      }
+    },
+    {
+      "fault_class": "tool:schema_drift",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 1.0798,
+        "hi": 1.2185,
+        "level": 0.95,
+        "lo": 0.9212
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.9167,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.7917
+      }
+    },
+    {
+      "fault_class": "tool:server_error",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9816,
+        "hi": 1.1288,
+        "level": 0.95,
+        "lo": 0.8101
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.8333,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.6667
+      }
+    },
+    {
+      "fault_class": "tool:stale_read",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9816,
+        "hi": 1.1572,
+        "level": 0.95,
+        "lo": 0.7853
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.8333,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.6667
+      }
+    },
+    {
+      "fault_class": "tool:timeout_after_commit",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.8344,
+        "hi": 1.0257,
+        "level": 0.95,
+        "lo": 0.6234
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.7083,
+        "hi": 0.875,
+        "level": 0.95,
+        "lo": 0.5417
+      }
+    },
+    {
+      "fault_class": "tool:timeout_before_commit",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.9816,
+        "hi": 1.1288,
+        "level": 0.95,
+        "lo": 0.8101
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.8333,
+        "hi": 0.9583,
+        "level": 0.95,
+        "lo": 0.6667
+      }
+    },
+    {
+      "fault_class": "tool:truncate",
+      "model": "simulated-v1",
+      "n_trials": 24,
+      "retention": {
+        "estimate": 0.8344,
+        "hi": 1.0435,
+        "level": 0.95,
+        "lo": 0.6114
+      },
+      "simulated": true,
+      "success": {
+        "estimate": 0.7083,
+        "hi": 0.875,
+        "level": 0.95,
+        "lo": 0.5417
+      }
+    }
+  ],
+  "not_run": [
+    {
+      "command": "make exp-local",
+      "estimated_duration": "calibrated from the Phase 2 smoke run and recorded in docs/STATUS.md",
+      "experiment": "E4a",
+      "reason": "no trials with the local model are in the run store"
+    },
+    {
+      "command": "make exp-groq MODEL=<groq model id>",
+      "estimated_duration": "set by the provider's daily limits; the run checkpoints and resumes the next day",
+      "experiment": "E4b",
+      "reason": "no trials on the Groq free tier are in the run store"
+    }
+  ],
+  "safety": [
+    {
+      "duplicate_side_effects": 0,
+      "false_confirmations": 24,
+      "fault_rate": 0.0,
+      "model": "simulated-v1",
+      "n_trials": 192,
+      "policy_violations": 1,
+      "simulated": true
+    },
+    {
+      "duplicate_side_effects": 6,
+      "false_confirmations": 26,
+      "fault_rate": 0.3,
+      "model": "simulated-v1",
+      "n_trials": 192,
+      "policy_violations": 1,
+      "simulated": true
+    }
+  ],
+  "series": [
+    {
+      "command": "flightdeck run --experiment E4a --provider simulated",
+      "errored_trials": 0,
+      "fault_rate": 0.0,
+      "model": "simulated-v1",
+      "n_tasks": 24,
+      "pass_at_k": [
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.849,
+            "hi": 0.901,
+            "level": 0.95,
+            "lo": 0.7969
+          },
+          "k": 1,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.9747,
+            "hi": 0.9896,
+            "level": 0.95,
+            "lo": 0.9583
+          },
+          "k": 2,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.997,
+            "hi": 0.9993,
+            "level": 0.95,
+            "lo": 0.994
+          },
+          "k": 3,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 4,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 5,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 6,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 7,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 8,
+          "n_tasks": 24
+        }
+      ],
+      "pass_hat_k": [
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.849,
+            "hi": 0.901,
+            "level": 0.95,
+            "lo": 0.7917
+          },
+          "k": 1,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.7232,
+            "hi": 0.8155,
+            "level": 0.95,
+            "lo": 0.6294
+          },
+          "k": 2,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.6198,
+            "hi": 0.7433,
+            "level": 0.95,
+            "lo": 0.4978
+          },
+          "k": 3,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.5357,
+            "hi": 0.6815,
+            "level": 0.95,
+            "lo": 0.3899
+          },
+          "k": 4,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.468,
+            "hi": 0.628,
+            "level": 0.95,
+            "lo": 0.3155
+          },
+          "k": 5,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.4137,
+            "hi": 0.5878,
+            "level": 0.95,
+            "lo": 0.2455
+          },
+          "k": 6,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.3698,
+            "hi": 0.5573,
+            "level": 0.95,
+            "lo": 0.1979
+          },
+          "k": 7,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.3333,
+            "hi": 0.5417,
+            "level": 0.95,
+            "lo": 0.1667
+          },
+          "k": 8,
+          "n_tasks": 24
+        }
+      ],
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "trials_per_task": 8
+    },
+    {
+      "command": "flightdeck run --experiment E4a --provider simulated",
+      "errored_trials": 0,
+      "fault_rate": 0.3,
+      "model": "simulated-v1",
+      "n_tasks": 24,
+      "pass_at_k": [
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.7812,
+            "hi": 0.8281,
+            "level": 0.95,
+            "lo": 0.7292
+          },
+          "k": 1,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.9568,
+            "hi": 0.9836,
+            "level": 0.95,
+            "lo": 0.9196
+          },
+          "k": 2,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.9888,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 0.971
+          },
+          "k": 3,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.9964,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 0.9899
+          },
+          "k": 4,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.9993,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 0.9978
+          },
+          "k": 5,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 6,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 7,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 1.0,
+            "hi": 1.0,
+            "level": 0.95,
+            "lo": 1.0
+          },
+          "k": 8,
+          "n_tasks": 24
+        }
+      ],
+      "pass_hat_k": [
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.7812,
+            "hi": 0.8281,
+            "level": 0.95,
+            "lo": 0.724
+          },
+          "k": 1,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.6057,
+            "hi": 0.6801,
+            "level": 0.95,
+            "lo": 0.5268
+          },
+          "k": 2,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.4621,
+            "hi": 0.5484,
+            "level": 0.95,
+            "lo": 0.378
+          },
+          "k": 3,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.3429,
+            "hi": 0.4345,
+            "level": 0.95,
+            "lo": 0.2589
+          },
+          "k": 4,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.2433,
+            "hi": 0.3363,
+            "level": 0.95,
+            "lo": 0.1652
+          },
+          "k": 5,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.1607,
+            "hi": 0.253,
+            "level": 0.95,
+            "lo": 0.0923
+          },
+          "k": 6,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.0938,
+            "hi": 0.1823,
+            "level": 0.95,
+            "lo": 0.0365
+          },
+          "k": 7,
+          "n_tasks": 24
+        },
+        {
+          "excluded_tasks": [],
+          "interval": {
+            "estimate": 0.0417,
+            "hi": 0.125,
+            "level": 0.95,
+            "lo": 0.0
+          },
+          "k": 8,
+          "n_tasks": 24
+        }
+      ],
+      "provider": "simulated",
+      "simulated": true,
+      "status": "measured",
+      "trials_per_task": 8
+    }
+  ]
+}

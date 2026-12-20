@@ -1,0 +1,114 @@
+{
+  "command": "python -m flightdeck.report.perf --runs 5 --out results/perf.json",
+  "commit": "6cd7d2673471",
+  "machine": "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18",
+  "metrics": [
+    {
+      "id": "tool_floor_p50",
+      "label": "MCP stdio round trip, SDK client to SDK server (floor), p50",
+      "met": null,
+      "target": "none (floor)",
+      "value": {
+        "maximum": 3233.849,
+        "median": 2592.255,
+        "minimum": 2128.446,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "tool_floor_p99",
+      "label": "MCP stdio round trip, SDK client to SDK server (floor), p99",
+      "met": null,
+      "target": "none (floor)",
+      "value": {
+        "maximum": 14911.925,
+        "median": 9778.18,
+        "minimum": 4122.93,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "tool_overhead_p50",
+      "label": "MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p50",
+      "met": false,
+      "target": "at most 1 ms or 10% of the floor, whichever is larger",
+      "value": {
+        "maximum": 19838.82,
+        "median": 18143.929,
+        "minimum": 14949.188,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "tool_overhead_p99",
+      "label": "MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p99",
+      "met": false,
+      "target": "at most 3 times the p50 overhead",
+      "value": {
+        "maximum": 174977.204,
+        "median": 59484.388,
+        "minimum": 43598.822,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "model_floor_p50",
+      "label": "HTTP round trip, httpx to an OpenAI-compatible stub (floor), p50",
+      "met": null,
+      "target": "none (floor)",
+      "value": {
+        "maximum": 1801.951,
+        "median": 1524.81,
+        "minimum": 1370.137,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "model_floor_p99",
+      "label": "HTTP round trip, httpx to an OpenAI-compatible stub (floor), p99",
+      "met": null,
+      "target": "none (floor)",
+      "value": {
+        "maximum": 6397.227,
+        "median": 4602.114,
+        "minimum": 3042.481,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "model_overhead_p50",
+      "label": "HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p50",
+      "met": false,
+      "target": "at most 1 ms or 10% of the floor, whichever is larger",
+      "value": {
+        "maximum": 4137.492,
+        "median": 3356.932,
+        "minimum": 2634.757,
+        "unit": "us"
+      }
+    },
+    {
+      "id": "model_overhead_p99",
+      "label": "HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p99",
+      "met": false,
+      "target": "at most 3 times the p50 overhead",
+      "value": {
+        "maximum": 87744.61,
+        "median": 17756.023,
+        "minimum": 6382.817,
+        "unit": "us"
+      }
+    }
+  ],
+  "runs": 5,
+  "stage_breakdown_us": {
+    "cassette": 1.128,
+    "fault_decision": 44.515,
+    "forward": 21.032,
+    "framing": 2.032,
+    "normalise_hash": 7.537,
+    "redaction": 10.581,
+    "spool": 11371.5745
+  },
+  "status": "measured"
+}

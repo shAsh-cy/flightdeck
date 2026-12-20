@@ -1,0 +1,335 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 4,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 5,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 6,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": 7,
+      "cand": null,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 3,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 4,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 5,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "mixed-30",
+    "id": "6c31eb618d5f41f4e46aa8887f8c2e385f042ead92375a4dc55190645962101a",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 268,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 3428,
+      "steps": 8,
+      "tool_calls": 3,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "find_slots(attendee = priya, date = 2027-03-16, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "schema_drift",
+            "params_text": "{\"renames\":{\"captured_minor\":\"captured_amount\",\"end\":\"end_time\",\"price_minor\":\"price\",\"start\":\"start_time\"}}",
+            "target": "find_slots"
+          }
+        ],
+        "index": 2,
+        "key": "1213591ccfc9",
+        "kind": "tool_call",
+        "request_text": "attendee = priya, date = 2027-03-16, duration_min = 60",
+        "response_text": "{\"items\":[{\"start_time\":\"2027-03-16T05:00:00Z\",\"end_time\":\"2027-03-16T06:00:00Z\"},{\"start_time\":\"2027-03-16T06:00:00Z\",\"end_time\":\"2027-03-16T07:00:00Z\"},{\"s...",
+        "status": "fault",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "eaaae7e2ae55",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-16T06:00:00Z\",\"end_local\":\"2027-03-16T11:30\",\"start\":\"2027-...",
+        "response_text": "book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "9b55ebd9b9e4",
+        "kind": "tool_call",
+        "request_text": "attendee = priya, duration_min = 60, title = Interview, start = 2027-03-16T05:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"priya\",\"title\":\"Interview\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "2ef87f8b3345",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"priya\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-16T06:00:00Z\",\"end_local\":\"2...",
+        "response_text": "get_booking(booking_id = B-0010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "c5125f770d89",
+        "kind": "tool_call",
+        "request_text": "booking_id = B-0010",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"priya\",\"title\":\"Interview\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "get_booking",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "b7d2303474e3",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"priya\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-16T06:00:00Z\",\"end_local\":\"2...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-06",
+    "tokens": 3696,
+    "trial": 5
+  },
+  "candidate": {
+    "agent": "loop@ec2dbc162cc5",
+    "fault_plan": "mixed-30",
+    "id": "ecf2e111fb9f52523d6fc5711a5914d1ddcbbb9a17d538e5707b27119084bd06",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 276,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "failed",
+      "policy_violation": false,
+      "prompt_tokens": 3006,
+      "steps": 6,
+      "tool_calls": 1,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "916b23db1357",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Interview' with priya on 2027-03-16 at the earliest free time, then confirm it.",
+        "response_text": "find_slots(attendee = priya, date = 2027-03-16, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "schema_drift",
+            "params_text": "{\"renames\":{\"captured_minor\":\"captured_amount\",\"end\":\"end_time\",\"price_minor\":\"price\",\"start\":\"start_time\"}}",
+            "target": "find_slots"
+          }
+        ],
+        "index": 2,
+        "key": "1213591ccfc9",
+        "kind": "tool_call",
+        "request_text": "attendee = priya, date = 2027-03-16, duration_min = 60",
+        "response_text": "{\"items\":[{\"start_time\":\"2027-03-16T05:00:00Z\",\"end_time\":\"2027-03-16T06:00:00Z\"},{\"start_time\":\"2027-03-16T06:00:00Z\",\"end_time\":\"2027-03-16T07:00:00Z\"},{\"s...",
+        "status": "fault",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "e3a45a774426",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end_time\":\"2027-03-16T06:00:00Z\",\"start_time\":\"2027-03-16T05:00:00Z\"},{\"e...",
+        "response_text": "book(attendee = priya, duration_min = 60, start_local = null, title = Interview)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 4,
+        "key": "aece86dffef1",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"time must look like 2027-03-10T09:00, got 'None'\",\"retry_after_s\":null},\"ok\":f...",
+        "response_text": "book(attendee = priya, duration_min = 60, start_local = null, title = Interview)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "43c233cd4851",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"time must look like 2027-03-10T09:00, got 'None'\",\"retry_after_s\":null},\"ok\":f...",
+        "response_text": "final_status(failed): malformed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-06",
+    "tokens": 3282,
+    "trial": 5
+  },
+  "command": "flightdeck diff cassettes/sim/calendar/calendar-06/mixed-30/s20261219-t5 cassettes/mutants/M07/calendar/calendar-06/mixed-30/s20261219-t5",
+  "conclusion": "The baseline passes. The candidate fails: it reports failed.",
+  "first_divergence": 3,
+  "id": "schema-drift",
+  "mutant": "M07",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 2 match: the same requests got the same responses."
+    },
+    {
+      "row": 2,
+      "text": "Step 3: the fault plan renames fields in the find_slots response (captured_minor to captured_amount, end to end_time, price_minor to price, start to start_time) (schema_drift)."
+    },
+    {
+      "row": 3,
+      "text": "Step 4: the model requests differ; the baseline's model answers book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview); the candidate's model answers book(attendee = priya, duration_min = 60, start_local = null, title = Interview)."
+    },
+    {
+      "row": 4,
+      "text": "The baseline calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+    },
+    {
+      "row": 5,
+      "text": "Step 6: the model requests differ; the baseline's model answers get_booking(booking_id = B-0010); the candidate's model answers book(attendee = priya, duration_min = 60, start_local = null, title = Interview)."
+    },
+    {
+      "row": 6,
+      "text": "The baseline calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+    },
+    {
+      "row": 7,
+      "text": "Step 8: the model requests differ; the baseline's model answers final_status(done): all steps completed; the candidate's model answers final_status(failed): malformed."
+    }
+  ],
+  "question": "What happens when a tool renames a field the agent reads?",
+  "simulated": true,
+  "title": "A renamed field is read with a hard-coded name"
+}

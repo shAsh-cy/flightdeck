@@ -28,7 +28,7 @@ def test_tool_call_view(fx) -> None:
     step = traj.steps[0].view
     assert step.kind is StepKind.TOOL_CALL
     assert step.title == "lookup_order"
-    assert step.request_text == "order_id=A-1"
+    assert step.request_text == "order_id = A-1"
     assert step.response_text == '{"captured_minor":1250,"order_id":"A-1"}'
     assert step.status is StepStatus.OK
     assert len(step.key) == 12
@@ -69,7 +69,7 @@ def test_model_call_with_tool_calls_and_usage(fx) -> None:
     assert view.kind is StepKind.MODEL_CALL
     assert view.title == "model"
     assert view.request_text == "2 messages; last user: go"
-    assert view.response_text == "issue_refund(amount=12.50, order_id=A-1)"
+    assert view.response_text == "issue_refund(amount = 12.50, order_id = A-1)"
     assert traj.tokens() == 120
 
 
@@ -109,7 +109,7 @@ def test_a_streamed_model_call_is_read_from_its_chunks(fx) -> None:
     traj = _load(fx, [streamed, cut])
     first, second = (s.view for s in traj.steps)
     assert first.kind is StepKind.MODEL_CALL
-    assert first.response_text == "issue_refund(order_id=A-1) (streamed)"
+    assert first.response_text == "issue_refund(order_id = A-1) (streamed)"
     assert first.status is StepStatus.OK
     assert traj.tokens() == 120
     assert second.response_text == " (streamed)"
@@ -152,7 +152,7 @@ def test_notification_and_other_frames(fx) -> None:
     assert (views[1].kind, views[1].title, views[1].request_text) == (
         StepKind.OTHER,
         "tools/list",
-        "cursor=c",
+        "cursor = c",
     )
     assert views[1].response_text == '{"tools":[]}'
     assert views[2].title == "unknown"

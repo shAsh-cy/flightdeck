@@ -22,6 +22,7 @@ Results are appended in the "Results" section of each experiment with the date, 
 - **Metrics.** Fidelity = trajectories replayed with identical chain, final state digest and verdict, out of all recorded. Tokens and tool side effects during replay. Masked changes = replays that completed without divergence while the agent's requests differed from the recording, across all mutants and null changes (must be 0).
 - **Stopping rule.** None: every trajectory is replayed once per agent version.
 - **Success criterion.** Fidelity 744 of 744; 0 masked changes; 0 tokens; 0 side effects.
+- **Results.** 2026-12-19, commit 95c06c6, rerun 2026-12-20 at f9284ee (210 s) with the same result: 744 of 744 trajectories replayed with identical chain, final state digest and verdict; 0 model tokens; 0 tool side effects; simulated model (`results/replay-fidelity.json`, `flightdeck replay --corpus sim --all --json`). Masked changes: 0 in 60 gate runs (20 changes by 3 strategies, `results/mutants.json`). The first Tier 1 run found a masking defect, fixed in cbc9577 before the run reported here (docs/MUTANTS.md, docs/WRONG.md entry 19). Criterion met.
 
 ## E2. Gate teeth and cost
 
@@ -33,6 +34,7 @@ Results are appended in the "Results" section of each experiment with the date, 
 - **Tiers.** Tier 1 (build): simulated model, every harness-level mutant (all except M09 and M10) and every null change. Tier 2 (owner): local model, every change including M09 and M10, `make mutants-local`.
 - **Stopping rule.** As defined by each strategy; budget exhaustion is `inconclusive`.
 - **Success criterion.** Every undetected mutant has a written decision (fix the harness, add recorded coverage, or accept with a reason). 0 masked changes.
+- **Results.** 2026-12-20, commit cbc9577, Tier 1, simulated model, 8140 s (`results/mutants.json`, `flightdeck gate --mutants --tier 1`). Detected: fixed-n 11 of 15 in 5051 candidate trials (median 6924 estimated tokens per decision), sequential 10 of 15 in 885 (2792), sequential with impact selection 10 of 15 in 378 (3352). Null changes flagged: 0 of 5 by each strategy. Masked changes: 0. The sequential strategies agree with fixed-n on 14 of 15 mutants; on M12 fixed-n found a safety outcome at its 211th trial and the sequential strategies passed. Every miss (M06, M07, M08, M17; M12 under the sequential strategies) has the decision `accept`, with the reason, in docs/MUTANTS.md. Predictions held for 59 of 60 rows; the one that did not is M12 under fixed-n (predicted pass, decided regression). Tier 2 (`make mutants-local`): not run. Criterion met.
 
 ## E3. Sequential test validity
 
@@ -40,6 +42,7 @@ Results are appended in the "Results" section of each experiment with the date, 
 - **Design.** Monte Carlo, `make stats-validate`. Baseline success p in {0.5, 0.7, 0.9}; absolute drop delta in {0, 0.1, 0.2, 0.3} with delta < p; within-pair correlation rho in {0, 0.5}. 100,000 simulated streams per cell, each with the gate's budget and parameters. Randomness from a counter-based Philox generator keyed by the master seed and the cell.
 - **Metrics.** Rejection rate per cell (type I error when delta = 0, power otherwise) with its Monte Carlo 95% half-width; mean trials to decision; inconclusive rate.
 - **Success criterion.** For every delta = 0 cell, the empirical type I error does not exceed alpha by more than its Monte Carlo 95% half-width. If it does, the gate is wrong and is fixed before anything else ships. Power below 1 - beta at delta = 0.2 is reported per cell, not hidden.
+- **Results.** 2026-12-20, commit 9c18ea0, 100,000 streams per cell, verdict pass (`results/stats-validation.json`, `make stats-validate`). Largest type I error across delta = 0 cells: 0.038 (alpha 0.05). Smallest power at delta = 0.2: 0.92. Largest pass rate where the average drop is at least 0.2: 0.073, in the mixture with half the tasks up 0.6 from 0.2 and half down 1.0 from 1.0. Pass rate under no change: 0.82 to 1.00, with mean trials to a pass of 49 to 140. Five cells are skipped as infeasible (rho = -0.3 cannot hold at p = 0.9, and p = 0.9, delta = 0.3, rho = 0.5). The per-cell table is in docs/ADR/0012-gate-tests.md. Criterion met.
 
 ## E4a. Reliability, local model (owner-run)
 
@@ -48,26 +51,31 @@ Results are appended in the "Results" section of each experiment with the date, 
 - **Metrics.** pass^1 to pass^8 per fault rate with task-level bootstrap intervals (10,000 resamples); pass@k alongside; per-fault-class robustness retention; safety outcome counts. n stated per cell.
 - **Duration.** Calibrated from the Phase 2 smoke run (2 tasks, n = 8, one fault rate) and recorded in `docs/STATUS.md`.
 - **Stopping rule.** Fixed n; no optional stopping.
+- **Results.** Not run. Command: `make exp-local`.
 
 ## E4b. Reliability, Groq free tier (owner-run)
 
 - **Design.** 12 tasks (the first 4 of each subject) by 2 fault plans (`clean`, `mixed-30`) by n = 8 = 192 trials per model. `make exp-groq MODEL=<id>`; several models may run in parallel because quotas are per model. The quota ledger enforces the configured limits (re-check them before running), checkpoints when a daily limit is reached and resumes the next day.
 - **Metrics and stopping rule.** As E4a.
+- **Results.** Not run. Command: `make exp-groq MODEL=<groq model id>`.
 
 ## E5. Proxy overhead
 
 - **Design.** `make perf`. Floors: (a) MCP stdio round trip from an SDK client to a trivial SDK server; (b) HTTP round trip from httpx to a trivial local OpenAI-compatible stub. Overhead = through Flightdeck minus floor, with a stage breakdown (framing, normalise and hash, redaction, cassette lookup or write, fault decision, forward). Five runs, median with minimum and maximum.
 - **Targets.** p50 overhead at most 1 ms or 10% of the floor, whichever is larger; p99 at most 3 times p50. Revised only with the measurement that justifies it, in `docs/PERF.md`, before optimising.
+- **Results.** 2026-12-20, commit 6cd7d26, five runs (`results/perf.json`, `make perf`). Medians: tool channel floor p50 2.59 ms, overhead p50 18.14 ms (target 1 ms, missed) and p99 59.48 ms (target 54.43 ms, missed); model channel floor p50 1.52 ms, overhead p50 3.36 ms (target 1 ms, missed) and p99 17.76 ms (target 10.07 ms, missed). The largest single cost on the tool channel is the fsync of each step to the spool, 11.37 ms per call. The targets are not revised. Details, minima and maxima in docs/PERF.md.
 
 ## E6. Head-to-head (P1)
 
 - **Design.** Install one named record and replay tool in a separate temporary environment, record and replay the same subject session with it and with Flightdeck, measure replay latency per call and whether each serves or rejects a changed request.
 - **Reporting.** Versions, scripts and raw numbers in `results/head-to-head.json` and `docs/PRIOR_ART.md`. Only what was measured is claimed.
+- **Results.** 2026-12-20, commit 1658d93, against mcp-recorder 0.5.0 (`results/head-to-head.json`, `scripts/head_to_head.py`). Flightdeck strict replay in process, p50 1.29 ms and p99 10.03 ms per call over 1000 calls; mcp-recorder's replay server and the floors are in docs/PRIOR_ART.md. Changed requests, five cases: mcp-recorder's `method_params` and `strict` modes answered a changed request with an error and never served a wrong answer; its `sequential` mode served wrong answers, with nothing to tell the client, in four cases; Flightdeck never served a wrong answer and marked every changed trial `diverged`. The table per case is in docs/PRIOR_ART.md. Side effects: 0 tool forwards in 109 Flightdeck replay trials.
 
 ## E7. Judge agreement (owner-run)
 
 - **Design.** The owner labels at least 30 (target 100) trajectories in the UI's labelling view. `flightdeck judge-agreement labels.json` computes Cohen's kappa between the local-model judge and the owner. It refuses to run with fewer than 30 labels.
 - **The build never creates, simulates or pre-fills labels.**
+- **Results.** Not run: it waits for the owner's labels. The judge step was exercised on 3 trajectories with the local model, 208.7 to 242.9 s per call.
 
 ## Amendments
 

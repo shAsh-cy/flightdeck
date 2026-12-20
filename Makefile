@@ -125,7 +125,10 @@ bundle-check:
 	$(NPM) run --silent bundle:check
 
 screenshots: ui-build
-	cd ui && $(PW_ENV) npx --no-install playwright test
+	# The long-task budget is measured alone: parallel screenshot workers on the same
+	# cores would be measured with it.
+	cd ui && $(PW_ENV) npx --no-install playwright test tests/e2e/interaction.spec.ts --workers 1
+	cd ui && $(PW_ENV) npx --no-install playwright test tests/e2e/screenshots.spec.ts tests/e2e/real.spec.ts
 
 # ------------------------------------------------------------------ evidence
 
