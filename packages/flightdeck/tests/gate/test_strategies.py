@@ -17,6 +17,7 @@ from gate_fakes import (
 )
 
 from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.ports import GateStrategy, TrialKey
 from flightdeck.contracts.results import Decision, Strategy
 from flightdeck.gate.fixed import FixedN
@@ -153,6 +154,43 @@ async def test_errored_and_diverged_pairs_are_excluded_but_counted() -> None:
     assert result.errored_trials == sum(key.task == "t0" for key in excluded)
     assert result.diverged_trials == sum(key.task == "t1" for key in excluded)
     assert "excluded" not in result.reason
+
+
+def _crashes_on_half(agent: str, key: TrialKey):
+    """The candidate errors on half the keys, in every round, and matches the baseline
+    on the rest. Every stratum still gets counted pairs within two rounds."""
+    if agent == CAND and (int(key.task[1:]) + key.trial) % 2 == 1:
+        return errored()
+    return ok()
+
+
+async def test_a_candidate_that_errors_on_half_the_keys_cannot_pass() -> None:
+    result = await Sequential(SETTINGS).decide(FakeExecutor(live=_crashes_on_half), BASE, CAND, KEYS)
+    assert result.decision is Decision.INCONCLUSIVE
+    assert result.errored_trials > 0.1 * result.trials
+    assert "excluded" in result.reason
+    assert "above the bound of 10%" in result.reason
+
+
+async def test_fixed_n_refuses_a_pass_with_too_many_excluded_pairs() -> None:
+    result = await FixedN(SETTINGS).decide(FakeExecutor(live=_crashes_on_half), BASE, CAND, KEYS)
+    assert result.decision is Decision.INCONCLUSIVE
+    assert result.errored_trials == 192
+    assert "192 of 384 candidate trials were excluded" in result.reason
+
+
+async def test_a_few_excluded_pairs_do_not_block_a_pass() -> None:
+    def live(agent: str, key: TrialKey):
+        return errored() if agent == CAND and key == ORDER[3] else ok()
+
+    result = await Sequential(SETTINGS).decide(FakeExecutor(live=live), BASE, CAND, KEYS)
+    assert result.decision is Decision.PASS
+    assert result.errored_trials == 1
+
+
+def test_the_exclusion_bound_is_validated() -> None:
+    with pytest.raises(ConfigError, match="max_excluded_fraction"):
+        GateSettings(mode=Mode.REPLAY, max_excluded_fraction=1.0)
 
 
 async def test_a_safety_regression_decides_immediately() -> None:

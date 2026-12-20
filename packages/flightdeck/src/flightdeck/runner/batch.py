@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 
 import msgspec
 
+from flightdeck.contracts.cassette import Verdict
 from flightdeck.contracts.errors import QuotaExhaustedError
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.runner.harness import Harness
@@ -54,15 +55,17 @@ class Batch:
         self._on_result = on_result
 
     async def execute(self, specs: Sequence[TrialSpec]) -> BatchSummary:
-        """Run the specs without a stored trial. Raises QuotaExhaustedError (and lets
-        cancellation through) after marking the run resumable."""
+        """Run the specs without a stored result; errored trials count as not done, so a
+        resumed run retries them. Raises QuotaExhaustedError (and lets cancellation
+        through) after marking the run resumable."""
         done = self._store.completed_keys(self._run_id)
         pending = [spec for spec in specs if spec.key not in done]
 
         def sink(result: TrialResult) -> None:
             with self._store.transaction():
                 self._store.record_trial(stored_trial(self._run_id, result))
-                done.add(result.spec.key)
+                if result.outcome.verdict is not Verdict.ERRORED:
+                    done.add(result.spec.key)
                 self._checkpoint(specs, done)
             if self._on_result is not None:
                 self._on_result(result)

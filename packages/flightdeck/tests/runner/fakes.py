@@ -41,6 +41,7 @@ from flightdeck.contracts.errors import (
 )
 from flightdeck.contracts.faultplan import FaultPlan, FaultRule
 from flightdeck.contracts.ports import CassetteRef, ManifestBuilder, StepDraft, StepTicket
+from flightdeck.faults.stage import ServedExchange
 from flightdeck.runner.ports import HarnessParts, TrialCoordinates
 from flightdeck.runner.registry import TrialRegistry
 from flightdeck.runner.trial import ManifestInfo
@@ -402,6 +403,17 @@ class FakeReader:
     def response_frame(self, record: StepRecord) -> Frame | None:
         return self._recorded.responses.get(record.step)
 
+    def request_frame(self, record: StepRecord) -> Frame:
+        message = record.request
+        body = (message.body.text or "").encode()
+        return Frame(
+            channel=record.channel,
+            direction=Direction.TO_UPSTREAM,
+            kind=message.kind,
+            body=body,
+            method=message.method,
+        )
+
     def verify_chain(self) -> bool:
         return not self._recorded.tampered
 
@@ -447,9 +459,9 @@ class FakeCassetteStage:
         writer: FakeWriter | None,
         reader: FakeReader | None,
         *,
-        on_served: object = None,
+        on_served: Callable[[StepRecord], None] | None = None,
     ) -> None:
-        del on_served
+        self._on_served = on_served
         self._mode = mode
         self._writer = writer
         self._reader = reader
@@ -464,6 +476,8 @@ class FakeCassetteStage:
             response = self._reader.response_frame(record)
             assert response is not None
             self._append(ctx, frame, response, ())
+            if self._on_served is not None:
+                self._on_served(record)
             return Respond(response)
         if self._mode is Mode.REPLAY:
             raise ReplayDivergenceError(ctx.step_index, {"key": ctx.request_key})
@@ -541,6 +555,7 @@ class FakeFaultStage:
         self._schedule = schedule
         self._channel = channel
         self._eligible = eligible
+        self.observed: list[tuple[str, int, str | None]] = []
 
     async def on_request(self, ctx: Context, frame: Frame) -> Decision:
         if self._channel is not Channel.TOOL:
@@ -557,6 +572,9 @@ class FakeFaultStage:
 
     async def on_response(self, ctx: Context, request: Frame, response: Frame) -> Frame:
         return response
+
+    def observe_served(self, served: ServedExchange) -> None:
+        self.observed.append((served.key, served.occurrence, served.request.method))
 
 
 class NoopPolicy:
@@ -613,6 +631,8 @@ class FakeProvider:
     calls: int = 0
     quota_after: int | None = None
     fail: bool = False
+    bug: bool = False
+    """Raise an exception that is not a FlightdeckError, as a bug in an adapter would."""
 
     async def complete(self, ctx: Context, request: Frame) -> Frame:
         self.calls += 1
@@ -620,6 +640,8 @@ class FakeProvider:
             raise QuotaExhaustedError("daily limit reached")
         if self.fail:
             raise ProviderError("upstream returned 502")
+        if self.bug:
+            raise KeyError("choices")
         messages = json.loads(request.body)["messages"]
         seen = [m for m in messages if m["role"] == "tool" and '"count"' in m["content"]]
         tool = messages[0]["content"].split(":")[0]
@@ -806,6 +828,9 @@ async def _fake_agent(
                 await sleep(0.5)
             content = json.dumps(result.get("result", {}).get("structuredContent") or result.get("error"))
             messages += [message, {"role": "tool", "content": content}]
+            if agent == "late":
+                # Diverges from "loop" only after its first tool call.
+                messages.append({"role": "user", "content": "go on"})
     return FakeFinal("missing")
 
 

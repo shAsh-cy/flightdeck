@@ -21,3 +21,17 @@ The mutant suite and the gate need thousands of trials. Spawning an agent proces
 - Without faults, process mode and the in-process harness write byte-identical step records and the same trajectory hash for the same task, seed and plan (tests/e2e/test_process_mode.py).
 - Under faults that take virtual time (timeouts, latency), they do not agree on `vt_ms`. In process mode the agent backs off on the wall clock, and the proxy's injected delays are not shared with the gateway's clock, so virtual time stays at 0 where the in-process harness records 30500 ms. Each mode replays its own recordings exactly; a recording made in one mode under such faults does not strictly replay in the other. The gate and every published number use the in-process harness. Sharing one virtual clock across the processes is left open.
 - A gateway process hosts one trajectory at a time.
+
+## Addendum, 2026-12-20: replay-then-live and notifications
+
+Under replay-then-live an unchanged agent scored `fail` on the refunds tasks. The cassette stage forwards a recorded notification (`notifications/initialized`), because a live tool server needs it if the trial branches later. The forward passed through the metered upstream and counted as a tool forward, so the runner took the trial for a branch: it ran the checker against the seed state, where none of the replayed tool calls had run, and wrote a branch cassette with no steps.
+
+- A frame without a response (a notification or an unknown frame) never starts a branch, matched or not. It is forwarded and kept in the prefix, so a later branch still contains it.
+- The runner decides whether a trial branched by watching the cassette stage (`runner.observe.BranchWatch`): a branch is the stage forwarding a request. Without one the recorded outcome and trajectory hash are the trial's, and no branch cassette is written.
+- `tool_forwards` and `model_forwards` count requests only.
+
+## Addendum, 2026-12-20: replay-then-live needs the recording's model settings
+
+Replay-then-live serves the baseline's recorded model responses until the candidate's first miss. The gate executor started it whenever a baseline cassette existed, without the provider check that strict replay (`replay_clean`) makes, so a candidate run with other provider settings (another model, `competence`, `extra_body`) reproduced the baseline's requests, was served the baseline model's answers and inherited the baseline's outcome. The executor now uses replay-then-live only when the manifest's `provider` (`name@<12 hex digest>` of the response-shaping settings) and `model` equal the run's; otherwise the trial is recorded live into the agent's branch corpus.
+
+The same holds for stored outcomes. The gate reuses a stored pass or fail for an agent and key at no cost, and the run store filtered only on the agent's code identity and the key, so `flightdeck gate --provider local` paired the simulated model's stored baseline outcomes with the local model's candidate outcomes. `SqliteRunStore.recorded` now also requires the run's model and provider to match. Runs created by the CLI store the provider's name, and a baseline imported from manifests stores the identity with its digest; the identity is matched exactly, the name by name. Two runs under one provider name with different response-shaping settings are therefore still not told apart by the store; strict replay and replay-then-live tell them apart through the manifest.

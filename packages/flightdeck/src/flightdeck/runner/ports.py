@@ -25,6 +25,7 @@ from flightdeck.contracts.ports import (
     Provider,
     TrajectoryCoordinator,
 )
+from flightdeck.faults.stage import ServedExchange
 from flightdeck.runner.observe import TrialIncidents
 from flightdeck_core.types import (
     Channel,
@@ -134,12 +135,18 @@ class CoordinatorFactory(Protocol):
     def __call__(self, clock: Clock) -> TrajectoryCoordinator: ...
 
 
+class FaultStageLike(Interceptor, Protocol):
+    """flightdeck.faults.FaultStage: the faults slot, told about requests replay served."""
+
+    def observe_served(self, served: ServedExchange) -> None: ...
+
+
 class FaultStageFactory(Protocol):
     """flightdeck.faults.FaultStage for one channel."""
 
     def __call__(
         self, schedule: FaultSchedule, clock: Clock, channel: Channel, eligible: frozenset[str]
-    ) -> Interceptor: ...
+    ) -> FaultStageLike: ...
 
 
 class LoadedPlanLike(Protocol):
@@ -238,6 +245,7 @@ __all__ = [
     "ClientTransportFactory",
     "CoordinatorFactory",
     "FaultStageFactory",
+    "FaultStageLike",
     "GatewayRegistry",
     "HarnessParts",
     "LoadedPlanLike",

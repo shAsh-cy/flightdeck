@@ -144,6 +144,32 @@ async def test_quota_stops_the_batch_and_resume_finishes_it(
     assert store.run(run.run_id).status is RunState.COMPLETE
 
 
+async def test_resume_retries_errored_trials(
+    tmp_path: Path, closing_store: Callable[[Path], SqliteRunStore]
+) -> None:
+    # An errored trial is an infrastructure failure, not a result: resuming the run
+    # runs it again, and the new result replaces the errored row.
+    store = closing_store(tmp_path)
+    run = store.create_run(
+        NewRun(suite="s", kind=RunKind.RUN, agent="a", model="m", provider="p", simulated=True, config={})
+    )
+    plan = specs(run.run_id)[:4]
+    harness, _ = build(tmp_path / "1", workers=1, concurrency=1, provider=FakeProvider(fail=True))
+    await Batch(store, harness, run.run_id).execute(plan)
+    assert store.errored_count(run.run_id) == 4
+    assert store.completed_keys(run.run_id) == set()
+    checkpoint = store.load_checkpoint(run.run_id)
+    assert checkpoint is not None
+    assert (checkpoint.next_index, checkpoint.state["completed"]) == (0, 0)
+
+    harness, _ = build(tmp_path / "2", workers=1, concurrency=1)
+    summary = await Batch(store, harness, run.run_id).execute(plan)
+    assert (summary.skipped, summary.ran) == (0, 4)
+    assert store.errored_count(run.run_id) == 0
+    assert len(store.trials(run.run_id)) == 4
+    assert store.completed_keys(run.run_id) == {spec.key for spec in plan}
+
+
 async def test_cancellation_leaves_the_run_resumable(
     tmp_path: Path, closing_store: Callable[[Path], SqliteRunStore]
 ) -> None:

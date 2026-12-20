@@ -23,10 +23,13 @@ from flightdeck_core.types import (
     Channel,
     Context,
     ContextFactory,
+    Decision,
     Direction,
     Exchanger,
+    Forward,
     Frame,
     FrameKind,
+    Interceptor,
     Redactor,
     Upstream,
 )
@@ -102,6 +105,13 @@ class TrialIncidents:
     divergence: ReplayDivergenceError | None = None
     infrastructure: InfrastructureError | None = None
     quota: QuotaExhaustedError | None = None
+    internal: Exception | None = None
+    """An exception that is not a FlightdeckError, raised inside Flightdeck's side of an
+    exchange (a stage, an adapter, the simulated model): a bug, never the agent's fault."""
+
+    def note_internal(self, exc: Exception) -> None:
+        if self.internal is None:
+            self.internal = exc
 
     def note(self, exc: BaseException) -> None:
         if isinstance(exc, ReplayDivergenceError) and self.divergence is None:
@@ -165,12 +175,19 @@ class ObservedExchanger:
         except FlightdeckError as exc:
             self._incidents.note(exc)
             raise
+        except Exception as exc:
+            # Noted and re-raised: the agent may see it as its own exception, and
+            # the supervisor must still tell a Flightdeck bug from an agent failure.
+            self._incidents.note_internal(exc)
+            raise
         self._log.observe(self._channel, request, response)
         return response
 
 
 class MeteredUpstream:
-    """Wraps an upstream: counts forwards and notes infrastructure and quota errors."""
+    """Wraps an upstream: counts forwarded requests and notes infrastructure and quota
+    errors. Notifications are passed on but not counted: they have no response, so
+    forwarding one never runs a dependency live."""
 
     __slots__ = ("_incidents", "_inner", "_meter")
 
@@ -180,7 +197,8 @@ class MeteredUpstream:
         self._incidents = incidents
 
     async def forward(self, ctx: Context, request: Frame) -> Frame | None:
-        self._meter.forwards += 1
+        if request.kind is FrameKind.REQUEST:
+            self._meter.forwards += 1
         try:
             response = await self._inner.forward(ctx, request)
         except FlightdeckError as exc:
@@ -190,7 +208,40 @@ class MeteredUpstream:
         return response
 
 
+@dataclass(slots=True)
+class BranchFlag:
+    """Set once the cassette stage forwards a request: the trial went live."""
+
+    live: bool = False
+
+
+class BranchWatch:
+    """Wraps the cassette stage and notes when it forwards a request.
+
+    In replay-then-live that is the branch: until then every request was answered
+    from the recording, and the recorded outcome is the trial's outcome. Frames
+    without a response are forwarded without going live, so they are not counted.
+    """
+
+    __slots__ = ("_flag", "_inner")
+
+    def __init__(self, inner: Interceptor, flag: BranchFlag) -> None:
+        self._inner = inner
+        self._flag = flag
+
+    async def on_request(self, ctx: Context, frame: Frame) -> Decision:
+        decision = await self._inner.on_request(ctx, frame)
+        if isinstance(decision, Forward) and frame.kind is FrameKind.REQUEST:
+            self._flag.live = True
+        return decision
+
+    async def on_response(self, ctx: Context, request: Frame, response: Frame) -> Frame:
+        return await self._inner.on_response(ctx, request, response)
+
+
 __all__ = [
+    "BranchFlag",
+    "BranchWatch",
     "ExchangeLog",
     "ForwardMeter",
     "MeteredUpstream",

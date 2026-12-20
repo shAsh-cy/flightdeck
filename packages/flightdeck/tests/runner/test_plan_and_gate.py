@@ -126,8 +126,16 @@ class World:
         )
 
     def new_run(self, kind: RunKind = RunKind.RECORD) -> str:
+        """A run as the CLI creates one: with the factory's provider name and model."""
+        f = self.factory
         new = NewRun(
-            suite="s", kind=kind, agent="loop@base", model="m", provider="p", simulated=True, config={}
+            suite="s",
+            kind=kind,
+            agent="loop@base",
+            model=f.model,
+            provider=f.provider,
+            simulated=True,
+            config={},
         )
         return self.store.create_run(new).run_id
 
@@ -261,6 +269,56 @@ async def test_replay_is_not_clean_when_the_model_settings_changed(
     assert await executor(world.factory).replay_clean("loop@base", KEY)
     changed = dataclasses.replace(world.factory, **change)
     assert not await executor(changed).replay_clean("loop@base", KEY), "same code, other model settings"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider_id": "fake@other-settings"},
+        {"model": "other-model"},
+        {"provider": "other", "provider_id": ""},
+    ],
+)
+async def test_a_live_trial_never_reuses_a_recording_made_with_other_model_settings(
+    make_world: Callable[..., World], change: dict[str, str]
+) -> None:
+    # Replay-then-live serves the baseline's recorded model responses until the first
+    # miss. With other model settings the candidate would inherit the baseline's
+    # outcome without its own model ever answering, so the trial is recorded live.
+    world = make_world()
+    world.factory = dataclasses.replace(world.factory, provider_id="fake@settings")
+    await world.record([KEY])
+    agents = {"loop@base": AgentBinding(name="loop", identity="loop@base", runner=world.runner)}
+    run_id = world.new_run(RunKind.GATE)
+
+    def executor(factory: SpecFactory) -> GateExecutor:
+        return GateExecutor(world.harness, world.store, world.cassettes, factory, agents.__getitem__, run_id)
+
+    same = await executor(world.factory).run("loop@base", KEY)
+    assert same.tokens == 0, "same settings: the recording is replayed"
+    changed = dataclasses.replace(world.factory, **change)
+    record = await executor(changed).run("loop@base", KEY)
+    assert record.tokens == 24, "other settings: every model call is live"
+    branch = world.cassettes.saved["sim-branches-loop-base/alpha/alpha-01/clean/s5-t0"]
+    assert branch.manifest.parent is None
+    assert branch.manifest.provider == changed.recorded_provider
+
+
+async def test_stored_outcomes_are_recalled_only_for_the_same_model_settings(
+    make_world: Callable[..., World],
+) -> None:
+    world = make_world()
+    await world.record([KEY])
+    agents = {"loop@base": AgentBinding(name="loop", identity="loop@base", runner=world.runner)}
+    run_id = world.new_run(RunKind.GATE)
+
+    def executor(factory: SpecFactory) -> GateExecutor:
+        return GateExecutor(world.harness, world.store, world.cassettes, factory, agents.__getitem__, run_id)
+
+    assert executor(world.factory).recorded("loop@base", KEY) is not None
+    for change in ({"provider": "local"}, {"model": "other-model"}):
+        other = dataclasses.replace(world.factory, **change)
+        assert executor(other).recorded("loop@base", KEY) is None, change
 
 
 def test_provider_identity_covers_response_shaping_settings_only() -> None:

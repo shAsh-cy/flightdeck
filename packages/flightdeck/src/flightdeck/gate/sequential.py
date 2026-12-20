@@ -14,6 +14,7 @@ from flightdeck.gate.pairs import run_pair
 from flightdeck.gate.result import (
     Conclusion,
     Coverage,
+    bounded_exclusions,
     build_result,
     driving_for,
     safety_conclusion,
@@ -53,7 +54,8 @@ async def sequential_test(
 
     A pass is deferred until every (task, fault plan) stratum among ``keys`` has a
     counted pair; regressions stop at once. Budget exhaustion is inconclusive,
-    never pass (I6).
+    never pass (I6), and so is a pass with too many excluded pairs
+    (result.bounded_exclusions).
     """
     test = settings.test()
     tally, state, progress = Tally(), test.state(0, 0, 0), Progress(needed=strata(keys))
@@ -69,7 +71,7 @@ async def sequential_test(
         allowed = np.array([progress.complete])
         decision = TestDecision(int(defer_pass(np.array([state.decision], dtype=np.int8), allowed)[0]))
         if decision is not TestDecision.UNDECIDED:
-            return tally, _decided(state, tally, progress)
+            return tally, bounded_exclusions(_decided(state, tally, progress), tally, settings)
     return tally, _undecided(state, tally, settings, progress)
 
 

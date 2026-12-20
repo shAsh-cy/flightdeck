@@ -97,11 +97,20 @@ A duplicate side effect or a false confirmation is never traded against success 
 
 ### Exclusions
 
-Errored trials are infrastructure failures and are excluded from both tests and counted in `errored_trials` (I5). A diverged outcome in a live gate run is also an infrastructure problem: it is excluded and counted in `diverged_trials`. Excluded trials still spend budget, because they cost tokens.
+Errored trials are infrastructure failures and are excluded from both tests and counted in `errored_trials` (I5). A diverged outcome in a live gate run is also an infrastructure problem: it is excluded and counted in `diverged_trials`. Excluded trials still spend budget, because they cost tokens. A pass with more than 10% of the drawn trials excluded is refused (addendum 2026-12-20).
 
 ### Impact selection and the masking audit
 
 Sequential with impact selection first replays every recorded baseline key against the candidate. A task whose keys all have a recording and all replay without divergence costs no trials. If every task replays clean, the decision is pass with reason "complete replay match". Otherwise the combined test runs over the affected tasks only. The proof covers recorded paths only. The optional masking audit runs the skipped tasks live and compares trajectory hashes. A difference marks the result `masked` and sends that task to the tests. Audit trials are reported in `audit_trials` and are not part of the decision's cost.
+
+### Addendum, 2026-12-20: what counts as errored, and a bound on exclusions
+
+Two defects let a candidate that crashes pass.
+
+- The trial supervisor turned every exception the agent raised, and the trial timeout, into `errored`. Those are the agent's failures. Now only failures of Flightdeck or of a dependency it did not inject are `errored`: an `InfrastructureError` noted inside a pipeline (provider down, tool server crash), any other `FlightdeckError`, and an exception that is not a `FlightdeckError` raised inside Flightdeck's side of an exchange (a stage, an adapter or the simulated model: a bug), which the observed exchanger notes before the agent sees it. Any other exception from the agent's code is a `fail` with the error in the outcome's `error` field, as is an agent that does not finish within the trial timeout ("the agent did not finish within N s"). A crashed trial writes no cassette, so in strict replay an agent that raises is a divergence ("agent: ..."), never a match.
+- Excluded pairs were dropped without bound. Coverage only requires one counted pair per stratum, so a candidate that errors on half the keys passed on the other half. Now, when either strategy would return pass, the gate checks the excluded share of the candidate trials drawn: if errored plus diverged trials exceed `max_excluded_fraction` of them (10%, `GateSettings.max_excluded_fraction`, not exposed in `flightdeck.toml`), the result is inconclusive with the reason "not a pass: E of N candidate trials were excluded (...), above the bound of 10%". Regression decisions are unaffected: excluded pairs cannot create one.
+
+The bound can only turn passes into inconclusive results, so it cannot raise the false alarm rate, and it lowers the false pass rate. 10% keeps a pass meaningful for the population the counted pairs sample: with at most one key in ten excluded, the candidate's failure to run cannot hide a drop larger than the excluded share. With the simulated model an unchanged agent has no errored trials, so the bound costs nothing there.
 
 ## Monte Carlo validation (E3)
 

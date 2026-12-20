@@ -11,6 +11,7 @@ from flightdeck.gate.pairs import run_pair
 from flightdeck.gate.result import (
     Conclusion,
     Coverage,
+    bounded_exclusions,
     build_result,
     driving_for,
     safety_conclusion,
@@ -28,7 +29,8 @@ class FixedN:
 
     Regression if the exact sign test on discordant pairs rejects; pass if it does
     not and the Clopper-Pearson upper bound on the regression-pair rate is below
-    min_effect; otherwise inconclusive. The two SPRT states in the result are
+    min_effect and at most settings.max_excluded_fraction of the trials were
+    excluded; otherwise inconclusive. The two SPRT states in the result are
     descriptive: they carry the counts, not the decision.
     """
 
@@ -75,10 +77,11 @@ class FixedN:
             f"regression-pair rate upper bound {test.upper_bound:.4f} at level {1 - settings.beta:g} "
             f"over {test.pairs} pairs"
         )
-        return Conclusion(
+        conclusion = Conclusion(
             decision=decision,
             reason=reason,
             driving=driving_for(decision, tally),
             sprt=state.discordant,
             no_regression=state.no_regression,
         )
+        return bounded_exclusions(conclusion, tally, settings)

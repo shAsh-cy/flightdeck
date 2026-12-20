@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from flightdeck.canonical.clock import VirtualClock
 from flightdeck.contracts.faultplan import FaultPlan, FaultRule, Persistence
 from flightdeck.faults.schedule import SeededSchedule
-from flightdeck.faults.stage import FaultStage
+from flightdeck.faults.stage import FaultStage, ServedExchange
 from flightdeck_core.types import (
     FORWARD,
     Channel,
@@ -312,3 +312,88 @@ async def test_with_a_seeded_schedule_from_a_plan() -> None:
     assert await s.on_request(ctx("r", 1), request) is FORWARD
     response = ok({"refund_id": "R-0001"})
     assert await s.on_response(ctx("r", 1), request, response) is response
+
+
+def refund(index: int) -> tuple[str, Frame]:
+    """The index-th distinct issue_refund request and its key."""
+    return f"r{index}", call("issue_refund", {"order": index}, rid=index)
+
+
+async def live_decisions(s: FaultStage, indices: range) -> list[str | None]:
+    """Send each request live and return the operator it got (None: forwarded clean)."""
+    decisions: list[str | None] = []
+    for index in indices:
+        key, request = refund(index)
+        decision = await s.on_request(ctx(key), request)
+        if isinstance(decision, Fail):
+            decisions.append(decision.fault.operator)
+            continue
+        out = await s.on_response(ctx(key), request, ok({"n": index}, rid=index))
+        decisions.append(out.faults[-1].operator if out.faults else None)
+    return decisions
+
+
+async def served_prefix(s: FaultStage, reference: FaultStage, count: int) -> None:
+    """What replay serves for the first ``count`` requests: what ``reference`` recorded live."""
+    for index in range(count):
+        key, request = refund(index)
+        decision = await reference.on_request(ctx(key), request)
+        if isinstance(decision, Fail):
+            response, faults = None, (decision.fault,)
+        else:
+            response = await reference.on_response(ctx(key), request, ok({"n": index}, rid=index))
+            faults = response.faults
+        served = ServedExchange(key=key, occurrence=0, request=request, response=response, faults=faults)
+        s.observe_served(served)
+
+
+async def test_a_branch_faces_the_faults_a_live_run_faces() -> None:
+    # ADR 0004: the decision for a call depends on its ordinal per target, not on
+    # whether earlier calls were replayed. Rule 3 fires at ordinal 2 and is permanent.
+    faults = {("issue_refund", 2, 0): ("server_error", {}, 3)}
+    live = stage(ScriptedSchedule(faults, permanent_rules=frozenset({3})))
+    assert await live_decisions(live, range(5)) == [None, None, *["server_error"] * 3]
+
+    for branch_at in (2, 3):
+        reference = stage(ScriptedSchedule(faults, permanent_rules=frozenset({3})))
+        schedule = ScriptedSchedule(faults, permanent_rules=frozenset({3}))
+        branch = stage(schedule)
+        await served_prefix(branch, reference, branch_at)
+        expected = ["server_error"] * (5 - branch_at)
+        assert await live_decisions(branch, range(branch_at, 5)) == expected, branch_at
+        drawn = min(branch_at, 3)
+        assert schedule.asked[:drawn] == [("issue_refund", i, 0) for i in range(drawn)]
+
+
+async def test_a_served_prefix_keeps_rate_limit_windows_and_stale_read_history() -> None:
+    clock = VirtualClock()
+    schedule = ScriptedSchedule(
+        {
+            ("issue_refund", 0, 0): ("rate_limit", {"retry_after_s": 2}, 0),
+            ("search_products", 0, 1): ("stale_read", {}, 1),
+        }
+    )
+    s = stage(schedule, clock)
+    limited = InjectedFault(operator="rate_limit", channel=Channel.TOOL, target="issue_refund", rule=0)
+    s.observe_served(
+        ServedExchange(key="r0", occurrence=0, request=call("issue_refund"), response=None, faults=(limited,))
+    )
+    first = ok({"version": 1}, rid=1)
+    s.observe_served(
+        ServedExchange(key="k", occurrence=0, request=call("search_products"), response=first, faults=())
+    )
+    inside = await s.on_request(ctx("r1"), call("issue_refund", {"x": 1}))
+    assert isinstance(inside, Fail)
+    assert inside.fault.operator == "rate_limit"
+    again = call("search_products", rid=2)
+    await s.on_request(ctx("k", 1), again)
+    out = await s.on_response(ctx("k", 1), again, ok({"version": 2}, rid=2))
+    assert json.loads(out.body)["result"]["structuredContent"] == {"version": 1}
+
+
+async def test_served_requests_outside_the_fault_targets_change_nothing() -> None:
+    schedule = ScriptedSchedule()
+    s = stage(schedule)
+    listing = call("search_products", method="tools/list")
+    s.observe_served(ServedExchange(key="l", occurrence=0, request=listing, response=ok({}), faults=()))
+    assert schedule.asked == []

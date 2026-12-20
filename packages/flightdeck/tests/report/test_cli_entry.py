@@ -28,7 +28,6 @@ class Iv:
 def fake_stats() -> StatsFns:
     one = Iv(1.0, 1.0, 1.0)
     return StatsFns(
-        wilson=lambda s, n: one,
         pass_hat_k=lambda c, k: one,
         pass_at_k=lambda c, k: one,
         retention=lambda f, c, label: one,

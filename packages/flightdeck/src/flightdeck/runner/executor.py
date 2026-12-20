@@ -12,7 +12,7 @@ from flightdeck.contracts.ports import CassetteRef, CassetteStore, TrialExecutor
 from flightdeck.runner.batch import stored_trial
 from flightdeck.runner.harness import Harness
 from flightdeck.runner.plan import SpecFactory
-from flightdeck.runner.store import SqliteRunStore, StoredTrial
+from flightdeck.runner.store import ModelSettings, SqliteRunStore, StoredTrial
 from flightdeck.runner.trial import TrialRunner, branch_corpus
 
 
@@ -87,13 +87,19 @@ class GateExecutor:
         return (manifest.provider, manifest.model) == (factory.recorded_provider, factory.model)
 
     async def run(self, agent: str, key: TrialKey) -> TrialRecord:
-        """A live trial: replay-then-live against the baseline cassette when one exists and
-        the mode allows it, otherwise a fresh recording. Either way the trajectory is written
-        to the agent's branch corpus, never into the baseline corpus."""
+        """A live trial: replay-then-live against the baseline cassette when one exists,
+        was recorded with this provider, model and response-shaping settings, and the mode
+        allows it; otherwise a fresh recording. Either way the trajectory is written to the
+        agent's branch corpus, never into the baseline corpus.
+
+        Replay-then-live serves the recorded model responses until the first miss, so a
+        recording made with other model settings would hand the candidate the baseline's
+        outcome without its own model ever answering."""
         binding = self._binding(agent)
         factory = self._factory.for_agent(binding.name, binding.identity)
         replayable = self._live_mode is Mode.REPLAY_THEN_LIVE
-        if replayable and self._cassettes.exists(self._factory.ref(key)):
+        ref = self._factory.ref(key)
+        if replayable and self._cassettes.exists(ref) and self._same_settings(ref):
             spec = factory.spec(self._run_id, key, Mode.REPLAY_THEN_LIVE)
         else:
             branch = self._factory.branch or branch_corpus(self._factory.corpus, binding.identity)
@@ -109,8 +115,13 @@ class GateExecutor:
         )
 
     def recorded(self, agent: str, key: TrialKey) -> TrialRecord | None:
-        """A stored pass or fail for this agent and key, at zero cost (tokens 0)."""
-        stored = self._store.recorded(self._binding(agent).identity, key)
+        """A stored pass or fail for this agent and key, made with this run's provider and
+        model, at zero cost (tokens 0)."""
+        factory = self._factory
+        settings = ModelSettings(
+            provider=factory.provider, provider_id=factory.recorded_provider, model=factory.model
+        )
+        stored = self._store.recorded(self._binding(agent).identity, key, settings)
         if stored is None:
             return None
         return TrialRecord(

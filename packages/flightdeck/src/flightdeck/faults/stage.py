@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -18,7 +18,7 @@ from flightdeck.faults.targets import ModelTargets, TargetPolicy, ToolTargets
 from flightdeck.faults.tool_ops import tool_operators
 from flightdeck_core.types import FORWARD, Channel, Context, Decision, Fail, Frame, InjectedFault
 
-__all__ = ["FaultStage"]
+__all__ = ["FaultStage", "ServedExchange"]
 
 _RATE_LIMIT = "rate_limit"
 
@@ -31,6 +31,21 @@ class _Pending:
     drawn: bool
     """True if the schedule produced the fault (it may open windows and persist);
     False for a re-application of a window or a permanent fault."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ServedExchange:
+    """A request that replay answered from the recording, as the fault stage sees it.
+
+    The cassette stage sits before the fault stage, so a served request never reaches
+    ``on_request``; FaultStage.observe_served replays its effect on the stage's state."""
+
+    key: str
+    occurrence: int
+    request: Frame
+    response: Frame | None
+    faults: Sequence[InjectedFault]
+    """The faults recorded on the step."""
 
 
 class _Ordinals:
@@ -105,6 +120,33 @@ class FaultStage:
         history[ctx.occurrence] = response
         return result
 
+    def observe_served(self, served: ServedExchange) -> None:
+        """Account for a request the cassette stage answered from the recording.
+
+        In a replay-then-live branch the live suffix must face the faults it would face
+        in a fully live trial (ADR 0004): ordinals continue from the replayed prefix,
+        permanent faults and rate-limit windows opened there stay in force, and stale
+        reads see the prefix's responses. The decision is taken again, which gives the
+        recorded one because the prefix matched exactly; whether a post-commit operator
+        applied is read from the faults recorded on the step. A response a fault changed
+        is not kept for stale reads: the untouched one was never recorded.
+        """
+        target = self._targets.target(served.request)
+        if target is None:
+            return
+        ordinal = self._ordinals.of(target, served.key)
+        pending = self._choose(target, ordinal, served.occurrence)
+        fault = pending.fault
+        if fault is not None and self._operators.is_pre_commit(fault.operator):
+            if pending.drawn:
+                self._fired(fault)
+            return
+        applied = fault is not None and any(_same_rule(fault, f) for f in served.faults)
+        if fault is not None and applied and pending.drawn:
+            self._fired(fault)
+        if not applied and served.response is not None:
+            self._history.setdefault(served.key, {})[served.occurrence] = served.response
+
     def _apply(self, pending: _Pending, exchange: Exchange) -> Frame:
         fault = pending.fault
         if fault is None:
@@ -137,3 +179,7 @@ class FaultStage:
             self._windows[fault.target] = (self._clock.now_ms() + round(seconds * 1000), fault)
         if self._schedule.persistence(fault.rule) is Persistence.PERMANENT:
             self._permanent.setdefault(fault.target, fault)
+
+
+def _same_rule(fault: InjectedFault, recorded: InjectedFault) -> bool:
+    return (fault.channel, fault.operator, fault.rule) == (recorded.channel, recorded.operator, recorded.rule)

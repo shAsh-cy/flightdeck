@@ -108,6 +108,12 @@ class ReplayThenLiveStage:
     and every step after it, so the branch is a complete trajectory. Its
     manifest should carry ``parent_hash`` and ``branch_step``. If nothing misses,
     the writer receives nothing and there is no branch to finish.
+
+    Only a request can miss. Frames without a paired response (notifications and
+    unknown frames) are forwarded, matched or not, because the live dependency
+    may need them later (``notifications/initialized`` completes the MCP
+    handshake), and kept in the prefix; they never start a branch, since
+    forwarding one runs nothing live and the agent sees no answer to it.
     """
 
     __slots__ = ("_branch_step", "_on_served", "_parent_hash", "_prefix", "_reader", "_writer")
@@ -144,6 +150,9 @@ class ReplayThenLiveStage:
                 self._prefix.append(draft_for(ctx, frame, response))
                 _served(self._on_served, record)
                 return _decision(response)
+            if frame.kind is not FrameKind.REQUEST:
+                self._prefix.append(draft_for(ctx, frame, None))
+                return FORWARD
             self._start_branch(ctx.step_index)
         if frame.kind is not FrameKind.REQUEST:
             self._writer.append(draft_for(ctx, frame, None))

@@ -30,7 +30,7 @@ The same pipeline and stage classes run in two topologies (ADR 0003).
 
 1. The transport reads one message as bytes. Framing classifies it without re-encoding.
 2. The session builds a `Context`: step index, the redacted and normalised request's key, its occurrence index, virtual time.
-3. Stages run in slot order. In record mode the cassette forwards and records the response; in replay it answers from the recording or raises a divergence; in replay-then-live it switches to live on the first miss and records a branch.
+3. Stages run in slot order. In record mode the cassette forwards and records the response; in replay it answers from the recording or raises a divergence; in replay-then-live it switches to live on the first request that misses and records a branch (a notification never starts one).
 4. The fault stage asks the seeded schedule whether this (target, ordinal, attempt) gets a fault. Faults that must not reach the dependency (`timeout_before_commit`, `rate_limit`) are returned as `Fail`; faults that need the dependency to run (`timeout_after_commit`, `truncate`, `schema_drift`, ...) transform the response.
 5. The cassette appends a step record with `prev` pointing at the previous record's hash.
 
@@ -48,7 +48,7 @@ A cassette is a directory with `manifest.json` and `frames.jsonl` (one canonical
 
 Fault plans are TOML (`schemas/fault-plan.schema.json`). A rule names a channel, a target, an operator, a probability and a persistence. Whether a rule fires is `uniform(plan_hash, seed, subject, task, trial, channel, target, ordinal, attempt, "rule:<i>") < probability` (ADR 0004). Every injected fault is recorded next to the frame it affected.
 
-Infrastructure errors that Flightdeck did not inject (a real 429, a crashed tool server) never count as agent failures: the trial is `errored`, excluded from statistics, and counted.
+Infrastructure errors that Flightdeck did not inject (a real 429, a crashed tool server) never count as agent failures: the trial is `errored`, excluded from statistics, and counted. `errored` is reserved for those and for Flightdeck's own bugs. An exception raised by the agent's own code, and an agent that does not finish within the trial timeout, are agent failures: the trial is `fail` with the error recorded. The gate refuses to pass when more than 10% of the candidate trials it drew were excluded (ADR 0012, addendum 2026-12-20).
 
 ## 4. Statistics and the gate
 

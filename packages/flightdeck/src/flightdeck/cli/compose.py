@@ -99,7 +99,6 @@ from flightdeck.runner.toolside import ToolSideParts, tool_sessions
 from flightdeck.runner.trial import ManifestInfo, TrialRunner, era_of
 from flightdeck.session import FileDraftSpool, TrajectorySession
 from flightdeck.stats.errors import ZeroCleanSuccessError
-from flightdeck.stats.intervals import wilson
 from flightdeck.stats.passk import pass_at_k_estimator, pass_hat_k_estimator
 from flightdeck.stats.retention import RetentionCount, retention
 from flightdeck_core.pipeline import NoopPolicyStage, Pipeline
@@ -664,7 +663,6 @@ class PairedRetention:
 
 def report_stats(seed: int) -> StatsFns:
     return StatsFns(
-        wilson=wilson,
         pass_hat_k=pass_hat_k_estimator(seed).estimate,
         pass_at_k=pass_at_k_estimator(seed).estimate,
         retention=PairedRetention(seed),
@@ -1088,7 +1086,7 @@ def tool_side_parts(config_path: Path) -> ToolSideParts:
 
 def seeded_fault_stage(
     schedule: FaultSchedule, clock: Clock, channel: Channel, eligible: frozenset[str]
-) -> Interceptor:
+) -> FaultStage:
     """FaultStage needs a schedule that also says how fired rules persist, which
     SeededSchedule (the only schedule composed here) does; the port names the narrower
     FaultSchedule, so the type is checked here rather than cast."""

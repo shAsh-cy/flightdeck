@@ -37,8 +37,11 @@ from flightdeck.contracts.ports import (
     TrajectoryReader,
     TrajectoryWriter,
 )
+from flightdeck.faults.stage import ServedExchange
 from flightdeck.faults.timing import elapsed_ms
 from flightdeck.runner.observe import (
+    BranchFlag,
+    BranchWatch,
     ExchangeLog,
     ForwardMeter,
     MeteredUpstream,
@@ -49,6 +52,7 @@ from flightdeck.runner.observe import (
     redact_text,
 )
 from flightdeck.runner.ports import (
+    FaultStageLike,
     HarnessParts,
     LoadedPlanLike,
     PumpedUpstream,
@@ -63,15 +67,26 @@ from flightdeck.runner.verdict import (
     unfinished_outcome,
     with_counts,
 )
-from flightdeck_core.types import Channel, Context, Era, Exchanger, Frame, Interceptor, Transport, Upstream
+from flightdeck_core.types import (
+    Channel,
+    Context,
+    Era,
+    Exchanger,
+    Frame,
+    FrameKind,
+    Interceptor,
+    Transport,
+    Upstream,
+)
 
 logger = logging.getLogger(__name__)
 
 GATEWAY_ORIGIN: Final = "http://flightdeck.local"
 DEFAULT_TRIAL_TIMEOUT_S: Final = 600.0
 """A real-time bound on one trial. Agents sleep on the virtual clock, so with the
-simulated model only a hang reaches it; the trial is then ``errored``. Real models are
-slow on CPU, so providers set their own bound (ProviderConfig.trial_timeout_s)."""
+simulated model only a hang reaches it; the trial is then a ``fail`` (the agent did not
+finish). Real models are slow on CPU, so providers set their own bound
+(ProviderConfig.trial_timeout_s)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -155,6 +170,7 @@ class _Trial:
     proxy_end: Transport
     upstream_end: Transport
     server_end: Transport
+    branch: BranchFlag
     session: TrajectorySessionLike | None = None
     tool_upstream: PumpedUpstream | None = None
 
@@ -201,8 +217,11 @@ class TrialRunner:
 
         Raised: configuration errors (an unknown task, plan or mode, a missing cassette),
         which would fail every trial alike, and QuotaExhaustedError, which stops the run
-        so it can be resumed. Every other failure, while setting up or while the agent
-        runs, becomes an ``errored`` outcome with its reason.
+        so it can be resumed. A failure while setting up, or of Flightdeck's components
+        and dependencies while the agent runs, becomes an ``errored`` outcome with its
+        reason. An exception from the agent's own code, or an agent that does not finish
+        within the timeout, is a ``fail`` with the error recorded (docs/ADR/0012-gate-tests.md,
+        addendum 2026-12-20).
         """
         task = self.task(spec.task)
         trial = self._assemble(spec, self._parts.plans.load(spec.fault_plan))
@@ -268,6 +287,7 @@ class TrialRunner:
             proxy_end=proxy_end,
             upstream_end=upstream_end,
             server_end=server_end,
+            branch=BranchFlag(),
         )
 
     def _session(self, trial: _Trial, task: TaskLike) -> TrajectorySessionLike:
@@ -280,12 +300,15 @@ class TrialRunner:
             task=spec.task,
             trial=spec.trial,
         )
-        cassette = parts.cassette_stage(
-            spec.mode, trial.writer, trial.reader, on_served=replayed_time(trial.clock)
-        )
-        tool_upstream, model_upstream = self._upstreams(trial)
         tool_faults = parts.fault_stage(schedule, trial.clock, Channel.TOOL, frozenset(task.fault_eligible))
         model_faults = parts.fault_stage(schedule, trial.clock, Channel.MODEL, frozenset({spec.model}))
+        on_served = replayed_time(trial.clock)
+        if spec.mode is Mode.REPLAY_THEN_LIVE and trial.reader is not None:
+            faults = {Channel.TOOL: tool_faults, Channel.MODEL: model_faults}
+            on_served = observed_by_faults(trial.reader, faults, on_served)
+        stage = parts.cassette_stage(spec.mode, trial.writer, trial.reader, on_served=on_served)
+        cassette = BranchWatch(stage, trial.branch)
+        tool_upstream, model_upstream = self._upstreams(trial)
         exchangers: dict[Channel, Exchanger] = {
             Channel.TOOL: self._channel(trial, Channel.TOOL, cassette, tool_faults, tool_upstream),
             Channel.MODEL: self._channel(trial, Channel.MODEL, cassette, model_faults, model_upstream),
@@ -347,9 +370,13 @@ class TrialRunner:
                 mcp_transport=parts.client_transport(trial.agent_end),
                 sleep=trial.clock.sleep,
             )
-            async with asyncio.timeout(self._timeout_s):
+            async with asyncio.timeout(self._timeout_s) as deadline:
                 final = await watched(agent, background)
-        except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: becomes an errored trial
+        except TimeoutError as exc:
+            if not deadline.expired():
+                return None, exc
+            return None, TimeoutError(f"the agent did not finish within {self._timeout_s:g} s")
+        except Exception as exc:  # noqa: BLE001 - the trial supervisor boundary: classified in _failure_reason
             return None, exc
         finally:
             parts.gateway_registry.unregister(token)
@@ -359,14 +386,21 @@ class TrialRunner:
     # ------------------------------------------------------------ outcomes
 
     def _failure_reason(self, trial: _Trial, failure: Exception | None) -> tuple[Verdict, str] | None:
-        """(verdict, reason) when the trial did not complete as an agent outcome."""
+        """(verdict, reason) when the trial did not complete with a final status.
+
+        Errored only for failures of Flightdeck or of a dependency it did not inject
+        (I5): incidents noted inside the pipelines, and FlightdeckErrors. Anything else
+        the agent raised, and the trial timeout, is the agent's failure."""
         incidents = trial.incidents
         if incidents.divergence is not None:
             return Verdict.DIVERGED, describe_divergence(incidents.divergence)
-        if incidents.infrastructure is not None:
-            return Verdict.ERRORED, self._redacted(describe(incidents.infrastructure))
-        if failure is not None:
+        infrastructure = incidents.infrastructure or incidents.internal
+        if infrastructure is not None:
+            return Verdict.ERRORED, self._redacted(describe(infrastructure))
+        if isinstance(failure, FlightdeckError):
             return Verdict.ERRORED, self._redacted(describe(failure))
+        if failure is not None:
+            return Verdict.FAIL, self._redacted(describe(failure))
         return None
 
     def _redacted(self, text: str) -> str:
@@ -379,6 +413,10 @@ class TrialRunner:
         if reader is None:
             raise ConfigError("strict replay needs a recorded cassette")
         unfinished = self._failure_reason(trial, failure)
+        if unfinished is not None and unfinished[0] is Verdict.FAIL:
+            # The recording completed (a crashed trial writes no cassette), so an agent
+            # that raises or hangs here behaved differently: a change, not an outcome.
+            unfinished = (Verdict.DIVERGED, f"agent: {unfinished[1]}")
         if unfinished is None and not reader.verify_chain():
             unfinished = (Verdict.ERRORED, "chain: the recorded hash chain does not verify")
         recorded = reader.manifest
@@ -403,9 +441,10 @@ class TrialRunner:
         if unfinished is not None or final is None:
             verdict, reason = unfinished or (Verdict.ERRORED, "the agent returned no final status")
             return self._result(trial, unfinished_outcome(verdict, reason, trial.log), "", None)
-        if trial.reader is not None and trial.tool_meter.forwards + trial.model_meter.forwards == 0:
-            # Replay-then-live never missed: the baseline trajectory was reproduced and the
-            # tool server never ran, so the recorded outcome is the outcome.
+        if trial.reader is not None and not trial.branch.live:
+            # Replay-then-live never missed: every request was answered from the baseline
+            # trajectory and the tool server ran none, so the recorded outcome is the
+            # outcome and there is no branch to write.
             recorded = trial.reader.manifest
             outcome = with_counts(recorded.outcome, trial.log)
             return self._result(trial, outcome, recorded.trajectory_hash, _relative(trial.spec.ref))
@@ -565,6 +604,7 @@ __all__ = [
     "TrialRunner",
     "branch_corpus",
     "era_of",
+    "observed_by_faults",
     "replay_mismatch",
     "replayed_time",
     "seed_state",
@@ -586,3 +626,32 @@ def replayed_time(clock: VirtualClock) -> ServedHook:
         clock.advance(sum(elapsed_ms(fault) for fault in record.faults))
 
     return advance
+
+
+def observed_by_faults(
+    reader: TrajectoryReader, faults: Mapping[Channel, FaultStageLike], then: ServedHook
+) -> ServedHook:
+    """Tell the channel's fault stage about each served step, then run ``then``.
+
+    The cassette stage answers the replayed prefix before the fault stage sees it, so
+    without this a replay-then-live branch would number its calls per target from 0,
+    lose the prefix's permanent faults and windows, and give stale reads no history:
+    the live suffix would face other faults than a live run (docs/ADR/0004). The fault
+    stage is told first, at the step's own virtual time, before ``then`` advances the
+    clock past it.
+    """
+
+    def observe(record: StepRecord) -> None:
+        stage = faults.get(record.channel)
+        if stage is not None and record.request.kind is FrameKind.REQUEST:
+            served = ServedExchange(
+                key=record.key,
+                occurrence=record.occurrence,
+                request=reader.request_frame(record),
+                response=reader.response_frame(record),
+                faults=record.faults,
+            )
+            stage.observe_served(served)
+        then(record)
+
+    return observe

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from flightdeck.contracts.results import Decision, GateResult, NoRegressionState, SprtState, Strategy
 from flightdeck.gate.settings import GateSettings
@@ -60,6 +60,24 @@ def safety_conclusion(tally: Tally, state: gatetest.GateTestState) -> Conclusion
         sprt=state.discordant,
         no_regression=state.no_regression,
     )
+
+
+def bounded_exclusions(conclusion: Conclusion, tally: Tally, settings: GateSettings) -> Conclusion:
+    """``conclusion``, unless it is a pass with more than ``settings.max_excluded_fraction``
+    of the candidate trials drawn excluded (errored or diverged): then inconclusive.
+
+    The tests see only counted pairs, so without this bound a candidate that errors on
+    half the keys could pass on the other half."""
+    excluded = tally.errored + tally.diverged
+    if conclusion.decision is not Decision.PASS or excluded <= settings.max_excluded_fraction * tally.trials:
+        return conclusion
+    reason = (
+        f"{conclusion.reason}; not a pass: {excluded} of {tally.trials} candidate trials were excluded "
+        f"({tally.errored} errored, {tally.diverged} diverged), above the bound of "
+        f"{settings.max_excluded_fraction:.0%}"
+    )
+    decision = Decision.INCONCLUSIVE
+    return replace(conclusion, decision=decision, reason=reason, driving=driving_for(decision, tally))
 
 
 def contract_sprt(state: stats_sprt.SprtState | None) -> SprtState | None:

@@ -62,10 +62,6 @@ class TrialRow(msgspec.Struct, frozen=True, kw_only=True):
     status: RunStatus = RunStatus.MEASURED
 
 
-class WilsonFn(Protocol):
-    def __call__(self, successes: int, trials: int) -> IntervalLike: ...
-
-
 class PassKFn(Protocol):
     """pass^k (unbiased estimator, task-level bootstrap) or pass@k over per-task counts."""
 
@@ -84,7 +80,6 @@ class RetentionFn(Protocol):
 class StatsFns:
     """Bound to flightdeck.stats in cli/compose.py."""
 
-    wilson: WilsonFn
     pass_hat_k: PassKFn
     pass_at_k: PassKFn
     retention: RetentionFn
@@ -189,15 +184,16 @@ def _heat_cell(
     if not shared:
         # Retention needs clean success on the same tasks; without it there is no cell.
         return None
-    passes = sum(count[0] for count in counts.values())
-    trials = sum(count[1] for count in counts.values())
+    # Success and retention cover the same tasks and both resample tasks, not trials:
+    # trials of one task are not independent of each other.
+    fault = [counts[t] for t in shared]
     return HeatCell(
         fault_class=label,
         model=who.model,
         simulated=who.simulated,
-        success=interval(stats.wilson(passes, trials)),
-        retention=_retention(stats, label, [counts[t] for t in shared], [clean[t] for t in shared]),
-        n_trials=trials,
+        success=interval(stats.pass_hat_k(fault, 1)),
+        retention=_retention(stats, label, fault, [clean[t] for t in shared]),
+        n_trials=sum(count[1] for count in fault),
     )
 
 

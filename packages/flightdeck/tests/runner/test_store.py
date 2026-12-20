@@ -11,6 +11,7 @@ from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.ports import TaskOutcomes, TrialKey
 from flightdeck.runner.store import (
     Checkpoint,
+    ModelSettings,
     NewRun,
     RunKind,
     RunState,
@@ -18,14 +19,22 @@ from flightdeck.runner.store import (
     StoredTrial,
 )
 
+SIMULATED = ModelSettings(provider="simulated", provider_id="simulated@0123456789ab", model="m")
 
-def _new(suite: str = "s", kind: RunKind = RunKind.RECORD, config: dict[str, object] | None = None) -> NewRun:
+
+def _new(
+    suite: str = "s",
+    kind: RunKind = RunKind.RECORD,
+    config: dict[str, object] | None = None,
+    provider: str = "simulated",
+    model: str = "m",
+) -> NewRun:
     return NewRun(
         suite=suite,
         kind=kind,
         agent="loop@abc",
-        model="m",
-        provider="simulated",
+        model=model,
+        provider=provider,
         simulated=True,
         config=config or {"experiment": "E1"},
     )
@@ -99,8 +108,11 @@ def test_errored_trials_are_stored_counted_and_excluded_from_statistics(store: S
         TaskOutcomes(task="t2", passes=0, trials=1),
     ]
     assert store.completed_per_task(run.run_id) == {"t1": 1, "t2": 1}
+    assert {k.trial for k in store.completed_keys(run.run_id) if k.task == "t1"} == {0, 2}, (
+        "resume retries errored trials only"
+    )
     errored = TrialKey(task="t1", fault_plan="clean", seed=1, trial=1)
-    assert store.recorded("loop@abc", errored) is None
+    assert store.recorded("loop@abc", errored, SIMULATED) is None
 
 
 def test_outcomes_can_be_restricted_to_fault_plans(store: SqliteRunStore) -> None:
@@ -115,10 +127,34 @@ def test_recorded_returns_the_latest_run(store: SqliteRunStore) -> None:
     new = store.create_run(_new())
     store.record_trial(_trial(new.run_id, "t1", Verdict.PASS))
     store.record_trial(_trial(old.run_id, "t1", Verdict.FAIL))
-    found = store.recorded("loop@abc", TrialKey(task="t1", fault_plan="clean", seed=1, trial=0))
+    key = TrialKey(task="t1", fault_plan="clean", seed=1, trial=0)
+    found = store.recorded("loop@abc", key, SIMULATED)
     assert found is not None
     assert found.run_id == new.run_id
-    assert store.recorded("other", TrialKey(task="t1", fault_plan="clean", seed=1, trial=0)) is None
+    assert store.recorded("other", key, SIMULATED) is None
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "found"),
+    [
+        ("simulated", "m", True),
+        ("simulated@0123456789ab", "m", True),
+        ("simulated@ffffffffffff", "m", False),
+        ("local", "m", False),
+        ("simulated", "other-model", False),
+    ],
+)
+def test_recorded_outcomes_come_only_from_runs_with_the_same_model_settings(
+    store: SqliteRunStore, provider: str, model: str, *, found: bool
+) -> None:
+    # A gate run with --provider local must not pair the simulated model's stored
+    # baseline outcomes with the local model's candidate outcomes. A run that stored
+    # only the provider's name matches on the name; one that stored its identity
+    # (an imported baseline) must match the identity.
+    run = store.create_run(_new(provider=provider, model=model))
+    store.record_trial(_trial(run.run_id, "t1", Verdict.PASS))
+    key = TrialKey(task="t1", fault_plan="clean", seed=1, trial=0)
+    assert (store.recorded("loop@abc", key, SIMULATED) is not None) is found
 
 
 def test_status_baseline_and_resume_lookup(store: SqliteRunStore) -> None:

@@ -83,6 +83,17 @@ class StoredTrial(msgspec.Struct, frozen=True, kw_only=True):
     cassette: str | None = None
 
 
+class ModelSettings(msgspec.Struct, frozen=True, kw_only=True):
+    """Which model produced a stored outcome: what recorded() must match."""
+
+    provider: str
+    """Provider name from flightdeck.toml, as runs created by the CLI store it."""
+    provider_id: str
+    """Name and settings digest (runner.identity.provider_identity), as a run imported
+    from manifests stores it."""
+    model: str
+
+
 class Checkpoint(msgspec.Struct, frozen=True, kw_only=True):
     next_index: int
     state: dict[str, object]
@@ -215,21 +226,31 @@ class SqliteRunStore:
         return [_stored_trial(row) for row in rows]
 
     def completed_keys(self, run_id: str) -> set[TrialKey]:
-        """Keys with a stored trial in this run, whatever the verdict: what resume skips."""
+        """Keys with a stored result in this run: what resume skips. An errored trial is an
+        infrastructure failure, not a result, so resume runs it again (and its new row
+        replaces the errored one)."""
         rows = self._db.execute(
-            "SELECT task, fault_plan, seed, trial FROM trials WHERE run_id = ?", (run_id,)
+            "SELECT task, fault_plan, seed, trial FROM trials WHERE run_id = ? AND verdict != ?",
+            (run_id, Verdict.ERRORED.value),
         ).fetchall()
         return {TrialKey(task=r[0], fault_plan=r[1], seed=int(r[2]), trial=int(r[3])) for r in rows}
 
-    def recorded(self, agent: str, key: TrialKey) -> StoredTrial | None:
-        """The latest statistical outcome (pass or fail) for this agent and key."""
+    def recorded(self, agent: str, key: TrialKey, settings: ModelSettings) -> StoredTrial | None:
+        """The latest statistical outcome (pass or fail) for this agent and key, from a
+        run with the same model and provider.
+
+        A run stores either the provider's name or its identity with the settings
+        digest; the identity is matched exactly, the bare name only by name, so a run
+        that stored the name cannot tell settings apart (see docs/ADR/0003)."""
         row = self._db.execute(
             f"SELECT {_TRIAL_COLUMNS_T} "  # noqa: S608 - constant column list
             "FROM trials t JOIN runs r ON r.run_id = t.run_id "
             "WHERE t.agent = ? AND t.task = ? AND t.fault_plan = ? AND t.seed = ? AND t.trial = ? "
-            "AND t.verdict IN (?, ?) ORDER BY r.seq DESC LIMIT 1",
-            (agent, key.task, key.fault_plan, key.seed, key.trial, *_STATISTICAL_VERDICTS),
-        ).fetchone()
+            "AND t.verdict IN (?, ?) AND r.model = ? AND r.provider IN (?, ?) "
+            "ORDER BY r.seq DESC LIMIT 1",
+            (agent, key.task, key.fault_plan, key.seed, key.trial, *_STATISTICAL_VERDICTS,
+             settings.model, settings.provider, settings.provider_id),
+        ).fetchone()  # fmt: skip
         return None if row is None else _stored_trial(row)
 
     def outcomes_per_task(self, run_id: str, fault_plans: Sequence[str] = ()) -> list[TaskOutcomes]:

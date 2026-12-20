@@ -469,6 +469,26 @@ async def test_replay_then_live_without_a_miss_records_nothing(tmp_path: Path) -
     assert writer.drafts == []
 
 
+async def test_replay_then_live_never_branches_on_a_notification(tmp_path: Path) -> None:
+    # A notification has no response, so forwarding it is not going live: matched or
+    # not, it is kept for the branch's prefix and the replay goes on.
+    reader = await record(tmp_path, [(note(), None), (call(1, a=1), result(1, "one")), (call(2, a=2), None)])
+    writer = ListWriter()
+    stage, steps = ReplayThenLiveStage(reader, writer), Steps()
+    assert await stage.on_request(steps.ctx(note()), note()) is FORWARD
+    extra = note("notifications/roots/list_changed")
+    assert await stage.on_request(steps.ctx(extra), extra) is FORWARD
+    assert stage.branch_step is None
+    assert writer.drafts == []
+    miss = call(3, a=9)
+    assert await stage.on_request(steps.ctx(miss), miss) is FORWARD
+    assert stage.branch_step == 2
+    assert [(d.step, d.request.kind, d.response) for d in writer.drafts] == [
+        (0, FrameKind.NOTIFICATION, None),
+        (1, FrameKind.NOTIFICATION, None),
+    ]
+
+
 # ---------------------------------------------------------------- factory
 
 

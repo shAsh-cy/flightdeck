@@ -3,12 +3,22 @@ verdict rules, and the supervisor's handling of failures (I5)."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
 import msgspec
 import pytest
-from fakes import INFO, SECRET, FakeCassetteStore, FakeProvider, FakeProviderSource, FakeSuite, make_parts
+from fakes import (
+    INFO,
+    SECRET,
+    FakeCassetteStore,
+    FakeFaultStage,
+    FakeProvider,
+    FakeProviderSource,
+    FakeSuite,
+    make_parts,
+)
 
 from flightdeck.contracts.cassette import FinalStatusValue, Mode, Verdict
 from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
@@ -140,6 +150,31 @@ async def test_replay_then_live_records_a_branch_for_a_changed_agent(rig: Rig) -
     assert branch.corpus == "sim-branches-chatty-000000000000"
 
 
+async def test_a_branch_tells_the_fault_stages_about_the_replayed_prefix(rig: Rig) -> None:
+    # ADR 0004: the fault decision for a live call must not depend on whether earlier
+    # calls were replayed, so the fault stage must see the prefix the cassette served.
+    stages: list[FakeFaultStage] = []
+
+    def fault_stage(*args: object) -> FakeFaultStage:
+        stages.append(FakeFaultStage(*args))  # type: ignore[arg-type]
+        return stages[-1]
+
+    rig.runner = TrialRunner(
+        dataclasses.replace(rig.parts, fault_stage=fault_stage),  # type: ignore[arg-type]
+        rig.suite,  # type: ignore[arg-type]
+        rig.cassettes,  # type: ignore[arg-type]
+        INFO,
+    )
+    recorded = await rig.run(spec())
+    assert [stage.observed for stage in stages] == [[], []], "recording replays nothing"
+    result = await rig.run(spec(mode=Mode.REPLAY_THEN_LIVE, agent="late"))
+    assert result.model_forwards == 1, "the branch starts at the second model call"
+    tool, model = stages[2:]
+    steps = rig.cassettes.saved[recorded.cassette or ""].records
+    assert tool.observed == [(steps[1].key, 0, "tools/call")]
+    assert model.observed == [(steps[0].key, 0, "POST /v1/chat/completions")]
+
+
 async def test_a_crashed_tool_server_is_errored_not_a_failure(rig: Rig) -> None:
     result = await rig.run(spec(task="crash-01"))
     assert result.outcome.verdict is Verdict.ERRORED
@@ -154,18 +189,39 @@ async def test_a_provider_failure_is_errored_even_if_the_agent_copes(tmp_path: P
     assert result.outcome.error == "ProviderError: upstream returned 502"
 
 
-async def test_an_unexpected_agent_exception_is_errored_and_redacted(rig: Rig) -> None:
+async def test_an_exception_from_the_agent_is_a_failure_with_its_error_redacted(rig: Rig) -> None:
+    # The agent's own code raised: an agent failure, not infrastructure (I5 covers only
+    # failures Flightdeck did not inject in its own components and dependencies).
     result = await rig.run(spec(agent="raise"))
-    assert result.outcome.verdict is Verdict.ERRORED
+    assert result.outcome.verdict is Verdict.FAIL
     assert result.outcome.error == "RuntimeError: agent broke with <redacted>"
+    assert result.outcome.final_status is FinalStatusValue.MISSING
+    assert result.cassette is None
     assert SECRET not in json.dumps(msgspec.to_builtins(result))
 
 
-async def test_a_hung_trial_times_out_as_errored(tmp_path: Path) -> None:
+async def test_a_hung_agent_times_out_as_a_failure(tmp_path: Path) -> None:
     rig = Rig(tmp_path, timeout_s=0.05)
     result = await rig.run(spec(agent="hang"))
+    assert result.outcome.verdict is Verdict.FAIL
+    assert result.outcome.error == "TimeoutError: the agent did not finish within 0.05 s"
+
+
+async def test_an_agent_exception_in_strict_replay_is_a_divergence(rig: Rig) -> None:
+    await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY, agent="raise"))
+    assert result.outcome.verdict is Verdict.DIVERGED
+    assert result.outcome.error == "agent: RuntimeError: agent broke with <redacted>"
+    assert not result.matched
+
+
+async def test_a_flightdeck_bug_reaching_the_agent_is_errored(tmp_path: Path) -> None:
+    # A component of Flightdeck (here the provider adapter) raised something that is not
+    # a FlightdeckError; the agent sees it as its own exception, but the trial is errored.
+    rig = Rig(tmp_path, FakeProvider(bug=True))
+    result = await rig.run(spec())
     assert result.outcome.verdict is Verdict.ERRORED
-    assert "TimeoutError" in (result.outcome.error or "")
+    assert result.outcome.error == "KeyError: 'choices'"
 
 
 async def test_a_failure_while_setting_up_is_errored(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,7 +7,7 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 <!-- GATES:BEGIN -->
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
-| check | pass | 247 | e102db8 | 2026-12-20 01:49 |
+| check | pass | 596 | f3cca8b | 2026-12-20 03:13 |
 | check-fast | pass | 19 | e85246f | 2026-12-19 21:07 |
 <!-- GATES:END -->
 

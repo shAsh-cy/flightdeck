@@ -8,15 +8,27 @@ unredacted secrets in staged cassettes, results and site data.
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import check_text  # noqa: E402 - the scripts folder is put on the path just above
+
+def _load_check_text() -> ModuleType:
+    """scripts/check_text.py, which owns the banned-text rules; scripts is not a package."""
+    spec = importlib.util.spec_from_file_location("check_text", ROOT / "scripts" / "check_text.py")
+    if spec is None or spec.loader is None:
+        raise SystemExit("pre-commit: cannot load scripts/check_text.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check_text = _load_check_text()
 
 LOCAL_ONLY = ("OWNER_GUIDE.md", ".flightdeck-local/")
 SCANNED = ("cassettes/", "results/", "site/data/")

@@ -28,10 +28,6 @@ class FakeStats:
     def __init__(self) -> None:
         self.calls: list[tuple[str, object, object]] = []
 
-    def wilson(self, successes: int, trials: int) -> Iv:
-        self.calls.append(("wilson", successes, trials))
-        return Iv(successes / trials, 0.0, 1.0)
-
     def pass_hat_k(self, counts, k: int) -> Iv:
         self.calls.append(("hat", list(counts), k))
         return Iv(sum(p for p, _ in counts) / sum(n for _, n in counts) / 3, 0.1, 0.123456789)
@@ -47,9 +43,7 @@ class FakeStats:
         return Iv(0.5, 0.25, 0.75)
 
     def fns(self) -> StatsFns:
-        return StatsFns(
-            wilson=self.wilson, pass_hat_k=self.pass_hat_k, pass_at_k=self.pass_at_k, retention=self.retention
-        )
+        return StatsFns(pass_hat_k=self.pass_hat_k, pass_at_k=self.pass_at_k, retention=self.retention)
 
 
 def row(
@@ -125,10 +119,12 @@ def test_heatmap_cells_use_clean_trials_on_the_same_tasks() -> None:
     stats = FakeStats()
     report = build_reliability(rows, stats.fns())
     (cell,) = report.heatmap
-    assert (cell.fault_class, cell.model, cell.n_trials) == ("tool:rate_limit", "m", 3)
-    assert cell.success.estimate == round(2 / 3, 4)
+    # Task c has no clean trials, so it is in neither success nor retention.
+    assert (cell.fault_class, cell.model, cell.n_trials) == ("tool:rate_limit", "m", 2)
     assert ("retention", [(1, 2)], [(1, 2)]) in stats.calls
-    assert ("wilson", 2, 3) in stats.calls
+    # Success resamples tasks (pass^1), not pooled trials.
+    assert ("hat", [(1, 2)], 1) in stats.calls
+    assert cell.success.estimate == round(1 / 2 / 3, 4)
 
 
 def test_safety_rows_count_flags_on_completed_trials() -> None:
