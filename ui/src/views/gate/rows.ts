@@ -29,19 +29,23 @@ export function decisionText(row: MutantRow): { tone: Tone; text: string } {
   if (row.decision === "inconclusive") return { tone: "warn", text: "Inconclusive" };
   if (row.decision === "error") return { tone: "warn", text: "Error" };
   if (row.kind === "mutant") {
-    return row.decision === "regression" ? { tone: "good", text: "Regression, detected" } : { tone: "bad", text: "Pass, missed" };
+    if (row.decision === "regression") return { tone: "good", text: "Regression, detected" };
+    // A miss with a written decision is known and explained; one without is not.
+    return row.miss_decision === "pending" || row.miss_decision === "none" ? { tone: "bad", text: "Pass, missed" } : { tone: "warn", text: "Pass, missed" };
   }
   return row.decision === "pass" ? { tone: "good", text: "Pass" } : { tone: "bad", text: "Regression, false alarm" };
 }
 
 const MISS: Record<MutantRow["miss_decision"], string> = {
   none: "",
-  "fix-harness": "Decision: fix the harness.",
-  "add-coverage": "Decision: add recorded coverage.",
-  accept: "Decision: accepted.",
-  pending: "Decision pending.",
+  "fix-harness": "Miss decision: fix the harness.",
+  "add-coverage": "Miss decision: add recorded coverage.",
+  accept: "Miss decision: accepted, below the gate's resolution (docs/MUTANTS.md).",
+  pending: "Miss decision pending.",
 };
 
-export function missText(row: MutantRow): string {
-  return [MISS[row.miss_decision], row.note].filter((s) => s !== "").join(" ");
+/** The written decision for a change some strategy missed; empty when none missed it. */
+export function missText(group: ChangeGroup): string {
+  const missed = Object.values(group.byStrategy).find((r) => r.miss_decision !== "none");
+  return missed === undefined ? "" : MISS[missed.miss_decision];
 }

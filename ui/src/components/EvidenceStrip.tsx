@@ -2,6 +2,7 @@ import type { Evidence, EvidenceItem as Item } from "../generated/results";
 import type { Resource } from "../lib/useResource";
 import { Badge } from "./Badge";
 import { CommandLine } from "./CommandLine";
+import { SimulatedNotice } from "./SimulatedNotice";
 
 function StatusBadges({ item }: { item: Item }) {
   return (
@@ -28,19 +29,23 @@ export function EvidenceItem({ item }: { item: Item }) {
 interface EvidenceStripProps {
   resource: Resource<Evidence>;
   retry: () => void;
+  /** The simulated-model notice from meta.json, shown when an item is simulated. */
+  notice?: string | null;
 }
 
 /** The four pieces of evidence, each with the command that reproduces it. Shown on every view. */
-export function EvidenceStrip({ resource, retry }: EvidenceStripProps) {
+export function EvidenceStrip({ resource, retry, notice = null }: EvidenceStripProps) {
+  const simulated = resource.status === "ready" && resource.data.items.some((item) => item.simulated);
   return (
     <section className="evidence" aria-labelledby="evidence-title">
       <h2 id="evidence-title" className="evidence__title">Evidence</h2>
+      {simulated && notice !== null && <SimulatedNotice notice={`Items marked simulated model: ${notice}.`} />}
       <EvidenceBody resource={resource} retry={retry} />
     </section>
   );
 }
 
-function EvidenceBody({ resource, retry }: EvidenceStripProps) {
+function EvidenceBody({ resource, retry }: Omit<EvidenceStripProps, "notice">) {
   if (resource.status === "loading") return <p className="muted" role="status">Loading evidence</p>;
   if (resource.status === "error") {
     return (

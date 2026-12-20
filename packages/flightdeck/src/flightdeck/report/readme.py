@@ -6,6 +6,7 @@ computes or rounds a measurement of its own.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Final
 
@@ -29,12 +30,21 @@ def _evidence_rows(evidence: Evidence) -> list[str]:
     return rows
 
 
+def _down(x: float) -> float:
+    """Rounded down to two places: an interval printed shorter is never narrower than measured."""
+    return math.floor(round(x * 100, 6)) / 100
+
+
+def _up(x: float) -> float:
+    return math.ceil(round(x * 100, 6)) / 100
+
+
 def _k_text(points: tuple[KPoint, ...], k: int) -> str:
     point = next((p for p in points if p.k == k), None)
     if point is None:
         return "not enough trials"
     iv = point.interval
-    return f"{iv.estimate:.2f} [{iv.lo:.2f}, {iv.hi:.2f}], {point.n_tasks} tasks"
+    return f"{iv.estimate:.2f} [{_down(iv.lo):.2f}, {_up(iv.hi):.2f}], {point.n_tasks} tasks"
 
 
 def _reliability_rows(report: ReliabilityReport) -> list[str]:
@@ -47,6 +57,14 @@ def _reliability_rows(report: ReliabilityReport) -> list[str]:
         rows.append(
             f"| {_cell(model)} | {series.fault_rate:.0%} | {hat[0]} | {hat[1]} | {series.errored_trials} |"
         )
+    commands = sorted({series.command for series in report.series})
+    if commands:
+        listed = ", ".join(f"`{command}`" for command in commands)
+        rows += [
+            "",
+            f"Command: {listed}; read from the run store into `site/data/reliability.json` by "
+            "`flightdeck report`.",
+        ]
     if rows and report.not_run:
         rows.append("")
     rows += [

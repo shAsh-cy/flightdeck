@@ -29,6 +29,12 @@ export function SeriesStatus({ model, notRun, smoke }: { model: string; notRun: 
   );
 }
 
+/** A reason as a sentence: capitalised, with a full stop. */
+export function sentence(text: string): string {
+  const trimmed = text.trim().replace(/\.$/, "");
+  return trimmed === "" ? "" : `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}.`;
+}
+
 export function NotRunList({ items }: { items: readonly NotRun[] }) {
   if (items.length === 0) return null;
   return (
@@ -38,7 +44,7 @@ export function NotRunList({ items }: { items: readonly NotRun[] }) {
         {items.map((item) => (
           <StatePanel key={item.experiment} kind="not-run" title={`${item.experiment}: not run`} command={item.command} commandLabel="Run it">
             <p>
-              {item.reason} Estimated duration: {item.estimated_duration}.
+              {sentence(item.reason)} Estimated duration: {item.estimated_duration}.
             </p>
           </StatePanel>
         ))}

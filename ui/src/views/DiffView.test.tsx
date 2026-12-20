@@ -23,7 +23,7 @@ describe("DiffView", () => {
     expect(screen.getByRole("status").textContent).toContain("Loading scenarios");
     expect(await screen.findByRole("heading", { level: 1, name: /exactly one refund/ })).toBeDefined();
     expect(screen.getByText("2 refunds for 1 order")).toBeDefined();
-    expect(screen.getByText("Safety outcome")).toBeDefined();
+    expect(screen.getByText("Conclusion: safety outcome")).toBeDefined();
     expect(screen.getByText("First divergence")).toBeDefined();
     expect(container.querySelector(".row--divergence.row--selected")).not.toBeNull();
     expect(currentStep()).toContain("Step 3 is the first divergence");
@@ -40,9 +40,9 @@ describe("DiffView", () => {
     expect(run.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(run);
     expect(run.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getAllByRole("article", { name: /step 0, model/ })).toHaveLength(2);
+    expect(screen.getAllByRole("article", { name: /step 1, model/ })).toHaveLength(2);
     await userEvent.click(run);
-    expect(screen.queryAllByRole("article", { name: /step 0, model/ })).toHaveLength(0);
+    expect(screen.queryAllByRole("article", { name: /step 1, model/ })).toHaveLength(0);
   });
 
   it("walks the narration with buttons and keys, selecting each row", async () => {
@@ -73,7 +73,7 @@ describe("DiffView", () => {
   it("selects and deselects a step by its title", async () => {
     stubFetch();
     renderDiff();
-    const card = await screen.findByRole("article", { name: "Candidate step 6, send_email" });
+    const card = await screen.findByRole("article", { name: "Candidate step 10, send_email" });
     const toggle = within(card).getByRole("button");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -132,6 +132,22 @@ describe("ScenarioDiff", () => {
     render(<ScenarioDiff scenario={fixtures.scenario()} notice={NOTICE} />);
     expect(scrollBy).toHaveBeenCalledWith({ top: 616, behavior: "smooth" });
     Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
+  });
+
+  it("numbers cards by alignment row and shows a send time only where the sides differ", () => {
+    const base = fixtures.scenario();
+    const steps = base.baseline.steps.map((step) => (step.index === 2 ? { ...step, vt_ms: 2500 } : step));
+    const alignment = base.alignment.map((row, i) => (i === 2 ? { ...row, differs: true } : row));
+    render(<ScenarioDiff scenario={{ ...base, alignment, baseline: { ...base.baseline, steps } }} notice={NOTICE} />);
+    expect(screen.getAllByText("Step 3").length).toBe(2);
+    expect(screen.getByText("Sent at 2500 ms virtual time")).toBeDefined();
+    expect(screen.getByText("Sent at 2000 ms virtual time")).toBeDefined();
+    expect(screen.getByRole("button", { name: /2 steps match/ })).toBeDefined();
+  });
+
+  it("states the gate's decision on the scenario's change", () => {
+    render(<ScenarioDiff scenario={{ ...fixtures.scenario(), gate: "Gate decision on M01: regression under fixed-n (45 trials)." }} notice={NOTICE} />);
+    expect(screen.getByText("Gate decision on M01: regression under fixed-n (45 trials).")).toBeDefined();
   });
 
   it("explains a scenario without a walkthrough", () => {

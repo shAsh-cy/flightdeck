@@ -8,10 +8,22 @@ from pathlib import Path
 
 import msgspec
 
+from flightdeck.contracts.cassette import Verdict
 from flightdeck.contracts.config import GateConfig
 from flightdeck.contracts.exit_codes import ExitCode
-from flightdeck.contracts.results import Scenario, ScenarioIndexEntry
+from flightdeck.contracts.results import Decision as GateDecision
+from flightdeck.contracts.results import (
+    GateReport,
+    MissDecision,
+    MutantKind,
+    MutantRow,
+    Scenario,
+    ScenarioIndexEntry,
+    Strategy,
+)
+from flightdeck.report.cassettes import read_manifest
 from flightdeck.report.cli_entry import add_report_arguments, run_report
+from flightdeck.report.encoding import write_json
 from flightdeck.report.evidence import ResultsDir
 from flightdeck.report.readme import BEGIN, END
 from flightdeck.report.reliability import StatsFns, TrialRow
@@ -118,3 +130,79 @@ def test_run_report_without_readme_leaves_it_alone(fx) -> None:
     assert run_report(parser.parse_args([]), deps) is ExitCode.OK
     assert not (fx.root / "README.md").exists()
     assert (fx.root / "site/data/meta.json").exists()
+
+
+def _row(change: str, *, detected: bool, hashes: tuple[str, ...]) -> MutantRow:
+    return MutantRow(
+        id=change,
+        kind=MutantKind.MUTANT,
+        subject="refunds",
+        description=f"{change} description",
+        expected_failure="e",
+        prediction="regression",
+        tier=1,
+        strategy=Strategy.SEQUENTIAL,
+        decision=GateDecision.REGRESSION if detected else GateDecision.PASS,
+        trials=10,
+        tokens=100,
+        tasks_replayed_clean=0,
+        masked=False,
+        detected=detected,
+        prediction_held=detected,
+        miss_decision=MissDecision.NONE if detected else MissDecision.ACCEPT,
+        note="",
+        driving_trajectories=hashes,
+    )
+
+
+def test_a_detected_change_without_a_curated_scenario_gets_its_driving_pair(fx) -> None:
+    root = fx.root
+    base_dir = fx.write([fx.final("a")], corpus="base")
+    cand_dir = fx.write([fx.final("b")], corpus="cand", result=fx.outcome(Verdict.FAIL))
+    hashes = (read_manifest(base_dir).trajectory_hash, read_manifest(cand_dir).trajectory_hash)
+    rows = (
+        _row("M02", detected=True, hashes=hashes),
+        _row("M06", detected=False, hashes=hashes),
+        _row("M13", detected=True, hashes=("0" * 64, "0" * 64)),
+    )
+    report = GateReport(
+        tier=1,
+        simulated=True,
+        alpha=0.05,
+        beta=0.2,
+        min_effect=0.2,
+        budget_trials=400,
+        strategies=(),
+        rows=rows,
+        command="make mutants",
+    )
+    write_json(root / "results" / "mutants.json", report)
+    deps = Deps(
+        root=root, roots={f"change-{c}": (root / "base", root / "cand") for c in ("m02", "m06", "m13")}
+    )
+    parser = argparse.ArgumentParser()
+    add_report_arguments(parser)
+    assert run_report(parser.parse_args([]), deps) is ExitCode.OK
+    index = msgspec.json.decode(
+        (root / "site/data/scenarios/index.json").read_bytes(), type=tuple[ScenarioIndexEntry, ...]
+    )
+    assert [entry.id for entry in index] == ["change-m02"]
+    gate = msgspec.json.decode((root / "site/data/gate.json").read_bytes(), type=GateReport)
+    assert [row.scenario for row in gate.rows] == ["change-m02", None, None]
+    scenario = msgspec.json.decode((root / "site/data/scenarios/change-m02.json").read_bytes(), type=Scenario)
+    assert scenario.gate == "Gate decision on M02: regression under sequential (10 trials)."
+
+
+def test_gate_sentence_states_each_strategy_and_the_miss_decision() -> None:
+    from flightdeck.report.scenarios import gate_sentence
+
+    hit = _row("M07", detected=True, hashes=())
+    miss = msgspec.structs.replace(
+        _row("M07", detected=False, hashes=()), strategy=Strategy.FIXED_N, trials=384
+    )
+    assert gate_sentence("M07", (miss, hit)) == (
+        "Gate decision on M07: pass under fixed-n (384 trials), regression under sequential (10 trials); "
+        "the miss has the decision accept (docs/MUTANTS.md)."
+    )
+    assert gate_sentence("M07", (hit,)) == "Gate decision on M07: regression under sequential (10 trials)."
+    assert gate_sentence("M99", (hit,)) == ""

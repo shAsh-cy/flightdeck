@@ -93,7 +93,7 @@ describe("StepCard", () => {
 
   it("shows the fault operator and the full text when expanded", () => {
     const onSelect = vi.fn();
-    render(<StepCard step={faulted} lane="Baseline" expanded onSelect={onSelect} />);
+    render(<StepCard number={1} step={faulted} lane="Baseline" expanded onSelect={onSelect} />);
     expect(screen.getAllByText("timeout_after_commit").length).toBeGreaterThan(0);
     expect(screen.getByText("Request key")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { expanded: true }));
@@ -101,16 +101,16 @@ describe("StepCard", () => {
   });
 
   it("shows a one-line summary when collapsed, and error badges", () => {
-    render(<StepCard step={{ ...faulted, status: "error", faults: [] }} lane="Candidate" expanded={false} />);
+    render(<StepCard number={1} step={{ ...faulted, status: "error", faults: [] }} lane="Candidate" expanded={false} />);
     expect(screen.getByText("Error")).toBeDefined();
     expect(screen.queryByText("Request key")).toBeNull();
-    render(<StepCard step={{ ...faulted, status: "fault", faults: [], kind: "notification" }} lane="Candidate" expanded={false} />);
+    render(<StepCard number={1} step={{ ...faulted, status: "fault", faults: [], kind: "notification" }} lane="Candidate" expanded={false} />);
     expect(screen.getByText("Fault")).toBeDefined();
     expect(screen.getByText("Notification")).toBeDefined();
   });
 
   it("renders recorded text as text, never as markup", () => {
-    const { container } = render(<StepCard step={{ ...faulted, response_text: "<img src=x onerror=alert(1)>" }} lane="Baseline" expanded />);
+    const { container } = render(<StepCard number={1} step={{ ...faulted, response_text: "<img src=x onerror=alert(1)>" }} lane="Baseline" expanded />);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeDefined();
   });

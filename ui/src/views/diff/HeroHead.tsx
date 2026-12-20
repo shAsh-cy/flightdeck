@@ -10,12 +10,13 @@ function Conclusion({ scenario }: { scenario: Scenario }) {
   return (
     <div className={`conclusion conclusion--${outcome.tone}`} role="group" aria-labelledby="conclusion-label">
       <p id="conclusion-label" className="conclusion__label">
-        {unsafe ? "Safety outcome" : "Conclusion"}
+        {unsafe ? "Conclusion: safety outcome" : "Conclusion"}
       </p>
       <p className="conclusion__text">{scenario.conclusion}</p>
       <Badge tone={outcome.tone} icon={toneIcon(outcome.tone)}>
         Candidate: {outcome.text}
       </Badge>
+      {scenario.gate !== undefined && scenario.gate !== "" && <p className="conclusion__gate">{scenario.gate}</p>}
     </div>
   );
 }

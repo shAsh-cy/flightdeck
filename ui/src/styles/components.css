@@ -669,3 +669,9 @@
 .heatmap {
   max-width: none;
 }
+
+.step__time {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}

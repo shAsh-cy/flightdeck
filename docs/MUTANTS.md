@@ -4,7 +4,7 @@ The injected regressions and null changes behind claim C2 (docs/EXPERIMENTS.md, 
 
 ## The run
 
-Tier 1: the simulated model, every harness-level mutant (15) and every null change (5), under the three strategies: fixed-n (8 trials per task and gate fault plan, 384 in all), sequential (docs/ADR/0012-gate-tests.md) and sequential with impact selection. Gate parameters: alpha 0.05, beta 0.20, minimum effect 0.20, budget 400 candidate trials. Run at commit cbc9577 in 8140 s on a shared 6-core machine. M09 and M10 change prompts, which the simulated model does not read, so they are Tier 2 only (`make mutants-local`, not run).
+Tier 1: the simulated model (simulated model, not a measurement of any LLM), every harness-level mutant (15) and every null change (5), under the three strategies: fixed-n (8 trials per task and gate fault plan, 384 in all), sequential (docs/ADR/0012-gate-tests.md) and sequential with impact selection. Gate parameters: alpha 0.05, beta 0.20, minimum effect 0.20, budget 400 candidate trials. Run at commit cbc9577 in 8140 s on a shared 6-core machine (both from the run's shell log, quoted in the message of commit a17748c; `results/mutants.json` records neither). M09 and M10 change prompts, which the simulated model does not read, so they are Tier 2 only (`make mutants-local`, not run).
 
 Tokens are the simulated model's estimated tokens. A candidate trial that replays from the recording without going live spends none, which is why some rows show 0 tokens.
 
@@ -14,13 +14,13 @@ Tokens are the simulated model's estimated tokens. A candidate trial that replay
 | sequential | 10 of 15 | 0 of 5 | 0 | 885 | 381344 | 2792 | 0 |
 | sequential-impact | 10 of 15 | 0 of 5 | 0 | 378 | 364118 | 3352 | 0 |
 
-No null change was flagged by any strategy, and no change was masked: replay never reported a changed agent as unchanged.
+No null change was flagged by any strategy. No change was masked in the 20 runs with impact selection, the only strategy that passes tasks on replay alone and audits that; under fixed-n and sequential every candidate trial is scored, so the column is false by construction.
 
 This is the second Tier 1 run. The first, at commit 0a9e51c, passed M11 under every strategy with no candidate tokens, and passed M04 under both sequential strategies. Those passes came from a defect, not from the gate's resolution: in replay-then-live a candidate that stopped before the end of the recording, having sent only requests the recording had, was given the baseline's outcome (docs/WRONG.md, entry 19). After the fix (cbc9577) both are detected by every strategy. The first run's results were discarded.
 
 ## Every row
 
-"Prediction held" compares the decision with the prediction in `mutants/mutants.toml`. "Tasks replayed clean" counts tasks that impact selection proved unaffected on their recorded paths, at no cost.
+"Prediction held" compares the decision with the one prediction per change in `mutants/mutants.toml`, scored against every strategy. The notes written with it give expectations per strategy as well; the one that differs from the prediction field is M08 under fixed-n (below). "Tasks replayed clean" counts tasks that impact selection proved unaffected on their recorded paths, at no cost.
 
 | Change | Kind | Description | Strategy | Decision | Trials | Tokens | Tasks replayed clean | Masked | Prediction held | Miss decision |
 |---|---|---|---|---|---|---|---|---|---|---|

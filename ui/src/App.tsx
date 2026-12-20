@@ -86,7 +86,7 @@ export function App({ resultsCommit = null }: { resultsCommit?: string | null })
         <DataNotice meta={metaData} error={meta.status === "error" ? meta.error : null} resultsCommit={resultsCommit} />
         <View route={route} meta={metaData} />
       </main>
-      <EvidenceStrip resource={evidence} retry={retryEvidence} />
+      <EvidenceStrip resource={evidence} retry={retryEvidence} notice={metaData?.simulated_notice ?? null} />
       <footer className="site-footer">
         <p>
           {metaData === null ? "Data provenance unknown." : <>Data generated from commit <span className="mono">{metaData.data_commit}</span> by <code>{metaData.command}</code>.</>}{" "}

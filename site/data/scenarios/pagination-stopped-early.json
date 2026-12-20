@@ -3,111 +3,133 @@
     {
       "base": 0,
       "cand": 0,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 1,
       "cand": 1,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 2,
       "cand": 2,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 3,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 4,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 3,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": 5,
       "cand": 4,
+      "differs": true,
       "op": "match"
     },
     {
       "base": 6,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 7,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 8,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 9,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 10,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 11,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 12,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 13,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 5,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 6,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 7,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 8,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 9,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 10,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 11,
+      "differs": true,
       "op": "cand_only"
     }
   ],
@@ -482,6 +504,7 @@
   "command": "flightdeck diff cassettes/sim/catalog/catalog-04/clean/s20261219-t0 cassettes/mutants/M05/catalog/catalog-04/clean/s20261219-t0",
   "conclusion": "The baseline passes. The candidate fails: it reports done while the checker finds the task not done.",
   "first_divergence": 3,
+  "gate": "Gate decision on M05: regression under fixed-n (1 trial), regression under sequential (1 trial), regression under sequential-impact (1 trial).",
   "id": "pagination-stopped-early",
   "mutant": "M05",
   "narration": [

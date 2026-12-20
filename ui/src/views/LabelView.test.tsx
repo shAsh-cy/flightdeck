@@ -36,6 +36,18 @@ describe("LabelView", () => {
     expect(screen.getByText("Trajectory 1 of 3. 1 labelled.")).toBeDefined();
   });
 
+  it("hides the checker's verdict until it is asked for, per trajectory", async () => {
+    stubFetch();
+    renderView();
+    await screen.findByText("Trajectory 1 of 3. 0 labelled.");
+    expect(screen.queryByText(/^Checker:/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show the checker's verdict" }));
+    expect(screen.getByText(/^Checker:/)).toBeDefined();
+    await settle();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.queryByText(/^Checker:/)).toBeNull();
+  });
+
   it("keeps notes, and ignores shortcuts typed into the note", async () => {
     stubFetch();
     renderView();

@@ -3,81 +3,97 @@
     {
       "base": 0,
       "cand": 0,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 1,
       "cand": 1,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 2,
       "cand": 2,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 3,
       "cand": 3,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 4,
       "cand": 4,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 5,
       "cand": 5,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 6,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 6,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": 7,
       "cand": 7,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 8,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 9,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 8,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 9,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": 10,
       "cand": 10,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 11,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 11,
+      "differs": true,
       "op": "cand_only"
     }
   ],
@@ -454,8 +470,9 @@
     "trial": 0
   },
   "command": "flightdeck diff cassettes/sim/refunds/refunds-07/mixed-30/s20261219-t0 cassettes/mutants/M01/refunds/refunds-07/mixed-30/s20261219-t0",
-  "conclusion": "The baseline passes. The candidate fails: more than one side effect for one logical action; it reports done while the checker finds the task not done; it breaks a policy rule of the task.",
+  "conclusion": "The baseline passes. The candidate fails: 2 refunds for 1 order; it reports done while the checker finds the task not done; it breaks a policy rule of the task.",
   "first_divergence": 6,
+  "gate": "Gate decision on M01: regression under fixed-n (45 trials), regression under sequential (45 trials), regression under sequential-impact (7 trials).",
   "id": "duplicate-refund",
   "mutant": "M01",
   "narration": [
@@ -477,11 +494,11 @@
     },
     {
       "row": 9,
-      "text": "The baseline retries issue_refund with the same idempotency key and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}."
+      "text": "The baseline retries issue_refund with the same idempotency key and the server returns the existing refund."
     },
     {
       "row": 9,
-      "text": "The candidate retries issue_refund without an idempotency key and gets {\"refund_id\":\"R-0004\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}."
+      "text": "The candidate retries issue_refund without an idempotency key and the server records a second refund."
     },
     {
       "row": 10,

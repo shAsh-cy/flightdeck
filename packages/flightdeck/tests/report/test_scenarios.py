@@ -233,6 +233,19 @@ def test_identical_selection(fx) -> None:
     assert pair is not None
 
 
+def test_identical_selection_skips_a_failing_trajectory(fx) -> None:
+    failing = fx.outcome(Verdict.FAIL)
+    fx.write([fx.final("a")], corpus="base", plan="clean", task="refunds-01", result=failing)
+    fx.write([fx.final("a")], corpus="cand", plan="clean", task="refunds-01", result=failing)
+    longer = [fx.tool("lookup_order", {"order_id": "A-1"}, {}), fx.final("b")]
+    fx.write(longer, corpus="base", plan="clean", task="refunds-02")
+    fx.write(longer, corpus="cand", plan="clean", task="refunds-02")
+    spec = next(s for s in CURATED if s.expectation is Expectation.IDENTICAL)
+    pair = select_pair(spec, fx.root / "base", fx.root / "cand")
+    assert pair is not None
+    assert "refunds-02" in pair.baseline.as_posix()
+
+
 def test_shows_each_expectation(fx) -> None:
     base = read_cassette(fx.write([fx.final("a")], corpus="b")).manifest
 
@@ -258,3 +271,52 @@ def test_curated_scenarios_cover_the_brief() -> None:
         ("identical-replay", None),
     ]
     assert len({s.id for s in CURATED}) == 5
+
+
+def test_a_matched_request_with_another_response_or_send_time_is_the_divergence(fx) -> None:
+    lookup = fx.tool("get_booking", {"id": 1}, {"v": 1})
+    base = [
+        lookup,
+        fx.tool("get_booking", {"id": 2}, {"v": 1}),
+        fx.tool("get_booking", {"id": 3}, {"v": 1}, vt_ms=2000),
+    ]
+    cand = [lookup, fx.tool("get_booking", {"id": 2}, {"v": 2}), fx.tool("get_booking", {"id": 3}, {"v": 1})]
+    scenario = build_scenario(
+        "s", "T", "Q?", None, fx.write(base, corpus="base"), fx.write(cand, corpus="cand"), "c"
+    )
+    assert [row.op for row in scenario.alignment] == [AlignOp.MATCH] * 3
+    assert [row.differs for row in scenario.alignment] == [False, True, True]
+    assert scenario.first_divergence == 1
+
+
+@pytest.mark.parametrize(
+    ("operator", "refunds"),
+    [("malformed", "2 refunds for 1 order"), ("timeout_before_commit", "more than one side effect")],
+)
+def test_a_call_counts_as_committed_unless_a_fault_stopped_it_first(fx, operator, refunds) -> None:
+    fault = (fx.fault(operator, "issue_refund"),)
+    cand = [
+        fx.model("c0", [fx.call("issue_refund", {"order_id": "A-1", "amount": "12.50"})]),
+        fx.tool("issue_refund", ORDER, error=(-32700, "garbled"), faults=fault),
+        fx.tool("issue_refund", ORDER, {"refund_id": "R-1"}),
+        fx.final("dup"),
+    ]
+    dup = fx.outcome(Verdict.FAIL, duplicate_side_effect=True)
+    assert refunds in _conclusion(fx, _refund_steps(fx, keyed=True), cand, cand_result=dup)
+
+
+def test_driving_pair_finds_the_cassettes_by_trajectory_hash(fx) -> None:
+    from flightdeck.report.cassettes import read_manifest
+    from flightdeck.report.scenarios import change_spec, driving_pair
+
+    base_dir = fx.write(_refund_steps(fx, keyed=True), corpus="base", task="refunds-02")
+    cand_dir = fx.write(_refund_steps(fx, keyed=False, end="dup"), corpus="cand", task="refunds-02")
+    base_hash, cand_hash = read_manifest(base_dir).trajectory_hash, read_manifest(cand_dir).trajectory_hash
+    roots = (fx.root / "base", fx.root / "cand")
+    missing = "0" * 64
+    pair = driving_pair((base_hash, missing, base_hash, cand_hash), *roots)
+    assert pair == CassettePair(baseline=base_dir, candidate=cand_dir)
+    assert driving_pair((cand_hash, cand_hash), *roots) is None, "the baseline hash must match too"
+    assert driving_pair((), *roots) is None
+    spec = change_spec("M14", "retries without backoff")
+    assert (spec.id, spec.title, spec.mutant) == ("change-m14", "M14: retries without backoff", "M14")

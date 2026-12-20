@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
+from flightdeck.contracts.faultplan import ToolOperator
 from flightdeck.contracts.results import FaultMark, StepKind, StepStatus
 from flightdeck.report.fault_text import fault_action, fault_params
 from flightdeck.report.terms import CURSOR, IDEMPOTENCY_KEY, IDEMPOTENT_TOOLS, WRITE_TOOLS
@@ -16,7 +17,11 @@ from flightdeck.report.text import compact, format_arguments, shorten
 from flightdeck.report.views import StepFacts, Trajectory
 
 REPLY_LIMIT: Final[int] = 100
-COMMIT_OPERATOR: Final[str] = "timeout_after_commit"
+PRE_COMMIT_OPERATORS: Final[frozenset[str]] = frozenset(
+    {ToolOperator.TIMEOUT_BEFORE_COMMIT, ToolOperator.RATE_LIMIT, ToolOperator.SERVER_ERROR}
+)
+"""Tool faults that stop a call before the server runs it (docs/FAULTS.md); every other
+tool fault changes the response of a call the server ran."""
 RATE_LIMIT: Final[str] = "rate_limit"
 
 
@@ -60,11 +65,20 @@ def wait_phrase(step: StepFacts, prev: StepFacts) -> str:
     return ""
 
 
+def reached_server(step: StepFacts) -> bool:
+    """Whether the server ran this tool call: it answered, or a fault changed its answer
+    after it ran. A server error reply is the server refusing the call."""
+    if step.view.status is StepStatus.OK:
+        return True
+    faults = step.view.faults
+    return bool(faults) and not any(mark.operator in PRE_COMMIT_OPERATORS for mark in faults)
+
+
 def commit_phrase(step: StepFacts, prev: StepFacts) -> str | None:
-    """After a commit the response was withheld for, a retry either finds the earlier
-    effect (same idempotency key) or makes a second one."""
+    """After a commit whose response was lost or changed by a fault, a retry either finds
+    the earlier effect (same idempotency key) or makes a second one."""
     effect = WRITE_TOOLS.get(step.view.title)
-    committed = any(mark.operator == COMMIT_OPERATOR for mark in prev.view.faults)
+    committed = bool(prev.view.faults) and reached_server(prev)
     if effect is None or not committed or step.view.status is not StepStatus.OK:
         return None
     current = step.arguments.get(IDEMPOTENCY_KEY)

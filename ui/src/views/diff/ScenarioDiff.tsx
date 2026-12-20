@@ -9,6 +9,18 @@ import { VisualRowView, type LaneContext } from "./Lanes";
 import { Narration } from "./Narration";
 import { goToStep, initialSelection, selectRow, stepSelection, type Selection } from "./selection";
 
+/** Clears the sticky lane heads. */
+const LANE_HEAD_PX = 48;
+
+/** A row taller than the space left is aligned at its top, so the start of the step shows. */
+function scrollDelta(box: DOMRect, target: DOMRect): number {
+  const tooTall = target.bottom - target.top > box.bottom - box.top - LANE_HEAD_PX - 16;
+  if (target.top < box.top + LANE_HEAD_PX || (tooTall && target.top > box.top + LANE_HEAD_PX)) {
+    return target.top - box.top - LANE_HEAD_PX;
+  }
+  return target.bottom > box.bottom ? target.bottom - box.bottom + 16 : 0;
+}
+
 /** Scrolls the lanes, and only the lanes, so the selected row is visible. */
 function scrollRowIntoView(container: HTMLElement | null, row: number | null): void {
   if (container === null || row === null) return;
@@ -16,7 +28,7 @@ function scrollRowIntoView(container: HTMLElement | null, row: number | null): v
   if (element === null) return;
   const box = container.getBoundingClientRect();
   const target = element.getBoundingClientRect();
-  const delta = target.top < box.top ? target.top - box.top - 48 : target.bottom > box.bottom ? target.bottom - box.bottom + 16 : 0;
+  const delta = scrollDelta(box, target);
   if (delta !== 0 && typeof container.scrollBy === "function") {
     container.scrollBy({ top: delta, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }

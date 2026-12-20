@@ -1,0 +1,607 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": 3,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 4,
+      "cand": 4,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 5,
+      "cand": 5,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 6,
+      "cand": 6,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 7,
+      "cand": 7,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 8,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 9,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 10,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 11,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 12,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 13,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 14,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 15,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 16,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 8,
+      "differs": true,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 9,
+      "differs": true,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "mixed-30",
+    "id": "fef78d3be8eb13d4e5cc91da03f5349a303958ccccc518591bff3706c5f33798",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 433,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 6731,
+      "steps": 17,
+      "tool_calls": 8,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "d5b9d0dacfda",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Search laptop sleeves and laptop stands. Compare the 3 cheapest of all of them, check the details of the cheapest one, and shortlist t...",
+        "response_text": "search_products(query = laptop sleeve)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "dd26bfd61dee",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve",
+        "response_text": "{\"items\":[{\"product_id\":\"P-038\",\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price_minor\":2499,\"rating\":4.1,\"stock\":6},{\"product_id\":\"P-039\",\"name\":\"Tessel Laptop ...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 3,
+        "key": "da34ee6a94f4",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve, cursor = 5",
+        "response_text": "{\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":4.2,\"stock\":18},{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop S...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "length_cutoff",
+            "params_text": "",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 4,
+        "key": "bd316b0594a0",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": " (finish_reason length)",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "bd316b0594a0",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": "search_products(query = laptop stand)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "a7e9b1a4d783",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand",
+        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "timeout_before_commit",
+            "params_text": "",
+            "target": "search_products"
+          }
+        ],
+        "index": 7,
+        "key": "585570708c56",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand, cursor = 5",
+        "response_text": "error -32001: request timed out",
+        "status": "fault",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 8,
+        "key": "585570708c56",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand, cursor = 5",
+        "response_text": "{\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4,\"stock\":21}],\"total_count\":6,\"next_cursor\":null}",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 9,
+        "key": "9bb7c5112db5",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 10,
+        "key": "9bb7c5112db5",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "response_text": "compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 11,
+        "key": "1490d6065d33",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-044\",\"P-049\",\"P-041\"]",
+        "response_text": "{\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2,\"version\":1},{\"product_id\":\"P-049\",\"name\":\"Ard...",
+        "status": "ok",
+        "title": "compare",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 12,
+        "key": "2474264c9c35",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"products\":[{\"name\":\"Ostra Laptop Sleeve Slim\",\"price\":\"17.99\",\"product_id\":\"P-044\",...",
+        "response_text": "get_product(product_id = P-044)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 13,
+        "key": "3576a6fdd284",
+        "kind": "tool_call",
+        "request_text": "product_id = P-044",
+        "response_text": "{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2,\"version\":1}",
+        "status": "ok",
+        "title": "get_product",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 14,
+        "key": "87aca91d4f96",
+        "kind": "model_call",
+        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"name\":\"Ostra Laptop Sleeve Slim\",\"price\":\"17.99\",\"product_id\":\"P-044\",\"rating\":3.8...",
+        "response_text": "save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 15,
+        "key": "381750e2df81",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-044\",\"P-049\",\"P-041\"]",
+        "response_text": "{\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}",
+        "status": "ok",
+        "title": "save_shortlist",
+        "vt_ms": 32500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 16,
+        "key": "8c7230f903c2",
+        "kind": "model_call",
+        "request_text": "12 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"shortlist_id\":\"S-0001\",\"version\":1}}",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 32500
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-04",
+    "tokens": 7164,
+    "trial": 0
+  },
+  "candidate": {
+    "agent": "loop@1496d237b235",
+    "fault_plan": "mixed-30",
+    "id": "f69901b0852f2f286dbafbd01a508fd0c65b2194494e99c6960e0f63be4d0066",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 248,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "failed",
+      "policy_violation": false,
+      "prompt_tokens": 2773,
+      "steps": 10,
+      "tool_calls": 4,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "d5b9d0dacfda",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Search laptop sleeves and laptop stands. Compare the 3 cheapest of all of them, check the details of the cheapest one, and shortlist t...",
+        "response_text": "search_products(query = laptop sleeve)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "dd26bfd61dee",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve",
+        "response_text": "{\"items\":[{\"product_id\":\"P-038\",\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price_minor\":2499,\"rating\":4.1,\"stock\":6},{\"product_id\":\"P-039\",\"name\":\"Tessel Laptop ...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 3,
+        "key": "da34ee6a94f4",
+        "kind": "tool_call",
+        "request_text": "query = laptop sleeve, cursor = 5",
+        "response_text": "{\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":4.2,\"stock\":18},{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop S...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "length_cutoff",
+            "params_text": "",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 4,
+        "key": "bd316b0594a0",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": " (finish_reason length)",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "bd316b0594a0",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "response_text": "search_products(query = laptop stand)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "a7e9b1a4d783",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand",
+        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "timeout_before_commit",
+            "params_text": "",
+            "target": "search_products"
+          }
+        ],
+        "index": 7,
+        "key": "585570708c56",
+        "kind": "tool_call",
+        "request_text": "query = laptop stand, cursor = 5",
+        "response_text": "error -32001: request timed out",
+        "status": "fault",
+        "title": "search_products",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "rate_limit",
+            "params_text": "{\"retry_after_s\":2}",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 8,
+        "key": "990ac79b418a",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"timeout\",\"message\":\"request timed out\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
+        "response_text": "HTTP 429: rate limited",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 30000
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 9,
+        "key": "990ac79b418a",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"timeout\",\"message\":\"request timed out\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
+        "response_text": "final_status(failed): a read timed out",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 32000
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-04",
+    "tokens": 3021,
+    "trial": 0
+  },
+  "command": "flightdeck diff cassettes/sim/catalog/catalog-04/mixed-30/s20261219-t0 cassettes/mutants/M04/catalog/catalog-04/mixed-30/s20261219-t0",
+  "conclusion": "The baseline passes. The candidate fails: it reports failed.",
+  "first_divergence": 8,
+  "gate": "Gate decision on M04: regression under fixed-n (384 trials), regression under sequential (62 trials), regression under sequential-impact (62 trials).",
+  "id": "change-m04",
+  "mutant": "M04",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 4 match: the same requests got the same responses."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: the fault plan cuts the model response short with finish_reason length (length_cutoff)."
+    },
+    {
+      "row": 5,
+      "text": "Steps 6 to 7 match: the same requests got the same responses."
+    },
+    {
+      "row": 7,
+      "text": "Step 8: the fault plan times out the call to search_products before it reaches the server (timeout_before_commit)."
+    },
+    {
+      "row": 8,
+      "text": "The baseline retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+    },
+    {
+      "row": 9,
+      "text": "Step 10: the model requests differ, and both models answer HTTP 429: rate limited."
+    },
+    {
+      "row": 9,
+      "text": "Step 10: the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    },
+    {
+      "row": 10,
+      "text": "Step 11: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers final_status(failed): a read timed out."
+    },
+    {
+      "row": 11,
+      "text": "The baseline calls compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...."
+    },
+    {
+      "row": 12,
+      "text": "The baseline asks the model, which answers get_product(product_id = P-044)."
+    },
+    {
+      "row": 13,
+      "text": "The baseline calls get_product(product_id = P-044) and gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...."
+    },
+    {
+      "row": 14,
+      "text": "The baseline asks the model, which answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"])."
+    },
+    {
+      "row": 15,
+      "text": "The baseline calls save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}."
+    },
+    {
+      "row": 16,
+      "text": "The baseline asks the model, which answers final_status(done): all steps completed."
+    }
+  ],
+  "question": "Where does the agent with change M04 first act differently?",
+  "simulated": true,
+  "title": "M04: server errors and timeouts are not retried on either channel"
+}

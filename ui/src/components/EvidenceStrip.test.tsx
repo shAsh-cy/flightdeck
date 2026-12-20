@@ -17,6 +17,14 @@ describe("EvidenceStrip", () => {
     expect(screen.getAllByText("Simulated model")).toHaveLength(2);
   });
 
+  it("states the simulated notice once when an item is simulated", () => {
+    const { rerender } = render(<EvidenceStrip resource={{ status: "ready", data: evidence }} retry={vi.fn()} notice="simulated model, not a measurement of any LLM" />);
+    expect(screen.getByText("Items marked simulated model: simulated model, not a measurement of any LLM.")).toBeDefined();
+    const real = { items: evidence.items.map((item) => ({ ...item, simulated: false })) };
+    rerender(<EvidenceStrip resource={{ status: "ready", data: real }} retry={vi.fn()} notice="simulated model, not a measurement of any LLM" />);
+    expect(screen.queryByText(/Items marked simulated model/)).toBeNull();
+  });
+
   it("labels a smoke item as a pipeline check", () => {
     const first = evidence.items[0];
     if (first === undefined) throw new Error("fixture");

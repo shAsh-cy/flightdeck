@@ -17,7 +17,7 @@ export function shortHash(id: string): string {
 }
 
 const STRATEGY_NAMES: Record<Strategy, string> = {
-  "fixed-n": "Fixed n",
+  "fixed-n": "Fixed-n",
   sequential: "Sequential",
   "sequential-impact": "Sequential with impact selection",
 };

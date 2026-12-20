@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -261,9 +262,10 @@ def test_evidence_from_results(tmp_path) -> None:
     assert items[1].detail.startswith("sequential-impact strategy, tier 1. fixed-n: 15 of 15 mutants")
     assert items[2].value == "fixed-n 9999, sequential-impact 1235"
     assert "estimated tokens of the simulated model" in items[2].detail
-    assert items[3].value == "0.420 ms"
+    assert items[3].value == "tool channel 0.420 ms, target met"
     assert items[3].detail == (
-        "median of 5 runs (min 0.400 ms, max 0.500 ms) on cpu, 8 logical CPUs; target at most 1 ms: met"
+        "tool channel: median of 5 runs (min 0.400 ms, max 0.500 ms) on cpu, 8 logical CPUs; "
+        "target at most 1 ms: met"
     )
     assert all(i.status is RunStatus.MEASURED for i in items)
 
@@ -349,6 +351,7 @@ def test_results_block_and_readme_markers(tmp_path) -> None:
     assert "| Replay fidelity | 744 of 744 (simulated model) |" in block
     assert "| sim\\|v1 (simulated) | 30% | 0.12 [0.10, 0.20], 1 tasks | not enough trials | 0 |" in block
     assert "- E4a: not run. Command: `make exp-local`." in block
+    assert "Command: `flightdeck run --experiment E4a --provider simulated`; read from the run store" in block
     assert "simulated model, not a measurement of any LLM" in block
     assert block.endswith("Data from commit abc1234. Regenerate with `flightdeck report --readme`.\n")
     readme = tmp_path / "README.md"
@@ -381,3 +384,38 @@ def test_marker_errors(tmp_path) -> None:
 
 def test_curated_ids_are_valid_file_names() -> None:
     assert all(spec.id.replace("-", "").isalnum() for spec in CURATED)
+
+
+def test_a_gate_row_without_a_curated_scenario_opens_its_own(fx, tmp_path) -> None:
+    from flightdeck.report.site import gate_report as site_gate_report
+
+    results = tmp_path / "results"
+    write_results(results)
+    inputs = _inputs(fx, results)
+    own = msgspec.structs.replace(inputs.scenarios[0], id="change-m01", mutant="M01")
+    rows = site_gate_report(dataclasses.replace(inputs, scenarios=(own,))).rows
+    assert [row.scenario for row in rows] == ["change-m01"]
+    assert [row.scenario for row in site_gate_report(inputs).rows] == [None]
+
+
+def test_overhead_evidence_states_both_channels_and_a_missed_target(tmp_path) -> None:
+    write_results(tmp_path)
+    report = perf_report()
+    model = PerfMetric(
+        id="model_overhead_p50",
+        label="model overhead",
+        value=Distribution(median=3357.0, minimum=2600.0, maximum=4100.0, unit="us"),
+        target="at most 1 ms",
+        met=False,
+    )
+    report = msgspec.structs.replace(report, metrics=(*report.metrics, model))
+    (tmp_path / "perf.json").write_bytes(msgspec.json.encode(report))
+    item = build_evidence(ResultsDir(tmp_path)).items[3]
+    assert item.value == "tool channel 0.420 ms, target met; model channel 3.357 ms, target missed"
+
+
+def test_readme_intervals_are_rounded_outward() -> None:
+    from flightdeck.report.readme import _down, _up
+
+    assert (_down(0.1667), _up(0.125), _up(0.5417)) == (0.16, 0.13, 0.55)
+    assert (_down(0.17), _up(0.17), _up(1.0), _down(0.0)) == (0.17, 0.17, 1.0, 0.0)

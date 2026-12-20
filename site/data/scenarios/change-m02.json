@@ -1,0 +1,403 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": 3,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 4,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 5,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 6,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 7,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 8,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 4,
+      "differs": true,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 5,
+      "differs": true,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 6,
+      "differs": true,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "mixed-30",
+    "id": "a0919f293a82b7b95d206cea13dac7b0b3353e030311460bfd0d687f9165f792",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 246,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 2480,
+      "steps": 9,
+      "tool_calls": 3,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "timeout",
+            "params_text": "",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 1,
+        "key": "7182e2cf37f1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Shortlist the 2 cheapest desk lamps.",
+        "response_text": "HTTP 504: upstream request timed out",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 2,
+        "key": "7182e2cf37f1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Shortlist the 2 cheapest desk lamps.",
+        "response_text": "search_products(query = desk lamp)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "malformed",
+            "params_text": "{\"mode\":\"wrong_types\"}",
+            "target": "search_products"
+          }
+        ],
+        "index": 3,
+        "key": "6968388a841f",
+        "kind": "tool_call",
+        "request_text": "query = desk lamp",
+        "response_text": "{\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"stock\":0},{\"product_id\":\"P-071\",\"name\":\"Tessel Desk Lamp Clamp...",
+        "status": "fault",
+        "title": "search_products",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 4,
+        "key": "9dbec29465aa",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"result is not a JSON object\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
+        "response_text": "search_products(query = desk lamp)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 5,
+        "key": "6968388a841f",
+        "kind": "tool_call",
+        "request_text": "query = desk lamp",
+        "response_text": "{\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"stock\":0},{\"product_id\":\"P-071\",\"name\":\"Tessel Desk Lamp Clamp...",
+        "status": "ok",
+        "title": "search_products",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 6,
+        "key": "8c2642a5893f",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Desk Lamp LED\",\"price\":\"29.99\",\"product_id\":\"P-070\",\"rating...",
+        "response_text": "save_shortlist(product_ids = [\"P-073\",\"P-070\"])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 7,
+        "key": "78acb65de849",
+        "kind": "tool_call",
+        "request_text": "product_ids = [\"P-073\",\"P-070\"]",
+        "response_text": "{\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-073\",\"P-070\"],\"version\":1}",
+        "status": "ok",
+        "title": "save_shortlist",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 8,
+        "key": "b6b4a863f539",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"product_ids\":[\"P-073\",\"P-070\"],\"shortlist_id\":\"S-0001\",\"version\":1}}",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-07",
+    "tokens": 2726,
+    "trial": 0
+  },
+  "candidate": {
+    "agent": "loop@895b91d2cf79",
+    "fault_plan": "mixed-30",
+    "id": "9fadf387f2b3e31f0f12fb29a581ba6d4b4dfea89502b6d997f0e82c90c46a71",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 182,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 1541,
+      "steps": 7,
+      "tool_calls": 2,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Search products by name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"typ...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [
+          {
+            "channel": "model",
+            "operator": "timeout",
+            "params_text": "",
+            "target": "simulated-v1"
+          }
+        ],
+        "index": 1,
+        "key": "7182e2cf37f1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Shortlist the 2 cheapest desk lamps.",
+        "response_text": "HTTP 504: upstream request timed out",
+        "status": "fault",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 2,
+        "key": "7182e2cf37f1",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Shortlist the 2 cheapest desk lamps.",
+        "response_text": "search_products(query = desk lamp)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "tool",
+        "faults": [
+          {
+            "channel": "tool",
+            "operator": "malformed",
+            "params_text": "{\"mode\":\"wrong_types\"}",
+            "target": "search_products"
+          }
+        ],
+        "index": 3,
+        "key": "6968388a841f",
+        "kind": "tool_call",
+        "request_text": "query = desk lamp",
+        "response_text": "{\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"stock\":0},{\"product_id\":\"P-071\",\"name\":\"Tessel Desk Lamp Clamp...",
+        "status": "fault",
+        "title": "search_products",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 4,
+        "key": "3c0f63587bda",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"message\":\"result is not a JSON object\"}}",
+        "response_text": "save_shortlist(product_ids = [])",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 5,
+        "key": "4a8eef29cb5a",
+        "kind": "tool_call",
+        "request_text": "product_ids = []",
+        "response_text": "tool error: product_ids must not be empty",
+        "status": "error",
+        "title": "save_shortlist",
+        "vt_ms": 30500
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 6,
+        "key": "d3e542c75b46",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"message\":\"product_ids must not be empty\"}}",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 30500
+      }
+    ],
+    "subject": "catalog",
+    "task": "catalog-07",
+    "tokens": 1723,
+    "trial": 0
+  },
+  "command": "flightdeck diff cassettes/sim/catalog/catalog-07/mixed-30/s20261219-t0 cassettes/mutants/M02/catalog/catalog-07/mixed-30/s20261219-t0",
+  "conclusion": "The baseline passes. The candidate fails: it reports done while the checker finds the task not done.",
+  "first_divergence": 4,
+  "gate": "Gate decision on M02: regression under fixed-n (34 trials), regression under sequential (34 trials), regression under sequential-impact (5 trials).",
+  "id": "change-m02",
+  "mutant": "M02",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Step 1 matches: the same request got the same response."
+    },
+    {
+      "row": 1,
+      "text": "Step 2: the fault plan times out the model request with HTTP 504 (timeout)."
+    },
+    {
+      "row": 2,
+      "text": "Step 3 matches: the same request got the same response."
+    },
+    {
+      "row": 3,
+      "text": "Step 4: the fault plan replaces the structured result from search_products with a string (malformed)."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: the model requests differ; the baseline's model answers search_products(query = desk lamp); the candidate's model answers save_shortlist(product_ids = [])."
+    },
+    {
+      "row": 5,
+      "text": "The baseline retries search_products and gets {\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"st...."
+    },
+    {
+      "row": 6,
+      "text": "The baseline asks the model, which answers save_shortlist(product_ids = [\"P-073\",\"P-070\"])."
+    },
+    {
+      "row": 7,
+      "text": "Step 8: both call save_shortlist with different arguments: product_ids is [\"P-073\",\"P-070\"] in the baseline and [] in the candidate."
+    },
+    {
+      "row": 7,
+      "text": "Step 8: the baseline gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-073\",\"P-070\"],\"version\":1}; the candidate gets tool error: product_ids must not be empty."
+    },
+    {
+      "row": 8,
+      "text": "Step 9: the model requests differ, and both models answer final_status(done): all steps completed."
+    }
+  ],
+  "question": "Where does the agent with change M02 first act differently?",
+  "simulated": true,
+  "title": "M02: tool failures become ok envelopes carrying the error message, so the model never sees an error and reports done"
+}

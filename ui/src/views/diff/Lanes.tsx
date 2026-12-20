@@ -1,4 +1,4 @@
-import type { Scenario, TrajectoryView } from "../../generated/results";
+import type { AlignedRow, Scenario, TrajectoryView } from "../../generated/results";
 import { rowsOf, type VisualRow } from "../../lib/alignment";
 import { Icon } from "../../components/Icon";
 import { EmptySlot, StepCard } from "../../components/StepCard";
@@ -23,13 +23,21 @@ interface CellProps {
   rows: readonly number[];
 }
 
+/** Whether the two sides of an alignment row were sent at different virtual times. */
+function timesDiffer(ctx: LaneContext, aligned: AlignedRow | undefined): boolean {
+  if (aligned === undefined) return false;
+  const base = stepAt(ctx.scenario.baseline, aligned.base);
+  const cand = stepAt(ctx.scenario.candidate, aligned.cand);
+  return base !== undefined && cand !== undefined && (base.vt_ms ?? 0) !== (cand.vt_ms ?? 0);
+}
+
 function Cell({ ctx, row, side, rows }: CellProps) {
   const lane = side === "base" ? "Baseline" : "Candidate";
   const aligned = row === null ? undefined : ctx.scenario.alignment[row];
   const trajectory = side === "base" ? ctx.scenario.baseline : ctx.scenario.candidate;
   const step = stepAt(trajectory, aligned?.[side] ?? null);
   if (row === null || step === undefined) return <EmptySlot lane={lane} />;
-  return <StepCard step={step} lane={lane} expanded={ctx.selected !== null && rows.includes(ctx.selected)} onSelect={() => { ctx.onSelect(row); }} />;
+  return <StepCard step={step} number={row + 1} showTime={timesDiffer(ctx, aligned)} lane={lane} expanded={ctx.selected !== null && rows.includes(ctx.selected)} onSelect={() => { ctx.onSelect(row); }} />;
 }
 
 function Gutter({ same }: { same: boolean }) {

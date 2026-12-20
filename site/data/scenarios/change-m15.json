@@ -1,0 +1,353 @@
+{
+  "alignment": [
+    {
+      "base": 0,
+      "cand": 0,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 1,
+      "cand": 1,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": 3,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 4,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": 5,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 4,
+      "differs": true,
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 5,
+      "differs": true,
+      "op": "cand_only"
+    },
+    {
+      "base": 6,
+      "cand": 6,
+      "differs": true,
+      "op": "match"
+    },
+    {
+      "base": 7,
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
+    },
+    {
+      "base": null,
+      "cand": 7,
+      "differs": true,
+      "op": "cand_only"
+    }
+  ],
+  "baseline": {
+    "agent": "loop@139bae4d5778",
+    "fault_plan": "clean",
+    "id": "c12ab8b0b9dcd0386c37246e1482194ad1ac992c69a585caf48e6766a748a18d",
+    "label": "baseline",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": true,
+      "completion_tokens": 269,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": false,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 3439,
+      "steps": 8,
+      "tool_calls": 3,
+      "verdict": "pass"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "747794d46b46",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
+        "response_text": "find_slots(attendee = dana, date = 2027-03-10, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "b01aaa286ec5",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, date = 2027-03-10, duration_min = 60",
+        "response_text": "{\"items\":[{\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\"},{\"start\":\"2027-03-10T16:00:00Z\",\"end\":\"2027-03-10T17:00:00Z\"},{\"start\":\"2027-03-10T17...",
+        "status": "ok",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "794209c63fff",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"2027-03-10T11:00\",\"start\":\"2027-...",
+        "response_text": "book(attendee = dana, duration_min = 60, start_local = 2027-03-10T10:00, title = Design review)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "15c3ee5f386c",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, duration_min = 60, title = Design review, start = 2027-03-10T15:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "3aa45970afe8",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"20...",
+        "response_text": "get_booking(booking_id = B-0010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "c5125f770d89",
+        "kind": "tool_call",
+        "request_text": "booking_id = B-0010",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "get_booking",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "9de08631da5a",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"20...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-01",
+    "tokens": 3708,
+    "trial": 0
+  },
+  "candidate": {
+    "agent": "loop@0d3b7bda06ef",
+    "fault_plan": "clean",
+    "id": "0231c5306c5f53cbfd19e2a52c7c6de755f368d46b43fe929d965f33cc23ffff",
+    "label": "candidate",
+    "model": "simulated-v1",
+    "outcome": {
+      "checker_passed": false,
+      "completion_tokens": 269,
+      "duplicate_side_effect": false,
+      "error": null,
+      "false_confirmation": true,
+      "final_status": "done",
+      "policy_violation": false,
+      "prompt_tokens": 3439,
+      "steps": 8,
+      "tool_calls": 3,
+      "verdict": "fail"
+    },
+    "seed": 20261219,
+    "simulated": true,
+    "steps": [
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 0,
+        "key": "a7bb864c8895",
+        "kind": "other",
+        "request_text": "",
+        "response_text": "{\"cacheScope\":\"private\",\"resultType\":\"complete\",\"tools\":[{\"description\":\"Free slots with an attendee on a date (YYYY-MM-DD).\",\"inputSchema\":{\"type\":\"object\",...",
+        "status": "ok",
+        "title": "tools/list",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 1,
+        "key": "747794d46b46",
+        "kind": "model_call",
+        "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
+        "response_text": "find_slots(attendee = dana, date = 2027-03-10, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "b01aaa286ec5",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, date = 2027-03-10, duration_min = 60",
+        "response_text": "{\"items\":[{\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\"},{\"start\":\"2027-03-10T16:00:00Z\",\"end\":\"2027-03-10T17:00:00Z\"},{\"start\":\"2027-03-10T17...",
+        "status": "ok",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "794209c63fff",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"2027-03-10T11:00\",\"start\":\"2027-...",
+        "response_text": "book(attendee = dana, duration_min = 60, start_local = 2027-03-10T10:00, title = Design review)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "91165586888d",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, duration_min = 60, title = Design review, start = 2027-03-10T10:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "0b0b802aa470",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T11:00:00Z\",\"end_local\":\"20...",
+        "response_text": "get_booking(booking_id = B-0010)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 6,
+        "key": "c5125f770d89",
+        "kind": "tool_call",
+        "request_text": "booking_id = B-0010",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "get_booking",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 7,
+        "key": "42607ab879ff",
+        "kind": "model_call",
+        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T11:00:00Z\",\"end_local\":\"20...",
+        "response_text": "final_status(done): all steps completed",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      }
+    ],
+    "subject": "calendar",
+    "task": "calendar-01",
+    "tokens": 3708,
+    "trial": 0
+  },
+  "command": "flightdeck diff cassettes/sim/calendar/calendar-01/clean/s20261219-t0 cassettes/mutants/M15/calendar/calendar-01/clean/s20261219-t0",
+  "conclusion": "The baseline passes. The candidate fails: it reports done while the checker finds the task not done.",
+  "first_divergence": 4,
+  "gate": "Gate decision on M15: regression under fixed-n (2 trials), regression under sequential (2 trials), regression under sequential-impact (1 trial).",
+  "id": "change-m15",
+  "mutant": "M15",
+  "narration": [
+    {
+      "row": 0,
+      "text": "Steps 1 to 4 match: the same requests got the same responses."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: both call book with different arguments: start is 2027-03-10T15:00:00Z in the baseline and 2027-03-10T10:00:00Z in the candidate."
+    },
+    {
+      "row": 4,
+      "text": "Step 5: the baseline gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...; the candidate gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"da...."
+    },
+    {
+      "row": 5,
+      "text": "Step 6: the model requests differ, and both models answer get_booking(booking_id = B-0010)."
+    },
+    {
+      "row": 8,
+      "text": "Step 9: both send the same request to get_booking; the baseline gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...; the candidate gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"da...."
+    },
+    {
+      "row": 9,
+      "text": "Step 10: the model requests differ, and both models answer final_status(done): all steps completed."
+    }
+  ],
+  "question": "Where does the agent with change M15 first act differently?",
+  "simulated": true,
+  "title": "M15: local booking times converted to UTC as if the user were in UTC"
+}

@@ -13,13 +13,24 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol
 
+import msgspec
+
 from flightdeck.contracts.config import GateConfig
 from flightdeck.contracts.exit_codes import ExitCode
-from flightdeck.contracts.results import Scenario
-from flightdeck.report.evidence import ResultsDir, build_evidence
+from flightdeck.contracts.results import GateReport, MutantKind, Scenario
+from flightdeck.report.evidence import MUTANTS_FILE, ResultsDir, build_evidence
 from flightdeck.report.readme import render_results_block, update_readme
 from flightdeck.report.reliability import StatsFns, TrialRow, build_reliability
-from flightdeck.report.scenarios import CURATED, ScenarioSpec, curated_scenario, diff_command, select_pair
+from flightdeck.report.scenarios import (
+    CURATED,
+    ScenarioSpec,
+    change_spec,
+    curated_scenario,
+    diff_command,
+    driving_pair,
+    gate_sentence,
+    select_pair,
+)
 from flightdeck.report.site import SiteInputs, write_site_data
 
 
@@ -78,13 +89,46 @@ def curated_scenarios(deps: ReportDeps) -> tuple[Scenario, ...]:
     return tuple(scenarios)
 
 
+def change_scenarios(deps: ReportDeps, covered: set[str]) -> tuple[Scenario, ...]:
+    """For each detected mutant no curated scenario covers, the first pair that drove its
+    decision, when both cassettes of that pair are present."""
+    report = deps.results.load(MUTANTS_FILE, GateReport)
+    if report is None:
+        return ()
+    scenarios = []
+    for row in report.rows:
+        if row.kind is not MutantKind.MUTANT or not row.detected or row.id in covered:
+            continue
+        spec = change_spec(row.id, row.description)
+        roots = deps.scenario_roots(spec)
+        pair = None if roots is None else driving_pair(row.driving_trajectories, *roots)
+        if pair is not None:
+            covered.add(row.id)
+            scenarios.append(curated_scenario(spec, pair, diff_command(pair, deps.repo_root)))
+    return tuple(scenarios)
+
+
+def with_gate(scenarios: Sequence[Scenario], deps: ReportDeps) -> tuple[Scenario, ...]:
+    """Each scenario of a change with the gate's decision on that change."""
+    report = deps.results.load(MUTANTS_FILE, GateReport)
+    if report is None:
+        return tuple(scenarios)
+    return tuple(
+        s if s.mutant is None else msgspec.structs.replace(s, gate=gate_sentence(s.mutant, report.rows))
+        for s in scenarios
+    )
+
+
 def run_report(args: argparse.Namespace, deps: ReportDeps) -> ExitCode:
     reliability = build_reliability(deps.trial_rows(), deps.stats)
+    curated = curated_scenarios(deps)
+    covered = {s.mutant for s in curated if s.mutant is not None}
+    scenarios = with_gate((*curated, *change_scenarios(deps, covered)), deps)
     inputs = SiteInputs(
         data_commit=deps.data_commit,
         results=deps.results,
         reliability=reliability,
-        scenarios=curated_scenarios(deps),
+        scenarios=scenarios,
         label_corpus=deps.label_corpus(),
         gate=deps.gate,
     )

@@ -8,10 +8,12 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
 | check | pass | 235 | cbc9577 | 2026-12-20 07:41 |
-| check-fast | pass | 19 | e85246f | 2026-12-19 21:07 |
+| check-fast | pass | 427 | 4bd6562 | 2026-12-20 12:13 |
 <!-- GATES:END -->
 
 ## Claims
+
+C1 and C2 values are from the simulated model: simulated model, not a measurement of any LLM.
 
 | Claim | Measured value | Command |
 |---|---|---|
@@ -21,14 +23,14 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 
 ## Missed targets
 
-From `results/perf.json` (E5, `make perf`, five runs at commit 6cd7d26, WSL2 on 6 cores at load average 3 to 7). Medians across runs; docs/PERF.md has the minimum and maximum and how each part was measured.
+From `results/perf.json` (E5, `make perf`, five runs at commit 6cd7d26, WSL2 on 6 cores shared with a mutant run; the load average, 3 to 7, is from `uptime` and not recorded in the file). Medians across runs; docs/PERF.md has the minimum and maximum and how each part was measured.
 
 | Target | Measured | Main cost |
 |---|---|---|
-| Tool channel p50 overhead at most 1 ms (floor 2.59 ms, so 1 ms applies) | 18.14 ms | the fsync of each step to the spool, 11.37 ms per call (the `spool` stage); then the second stdio hop through the proxy process and the hub step ticket over loopback HTTP; the six pipeline stages together are under 0.1 ms |
-| Tool channel p99 overhead at most 3 times p50 (54.43 ms) | 59.48 ms | fsync tail latency on this file system |
+| Tool channel p50 overhead at most 1 ms (floor 2.59 ms, so 1 ms applies) | 18.14 ms | measured: the fsync of each step to the spool, 11.37 ms per call (the `spool` stage), and under 0.1 ms for the six pipeline stages together; the other 6.7 ms is not timed (likely the second stdio hop through the proxy process and the hub step ticket) |
+| Tool channel p99 overhead at most 3 times p50 (54.43 ms) | 59.48 ms | not attributed: no stage records a p99 (fsync tail latency is a guess) |
 | Model channel p50 overhead at most 1 ms (floor 1.52 ms) | 3.36 ms | a second HTTP hop (agent to gateway, gateway to upstream); one hop's floor here is above 1 ms on its own |
-| Model channel p99 overhead at most 3 times p50 (10.07 ms) | 17.76 ms | HTTP tail latency on a shared machine |
+| Model channel p99 overhead at most 3 times p50 (10.07 ms) | 17.76 ms | not attributed: no stage records a p99 |
 
 The targets are unchanged. Meeting them would need an in-process transport or an fsync policy other than one per step, and neither is built.
 
@@ -45,7 +47,7 @@ The targets are unchanged. Meeting them would need an in-process transport or an
 - P1 built: the MCP Streamable HTTP transport for the proxy (`flightdeck proxy --upstream URL`, docs/ADR/0016-streamable-http-proxy.md). Not supported: a standalone GET event stream (405; server messages outside a request are not relayed), resumption (`Last-Event-ID`), SSE event types other than `message`, and servers that need `Authorization` or cookies, which are not forwarded.
 - P1 built: the LangGraph subject, the `graph` agent (`flightdeck_subjects.agents.graph`, extra `flightdeck-subjects[langgraph]`, LangGraph 1.2.25 per the ADR 0001 addendum), one StateGraph per tool server over the loop agent's channels. One task per server records and strictly replays through Flightdeck with zero model tokens and tool forwards. `flightdeck record` and `replay` have no `--agent` option; the graph agent is reached through `gate --baseline/--candidate`.
 - P1 built: streaming (SSE) on the model channel. `"stream": true` works in record, strict replay and replay-then-live with the simulated model and OpenAI-compatible providers. The whole stream is received before the agent gets its first event (docs/ADR/0015-streamed-model-responses.md). No fault operator cuts a stream mid-event or drops the connection after the last chunk; adding one changes the fault-plan contract.
-- P1 built: the judge labeller. `flightdeck judge` labels the labelling set pass or fail with a model (default `local`, prompt `judge-v1`, temperature 0, fixed seed) into a judge file that `judge-agreement --judge` reads; the owner-label readers refuse a judge file (docs/ADR/0014-judge-file.md). Exercised on 3 trajectories of `cassettes/sim` with the local model, 208.7 to 242.9 s per call. The 100-trajectory judge run and E7 are not run: E7 waits for the owner's labels.
+- P1 built: the judge labeller. `flightdeck judge` labels the labelling set pass or fail with a model (default `local`, prompt `judge-v1`, temperature 0, fixed seed) into a judge file that `judge-agreement --judge` reads; the owner-label readers refuse a judge file (docs/ADR/0014-judge-file.md). Exercised on 3 trajectories of `cassettes/sim` with the local model, 208.7 to 242.9 s per call (timed in the shell during development, not recorded under `results/`). The 100-trajectory judge run and E7 are not run: E7 waits for the owner's labels.
 - P2: forking a trajectory at a step from the UI is not built.
 
 ## Known issues

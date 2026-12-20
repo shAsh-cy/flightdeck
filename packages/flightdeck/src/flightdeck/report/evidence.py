@@ -24,7 +24,7 @@ from flightdeck.contracts.results import (
     StrategySummary,
 )
 from flightdeck.report.errors import ResultsFileError
-from flightdeck.report.perf_model import TOOL_OVERHEAD_P50, milliseconds
+from flightdeck.report.perf_model import MODEL_OVERHEAD_P50, TOOL_OVERHEAD_P50, milliseconds
 
 FIDELITY_FILE: Final[str] = "replay-fidelity.json"
 MUTANTS_FILE: Final[str] = "mutants.json"
@@ -144,12 +144,17 @@ def overhead_item(results: ResultsDir) -> EvidenceItem:
         return not_run("proxy-overhead", "Proxy overhead p50", PERF_COMMAND, source)
     value = metric.value
     met = {True: "met", False: "missed", None: "no target"}[metric.met]
+    model = next((m for m in report.metrics if m.id == MODEL_OVERHEAD_P50), None)
+    channels = f"tool channel {milliseconds(value.median)}, target {met}"
+    if model is not None:
+        model_met = {True: "met", False: "missed", None: "no target"}[model.met]
+        channels += f"; model channel {milliseconds(model.value.median)}, target {model_met}"
     return EvidenceItem(
         id="proxy-overhead",
         label="Proxy overhead p50",
-        value=milliseconds(value.median),
+        value=channels,
         detail=(
-            f"median of {report.runs} runs (min {milliseconds(value.minimum)}, max "
+            f"tool channel: median of {report.runs} runs (min {milliseconds(value.minimum)}, max "
             f"{milliseconds(value.maximum)}) on {report.machine}; target {metric.target}: {met}"
         ),
         command=report.command,

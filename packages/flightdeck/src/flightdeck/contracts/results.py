@@ -188,6 +188,9 @@ class AlignedRow(msgspec.Struct, frozen=True, kw_only=True):
     op: AlignOp
     base: int | None
     cand: int | None
+    differs: bool = False
+    """A matched row whose two sides got different responses, met different faults or
+    were sent at different virtual times. Always true for a row that is not a match."""
 
 
 class NarrationStep(msgspec.Struct, frozen=True, kw_only=True):
@@ -206,7 +209,9 @@ class Scenario(msgspec.Struct, frozen=True, kw_only=True):
     candidate: TrajectoryView
     alignment: tuple[AlignedRow, ...]
     first_divergence: int | None
-    """Index into alignment, None when the trajectories are identical."""
+    """Index into alignment of the first row that differs, None when none does."""
+    gate: str = ""
+    """What the gate decided on the scenario's change, per strategy; empty without one."""
     conclusion: str
     narration: tuple[NarrationStep, ...]
     simulated: bool

@@ -49,6 +49,8 @@ function StepDetail({ step }: { step: StepView }) {
           </dd>
         </div>
       ))}
+      <dt>Sent at</dt>
+      <dd>{step.vt_ms ?? 0} ms virtual time</dd>
       <dt>Request key</dt>
       <dd className="mono">{step.key}</dd>
     </dl>
@@ -57,21 +59,25 @@ function StepDetail({ step }: { step: StepView }) {
 
 interface StepCardProps {
   step: StepView;
+  /** The step number shown, from 1: the alignment row in a diff, as the narration counts. */
+  number: number;
+  /** Show the virtual send time: set where the two sides were sent at different times. */
+  showTime?: boolean;
   lane: string;
   expanded: boolean;
   onSelect?: (() => void) | undefined;
 }
 
 /** One recorded step. Recorded text is rendered as text only. */
-export function StepCard({ step, lane, expanded, onSelect }: StepCardProps) {
+export function StepCard({ step, number, lane, expanded, onSelect, showTime }: StepCardProps) {
   const heading = (
     <>
       <span className="sr-only">{lane} </span>
-      <span className="step__index">#{step.index}</span> <span className="step__title mono">{step.title}</span>
+      <span className="step__index">Step {number}</span> <span className="step__title mono">{step.title}</span>
     </>
   );
   return (
-    <article className={`step step--${step.status}${expanded && onSelect !== undefined ? " step--selected" : ""}`} aria-label={`${lane} step ${String(step.index)}, ${step.title}`}>
+    <article className={`step step--${step.status}${expanded && onSelect !== undefined ? " step--selected" : ""}`} aria-label={`${lane} step ${String(number)}, ${step.title}`}>
       <span className="step__lane" aria-hidden="true">{lane}</span>
       <div className="step__head">
         {onSelect === undefined ? <span className="step__name">{heading}</span> : (
@@ -83,6 +89,7 @@ export function StepCard({ step, lane, expanded, onSelect }: StepCardProps) {
         <StatusBadge step={step} />
         <FaultBadges step={step} />
       </div>
+      {showTime === true && <p className="step__time">Sent at {step.vt_ms ?? 0} ms virtual time</p>}
       {expanded ? <StepDetail step={step} /> : <p className="step__summary">{step.response_text}</p>}
     </article>
   );

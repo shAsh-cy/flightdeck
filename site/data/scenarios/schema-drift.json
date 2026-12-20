@@ -3,56 +3,67 @@
     {
       "base": 0,
       "cand": 0,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 1,
       "cand": 1,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 2,
       "cand": 2,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 3,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 4,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 5,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 6,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 7,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 3,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 4,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 5,
+      "differs": true,
       "op": "cand_only"
     }
   ],
@@ -297,6 +308,7 @@
   "command": "flightdeck diff cassettes/sim/calendar/calendar-06/mixed-30/s20261219-t5 cassettes/mutants/M07/calendar/calendar-06/mixed-30/s20261219-t5",
   "conclusion": "The baseline passes. The candidate fails: it reports failed.",
   "first_divergence": 3,
+  "gate": "Gate decision on M07: pass under fixed-n (384 trials), pass under sequential (48 trials), pass under sequential-impact (18 trials); the miss has the decision accept (docs/MUTANTS.md).",
   "id": "schema-drift",
   "mutant": "M07",
   "narration": [

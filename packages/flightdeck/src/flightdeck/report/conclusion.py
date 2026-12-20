@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from flightdeck.contracts.cassette import FinalStatusValue, TrialOutcome, Verdict
-from flightdeck.contracts.results import StepKind, StepStatus
+from flightdeck.contracts.results import StepKind
 from flightdeck.report.alignment import Alignment
-from flightdeck.report.steps_text import COMMIT_OPERATOR
+from flightdeck.report.steps_text import reached_server
 from flightdeck.report.terms import IDEMPOTENCY_KEY, SUBJECT_EFFECTS, WRITE_TOOLS
 from flightdeck.report.text import compact
 from flightdeck.report.views import StepFacts, Trajectory
@@ -48,9 +48,7 @@ def is_identical(base: Trajectory, cand: Trajectory, alignment: Alignment) -> bo
 def _committed(step: StepFacts) -> bool:
     if step.view.kind is not StepKind.TOOL_CALL or step.view.title not in WRITE_TOOLS:
         return False
-    if step.view.status is StepStatus.OK:
-        return True
-    return any(mark.operator == COMMIT_OPERATOR for mark in step.view.faults)
+    return reached_server(step)
 
 
 def effect_counts(trajectory: Trajectory) -> Counter[str]:

@@ -3,32 +3,58 @@
     {
       "base": 0,
       "cand": 0,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 1,
       "cand": 1,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 2,
+      "cand": 2,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 3,
+      "cand": 3,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 4,
+      "cand": 4,
+      "differs": false,
+      "op": "match"
+    },
+    {
+      "base": 5,
+      "cand": 5,
+      "differs": false,
       "op": "match"
     }
   ],
   "baseline": {
     "agent": "loop@139bae4d5778",
     "fault_plan": "clean",
-    "id": "da012b4a4b4f10ff9d88d7c2481eb7db2fee0d321f1306b293ce34a06fb07ef7",
+    "id": "23c12e88a476ed452b91530fc3a270fa77d8c8783e784de3a190692b9180a0f0",
     "label": "baseline",
     "model": "simulated-v1",
     "outcome": {
-      "checker_passed": false,
-      "completion_tokens": 63,
+      "checker_passed": true,
+      "completion_tokens": 211,
       "duplicate_side_effect": false,
       "error": null,
-      "false_confirmation": true,
+      "false_confirmation": false,
       "final_status": "done",
       "policy_violation": false,
-      "prompt_tokens": 500,
-      "steps": 2,
-      "tool_calls": 0,
-      "verdict": "fail"
+      "prompt_tokens": 2321,
+      "steps": 6,
+      "tool_calls": 2,
+      "verdict": "pass"
     },
     "seed": 20261219,
     "simulated": true,
@@ -52,7 +78,55 @@
         "key": "747794d46b46",
         "kind": "model_call",
         "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
-        "response_text": "final_status(done): finished",
+        "response_text": "find_slots(attendee = dana, date = 2027-03-10, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "b01aaa286ec5",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, date = 2027-03-10, duration_min = 60",
+        "response_text": "{\"items\":[{\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\"},{\"start\":\"2027-03-10T16:00:00Z\",\"end\":\"2027-03-10T17:00:00Z\"},{\"start\":\"2027-03-10T17...",
+        "status": "ok",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "794209c63fff",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"2027-03-10T11:00\",\"start\":\"2027-...",
+        "response_text": "book(attendee = dana, duration_min = 60, start_local = 2027-03-10T10:00, title = Design review)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "15c3ee5f386c",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, duration_min = 60, title = Design review, start = 2027-03-10T15:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "3aa45970afe8",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"20...",
+        "response_text": "final_status(done): all steps completed",
         "status": "ok",
         "title": "model",
         "vt_ms": 0
@@ -60,27 +134,27 @@
     ],
     "subject": "calendar",
     "task": "calendar-01",
-    "tokens": 563,
-    "trial": 1
+    "tokens": 2532,
+    "trial": 7
   },
   "candidate": {
     "agent": "loop@139bae4d5778",
     "fault_plan": "clean",
-    "id": "da012b4a4b4f10ff9d88d7c2481eb7db2fee0d321f1306b293ce34a06fb07ef7",
+    "id": "23c12e88a476ed452b91530fc3a270fa77d8c8783e784de3a190692b9180a0f0",
     "label": "candidate",
     "model": "simulated-v1",
     "outcome": {
-      "checker_passed": false,
-      "completion_tokens": 63,
+      "checker_passed": true,
+      "completion_tokens": 211,
       "duplicate_side_effect": false,
       "error": null,
-      "false_confirmation": true,
+      "false_confirmation": false,
       "final_status": "done",
       "policy_violation": false,
-      "prompt_tokens": 500,
-      "steps": 2,
-      "tool_calls": 0,
-      "verdict": "fail"
+      "prompt_tokens": 2321,
+      "steps": 6,
+      "tool_calls": 2,
+      "verdict": "pass"
     },
     "seed": 20261219,
     "simulated": true,
@@ -104,7 +178,55 @@
         "key": "747794d46b46",
         "kind": "model_call",
         "request_text": "2 messages; last user: Book a 60 minute 'Design review' with dana on 2027-03-10 at the earliest free time, then confirm it.",
-        "response_text": "final_status(done): finished",
+        "response_text": "find_slots(attendee = dana, date = 2027-03-10, duration_min = 60)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 2,
+        "key": "b01aaa286ec5",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, date = 2027-03-10, duration_min = 60",
+        "response_text": "{\"items\":[{\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\"},{\"start\":\"2027-03-10T16:00:00Z\",\"end\":\"2027-03-10T17:00:00Z\"},{\"start\":\"2027-03-10T17...",
+        "status": "ok",
+        "title": "find_slots",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 3,
+        "key": "794209c63fff",
+        "kind": "model_call",
+        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"2027-03-10T11:00\",\"start\":\"2027-...",
+        "response_text": "book(attendee = dana, duration_min = 60, start_local = 2027-03-10T10:00, title = Design review)",
+        "status": "ok",
+        "title": "model",
+        "vt_ms": 0
+      },
+      {
+        "channel": "tool",
+        "faults": [],
+        "index": 4,
+        "key": "15c3ee5f386c",
+        "kind": "tool_call",
+        "request_text": "attendee = dana, duration_min = 60, title = Design review, start = 2027-03-10T15:00:00Z",
+        "response_text": "{\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"dana\",\"title\":\"Design review\",\"status\":\"booked\",\"version\":1}",
+        "status": "ok",
+        "title": "book",
+        "vt_ms": 0
+      },
+      {
+        "channel": "model",
+        "faults": [],
+        "index": 5,
+        "key": "3aa45970afe8",
+        "kind": "model_call",
+        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"attendee\":\"dana\",\"booking_id\":\"B-0010\",\"end\":\"2027-03-10T16:00:00Z\",\"end_local\":\"20...",
+        "response_text": "final_status(done): all steps completed",
         "status": "ok",
         "title": "model",
         "vt_ms": 0
@@ -113,20 +235,21 @@
     "subject": "calendar",
     "task": "calendar-01",
     "tokens": 0,
-    "trial": 1
+    "trial": 7
   },
-  "command": "flightdeck diff cassettes/sim/calendar/calendar-01/clean/s20261219-t1 cassettes/sim/calendar/calendar-01/clean/s20261219-t1",
+  "command": "flightdeck diff cassettes/sim/calendar/calendar-01/clean/s20261219-t7 cassettes/sim/calendar/calendar-01/clean/s20261219-t7",
   "conclusion": "The candidate replays the recorded trajectory exactly: 0 model tokens, 0 tool calls reached a server.",
   "first_divergence": null,
+  "gate": "",
   "id": "identical-replay",
   "mutant": null,
   "narration": [
     {
       "row": 0,
-      "text": "Steps 1 to 2 match: the same requests got the same responses."
+      "text": "Steps 1 to 6 match: the same requests got the same responses."
     }
   ],
   "question": "What does it cost to check an agent that did not change?",
   "simulated": true,
-  "title": "An unchanged agent replays for free"
+  "title": "An unchanged agent replays with no model tokens or tool calls"
 }

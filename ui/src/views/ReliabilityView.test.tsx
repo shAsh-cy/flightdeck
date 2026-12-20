@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { FIXTURES, fixtures, stubFetch } from "../test-utils";
 import { bandSeries, defaultModel, modelOptions, optionText } from "./reliability/model";
 import { ReliabilityView } from "./ReliabilityView";
+import { sentence } from "./reliability/SeriesStatus";
 
 const NOTICE = "simulated model, not a measurement of any LLM";
 
@@ -24,6 +25,12 @@ describe("ReliabilityView", () => {
     expect(screen.getByRole("table", { name: "Counts of trials with each safety outcome" })).toBeDefined();
     expect(screen.getByText("calendar-07")).toBeDefined();
     expect(screen.getByText("E4a: not run")).toBeDefined();
+  });
+
+  it("writes a not-run reason as a sentence", () => {
+    expect(sentence("no trials are in the run store")).toBe("No trials are in the run store.");
+    expect(sentence("Owner-run on a local model.")).toBe("Owner-run on a local model.");
+    expect(sentence("  ")).toBe("");
   });
 
   it("shows the exact command for a model that was not run", async () => {

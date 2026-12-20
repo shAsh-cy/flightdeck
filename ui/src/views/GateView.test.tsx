@@ -25,7 +25,7 @@ describe("GateView", () => {
     expect(within(nulls).getAllByRole("row")).toHaveLength(2 + 5);
     expect(within(mutants).getByText("Pass, missed")).toBeDefined();
     expect(within(mutants).getAllByText("Inconclusive")).toHaveLength(2);
-    expect(within(mutants).getByText(/Decision: add recorded coverage/)).toBeDefined();
+    expect(within(mutants).getByText(/Miss decision: add recorded coverage/)).toBeDefined();
     expect(screen.getByText(NOTICE)).toBeDefined();
   });
 
@@ -82,16 +82,23 @@ describe("gate rows", () => {
   it("describes decisions for mutants and nulls", () => {
     expect(decisionText({ ...row, decision: "regression" }).text).toBe("Regression, detected");
     expect(decisionText({ ...row, decision: "pass" }).tone).toBe("bad");
+    expect(decisionText({ ...row, decision: "pass", miss_decision: "pending" }).tone).toBe("bad");
+    expect(decisionText({ ...row, decision: "pass", miss_decision: "accept" })).toEqual({ tone: "warn", text: "Pass, missed" });
     expect(decisionText({ ...row, kind: "null", decision: "regression" }).text).toBe("Regression, false alarm");
     expect(decisionText({ ...row, kind: "null", decision: "pass" }).text).toBe("Pass");
     expect(decisionText({ ...row, decision: "error" }).text).toBe("Error");
   });
 
   it("explains misses and finds scenarios", () => {
-    expect(missText({ ...row, miss_decision: "accept", note: "" })).toBe("Decision: accepted.");
-    expect(missText({ ...row, miss_decision: "fix-harness", note: "Soon." })).toBe("Decision: fix the harness. Soon.");
-    expect(missText({ ...row, miss_decision: "none", note: "" })).toBe("");
-    expect(missText({ ...row, miss_decision: "pending", note: "" })).toBe("Decision pending.");
+    const text = (miss: MutantRow["miss_decision"]) => {
+      const [g] = groupChanges([{ ...row, strategy: "fixed-n", miss_decision: "none" }, { ...row, strategy: "sequential", miss_decision: miss }], "mutant");
+      if (g === undefined) throw new Error("group");
+      return missText(g);
+    };
+    expect(text("accept")).toBe("Miss decision: accepted, below the gate's resolution (docs/MUTANTS.md).");
+    expect(text("fix-harness")).toBe("Miss decision: fix the harness.");
+    expect(text("none")).toBe("");
+    expect(text("pending")).toBe("Miss decision pending.");
     const [group] = groupChanges([{ ...row, scenario: null }], "mutant");
     if (group === undefined) throw new Error("group");
     expect(scenarioOf(group)).toBeNull();

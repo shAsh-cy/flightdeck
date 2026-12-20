@@ -32,13 +32,13 @@
     },
     {
       "command": "python -m flightdeck.report.perf --runs 5 --out results/perf.json",
-      "detail": "median of 5 runs (min 14.949 ms, max 19.839 ms) on AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18; target at most 1 ms or 10% of the floor, whichever is larger: missed",
+      "detail": "tool channel: median of 5 runs (min 14.949 ms, max 19.839 ms) on AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18; target at most 1 ms or 10% of the floor, whichever is larger: missed",
       "id": "proxy-overhead",
       "label": "Proxy overhead p50",
       "simulated": false,
       "source": "results/perf.json",
       "status": "measured",
-      "value": "18.144 ms"
+      "value": "tool channel 18.144 ms, target missed; model channel 3.357 ms, target missed"
     }
   ]
 }

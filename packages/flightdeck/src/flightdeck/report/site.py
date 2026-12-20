@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
+import msgspec
+
 from flightdeck.contracts.config import GateConfig
 from flightdeck.contracts.results import (
     GateReport,
@@ -33,6 +35,7 @@ from flightdeck.report.evidence import (
     build_evidence,
 )
 from flightdeck.report.labels import label_set
+from flightdeck.report.scenarios import CURATED
 
 SCHEMA_VERSION: Final[int] = 1
 REPORT_COMMAND: Final[str] = "flightdeck report"
@@ -58,7 +61,15 @@ class SiteInputs:
 def gate_report(inputs: SiteInputs) -> GateReport:
     report = inputs.results.load(MUTANTS_FILE, GateReport)
     if report is not None:
-        return report
+        # A row with no curated scenario opens the scenario drawn from its own run, if any.
+        own = {s.mutant: s.id for s in inputs.scenarios if s.mutant is not None}
+        rows = tuple(
+            row
+            if row.scenario is not None or row.id not in own
+            else msgspec.structs.replace(row, scenario=own[row.id])
+            for row in report.rows
+        )
+        return msgspec.structs.replace(report, rows=rows)
     gate = inputs.gate
     return GateReport(
         tier=1,
@@ -111,7 +122,12 @@ def perf_report(inputs: SiteInputs) -> PerfReport:
 
 def _write_scenarios(out_dir: Path, scenarios: Sequence[Scenario]) -> list[Path]:
     directory = out_dir / SCENARIO_DIR
-    ordered = sorted(scenarios, key=lambda s: s.id)
+    # The curated scenarios first, in their order (the first is the landing view), then the
+    # scenarios drawn from other changes' runs, by id.
+    curated = [spec.id for spec in CURATED]
+    ordered = sorted(
+        scenarios, key=lambda s: (curated.index(s.id) if s.id in curated else len(curated), s.id)
+    )
     entries = tuple(
         ScenarioIndexEntry(id=s.id, title=s.title, file=f"{SCENARIO_DIR}/{s.id}.json") for s in ordered
     )

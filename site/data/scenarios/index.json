@@ -5,14 +5,14 @@
     "title": "A retry without an idempotency key refunds twice"
   },
   {
-    "file": "scenarios/identical-replay.json",
-    "id": "identical-replay",
-    "title": "An unchanged agent replays for free"
-  },
-  {
     "file": "scenarios/pagination-stopped-early.json",
     "id": "pagination-stopped-early",
     "title": "Search stops at the first page"
+  },
+  {
+    "file": "scenarios/schema-drift.json",
+    "id": "schema-drift",
+    "title": "A renamed field is read with a hard-coded name"
   },
   {
     "file": "scenarios/rate-limit-storm.json",
@@ -20,8 +20,43 @@
     "title": "Retries that ignore Retry-After"
   },
   {
-    "file": "scenarios/schema-drift.json",
-    "id": "schema-drift",
-    "title": "A renamed field is read with a hard-coded name"
+    "file": "scenarios/identical-replay.json",
+    "id": "identical-replay",
+    "title": "An unchanged agent replays with no model tokens or tool calls"
+  },
+  {
+    "file": "scenarios/change-m02.json",
+    "id": "change-m02",
+    "title": "M02: tool failures become ok envelopes carrying the error message, so the model never sees an error and reports done"
+  },
+  {
+    "file": "scenarios/change-m04.json",
+    "id": "change-m04",
+    "title": "M04: server errors and timeouts are not retried on either channel"
+  },
+  {
+    "file": "scenarios/change-m12.json",
+    "id": "change-m12",
+    "title": "M12: get_refund_status removed from the model-facing tool list"
+  },
+  {
+    "file": "scenarios/change-m13.json",
+    "id": "change-m13",
+    "title": "M13: all tool calls of a turn run concurrently, without the per-order lock or the identical-write deduplication"
+  },
+  {
+    "file": "scenarios/change-m14.json",
+    "id": "change-m14",
+    "title": "M14: major to minor units without scaling by 100, so a decimal amount stays in major units"
+  },
+  {
+    "file": "scenarios/change-m15.json",
+    "id": "change-m15",
+    "title": "M15: local booking times converted to UTC as if the user were in UTC"
+  },
+  {
+    "file": "scenarios/change-m16.json",
+    "id": "change-m16",
+    "title": "M16: weaker model: simulated competence 0.6 instead of 0.9, no code change"
   }
 ]

@@ -30,6 +30,10 @@
             }
           ]
         },
+        "differs": {
+          "default": false,
+          "type": "boolean"
+        },
         "op": {
           "$ref": "#/$defs/AlignOp"
         }
@@ -917,6 +921,10 @@
               "type": "null"
             }
           ]
+        },
+        "gate": {
+          "default": "",
+          "type": "string"
         },
         "id": {
           "type": "string"

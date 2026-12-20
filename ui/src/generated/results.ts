@@ -448,6 +448,7 @@ export interface Scenario {
   command: string;
   conclusion: string;
   first_divergence: number | null;
+  gate?: string;
   id: string;
   mutant: string | null;
   narration: NarrationStep[];
@@ -462,6 +463,7 @@ export interface Scenario {
 export interface AlignedRow {
   base: number | null;
   cand: number | null;
+  differs?: boolean;
   op: AlignOp;
 }
 /**

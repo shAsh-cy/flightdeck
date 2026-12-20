@@ -20,7 +20,7 @@ function Header() {
   return (
     <header className="view-head">
       <h1 className="view-title">How often does the agent succeed every time?</h1>
-      <p className="view-lede">pass^k with 95% intervals per fault rate, then success per fault class. n is stated on every point and cell.</p>
+      <p className="view-lede">pass^k with 95% intervals per fault rate, then success per fault class. n is stated for every series and cell.</p>
     </header>
   );
 }

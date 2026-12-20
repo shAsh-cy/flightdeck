@@ -6,12 +6,12 @@ It works without changes to the agent: the agent is pointed at Flightdeck's mode
 
 ## What it claims
 
-Record and replay, fault injection, pass^k and sequential testing all exist elsewhere (`docs/PRIOR_ART.md`). Flightdeck claims three properties, each measured in this repository:
+Record and replay, fault injection, pass^k and sequential testing all exist elsewhere (`docs/PRIOR_ART.md`). Flightdeck claims three properties. C1 and C2 are measured in this repository with the simulated model; the real-model experiments behind C3 (E4a, E4b) are not run, and their commands are listed below.
 
 | Claim | Evidence |
 |---|---|
 | C1. Replay is sound and free: an unchanged agent replays every recorded trajectory exactly, with no model tokens and no tool calls reaching a server, and replay never answers a changed request. | `results/replay-fidelity.json` (E1) |
-| C2. The gate has teeth at a stated cost: on injected regressions and null changes it reaches the right decision, and the sequential strategies spend fewer trials than a fixed sample. | `results/mutants.json` (E2), `docs/MUTANTS.md`, `results/stats-validation.json` (E3) |
+| C2. The gate has teeth at a stated cost: it flags no null change (0 of 5), detects 10 or 11 of 15 injected regressions depending on the strategy, and every miss is a change below its stated resolution (an average drop in success of 0.2, `docs/MUTANTS.md`); the sequential strategies spend 885 and 378 candidate trials where a fixed sample spends 5051. | `results/mutants.json` (E2), `docs/MUTANTS.md`, `results/stats-validation.json` (E3) |
 | C3. Reliability is reported honestly: pass^k with intervals, per fault class, with simulated data labelled as such and experiments that were not run shown as not run. | `site/data/reliability.json` (E4), `docs/EXPERIMENTS.md` |
 
 The experiments were pre-registered in `docs/EXPERIMENTS.md` before any result existed. `docs/STATUS.md` lists what was run, what was not, and every missed target. `docs/WRONG.md` lists what turned out to be wrong during the build.
@@ -49,14 +49,16 @@ make ui-build && uv run flightdeck ui                            # the site on h
 | Replay fidelity | 744 of 744 (simulated model) | `flightdeck replay --corpus sim --all` | `results/replay-fidelity.json` |
 | Mutants detected | 10 of 15 (sequential-impact), 0 of 5 null changes flagged (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
 | Median tokens per gate decision | fixed-n 6924, sequential 2792, sequential-impact 3352 (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
-| Proxy overhead p50 | 18.144 ms | `python -m flightdeck.report.perf --runs 5 --out results/perf.json` | `results/perf.json` |
+| Proxy overhead p50 | tool channel 18.144 ms, target missed; model channel 3.357 ms, target missed | `python -m flightdeck.report.perf --runs 5 --out results/perf.json` | `results/perf.json` |
 
 Reliability (pass^k with 95% task-level bootstrap intervals):
 
 | Model | Fault rate | pass^1 | pass^8 | Errored |
 |---|---|---|---|---|
-| simulated-v1 (simulated) | 0% | 0.85 [0.79, 0.90], 24 tasks | 0.33 [0.17, 0.54], 24 tasks | 0 |
-| simulated-v1 (simulated) | 30% | 0.78 [0.72, 0.83], 24 tasks | 0.04 [0.00, 0.12], 24 tasks | 0 |
+| simulated-v1 (simulated) | 0% | 0.85 [0.79, 0.91], 24 tasks | 0.33 [0.16, 0.55], 24 tasks | 0 |
+| simulated-v1 (simulated) | 30% | 0.78 [0.72, 0.83], 24 tasks | 0.04 [0.00, 0.13], 24 tasks | 0 |
+
+Command: `flightdeck run --experiment E4a --provider simulated`; read from the run store into `site/data/reliability.json` by `flightdeck report`.
 
 - E4a: not run. Command: `make exp-local`. Duration: calibrated from the Phase 2 smoke run and recorded in docs/STATUS.md.
 - E4b: not run. Command: `make exp-groq MODEL=<groq model id>`. Duration: set by the provider's daily limits; the run checkpoints and resumes the next day.

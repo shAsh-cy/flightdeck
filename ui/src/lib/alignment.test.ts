@@ -17,6 +17,24 @@ describe("visualRows", () => {
     ]);
   });
 
+  it("never collapses a match that differs and shows it as a change of both sides", () => {
+    const d = (i: number): AlignedRow => ({ op: "match", base: i, cand: i, differs: true });
+    expect(visualRows([m(0), m(1), d(2), m(3), m(4)])).toEqual([
+      { kind: "run", rows: [0, 1] },
+      { kind: "change", rows: [2], base: 2, cand: 2 },
+      { kind: "run", rows: [3, 4] },
+    ]);
+  });
+
+  it("lays runs of baseline-only and candidate-only rows side by side", () => {
+    expect(visualRows([m(0), b(1), b(2), b(3), c(1), c(2)])).toEqual([
+      { kind: "match", row: 0 },
+      { kind: "change", rows: [1, 4], base: 1, cand: 4 },
+      { kind: "change", rows: [2, 5], base: 2, cand: 5 },
+      { kind: "change", rows: [3], base: 3, cand: null },
+    ]);
+  });
+
   it("handles an empty alignment", () => {
     expect(visualRows([])).toEqual([]);
   });

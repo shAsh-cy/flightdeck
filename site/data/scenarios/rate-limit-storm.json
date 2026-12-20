@@ -3,46 +3,55 @@
     {
       "base": 0,
       "cand": 0,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 1,
       "cand": 1,
+      "differs": false,
       "op": "match"
     },
     {
       "base": 2,
       "cand": 2,
+      "differs": true,
       "op": "match"
     },
     {
       "base": 3,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 4,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 5,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": 6,
       "cand": null,
+      "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
       "cand": 3,
+      "differs": true,
       "op": "cand_only"
     },
     {
       "base": null,
       "cand": 4,
+      "differs": true,
       "op": "cand_only"
     }
   ],
@@ -283,7 +292,8 @@
   },
   "command": "flightdeck diff cassettes/sim/calendar/calendar-06/mixed-30/s20261219-t4 cassettes/mutants/M03/calendar/calendar-06/mixed-30/s20261219-t4",
   "conclusion": "The baseline passes. The candidate fails: it ends without a final status.",
-  "first_divergence": 3,
+  "first_divergence": 2,
+  "gate": "Gate decision on M03: regression under fixed-n (384 trials), regression under sequential (131 trials), regression under sequential-impact (131 trials).",
   "id": "rate-limit-storm",
   "mutant": "M03",
   "narration": [

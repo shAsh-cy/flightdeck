@@ -18,6 +18,7 @@ function StrategyCells({ group, strategy }: { group: ChangeGroup; strategy: Stra
     <>
       <td className="cell-decision">
         <Badge tone={decision.tone} icon={toneIcon(decision.tone)}>{decision.text}</Badge>
+        {!row.prediction_held && <span className="cell-sub">predicted {row.prediction}</span>}
       </td>
       <td className="num">{integer(row.trials)}</td>
       <td className="num">{integer(row.tokens)}</td>
@@ -26,14 +27,20 @@ function StrategyCells({ group, strategy }: { group: ChangeGroup; strategy: Stra
 }
 
 function ChangeCell({ group }: { group: ChangeGroup }) {
-  const miss = missText(group.first);
+  const miss = missText(group);
   return (
     <th scope="row" className="cell-change">
       <span className="mono change-id">{group.id}</span> {group.first.description}
       <span className="cell-sub">
-        {group.first.subject}; expected: {group.first.expected_failure}
+        {group.first.subject}; expected: {group.first.expected_failure}; predicted: {group.first.prediction}
       </span>
       {miss !== "" && <span className="cell-sub cell-miss">{miss}</span>}
+      {group.first.note !== "" && (
+        <details className="cell-note">
+          <summary>Reasoning written before the run</summary>
+          <p>{group.first.note}</p>
+        </details>
+      )}
     </th>
   );
 }
