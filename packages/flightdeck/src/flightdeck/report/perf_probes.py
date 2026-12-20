@@ -27,6 +27,9 @@ stage that is a coroutine in the pipeline returns its awaitable; the harness awa
 SERVERS_MODULE: Final[str] = "flightdeck.report.perf_servers"
 CHAT_REQUEST: Final[bytes] = b'{"model":"perf","messages":[{"role":"user","content":"ping"}]}'
 STARTUP_TIMEOUT_S: Final[float] = 30.0
+ROUND_TRIP_TIMEOUT_S: Final[float] = 60.0
+"""A measured call that stalls is a sample in the tail, not a reason to abort the run;
+httpx's default of 5 s ended a run on a loaded machine."""
 
 
 class Probe(Protocol):
@@ -66,7 +69,9 @@ class HttpFloor:
         try:
             port = await announced_port(process)
             # trust_env off: a proxy variable in the environment must not reroute loopback traffic.
-            async with httpx.AsyncClient(base_url=f"http://{LOOPBACK}:{port}", trust_env=False) as client:
+            async with httpx.AsyncClient(
+                base_url=f"http://{LOOPBACK}:{port}", trust_env=False, timeout=ROUND_TRIP_TIMEOUT_S
+            ) as client:
 
                 async def call() -> object:
                     response = await client.post(CHAT_PATH, content=CHAT_REQUEST)

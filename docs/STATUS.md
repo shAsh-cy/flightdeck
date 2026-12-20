@@ -21,7 +21,16 @@ Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set an
 
 ## Missed targets
 
-None measured yet; `make perf` has not run on this commit.
+From `results/perf.json` (E5, `make perf`, five runs at commit 6cd7d26, WSL2 on 6 cores at load average 3 to 7). Medians across runs; docs/PERF.md has the minimum and maximum and how each part was measured.
+
+| Target | Measured | Main cost |
+|---|---|---|
+| Tool channel p50 overhead at most 1 ms (floor 2.59 ms, so 1 ms applies) | 18.14 ms | the fsync of each step to the spool, 11.37 ms per call (the `spool` stage); then the second stdio hop through the proxy process and the hub step ticket over loopback HTTP; the six pipeline stages together are under 0.1 ms |
+| Tool channel p99 overhead at most 3 times p50 (54.43 ms) | 59.48 ms | fsync tail latency on this file system |
+| Model channel p50 overhead at most 1 ms (floor 1.52 ms) | 3.36 ms | a second HTTP hop (agent to gateway, gateway to upstream); one hop's floor here is above 1 ms on its own |
+| Model channel p99 overhead at most 3 times p50 (10.07 ms) | 17.76 ms | HTTP tail latency on a shared machine |
+
+The targets are unchanged. Meeting them would need an in-process transport or an fsync policy other than one per step, and neither is built.
 
 ## Unexercised
 

@@ -27,6 +27,7 @@ from mcp import Client, StdioServerParameters
 from flightdeck.report.errors import ReportError
 from flightdeck.report.perf_probes import (
     CHAT_REQUEST,
+    ROUND_TRIP_TIMEOUT_S,
     SERVERS_MODULE,
     RoundTrip,
     announced_port,
@@ -127,7 +128,9 @@ class ModelThrough:
         with tempfile.TemporaryDirectory(prefix="flightdeck-perf-") as scratch:
             async with (
                 hosted(self._python, Path(scratch)) as trajectory,
-                httpx.AsyncClient(base_url=trajectory.model_base_url, trust_env=False) as client,
+                httpx.AsyncClient(
+                    base_url=trajectory.model_base_url, trust_env=False, timeout=ROUND_TRIP_TIMEOUT_S
+                ) as client,
             ):
 
                 async def call() -> object:

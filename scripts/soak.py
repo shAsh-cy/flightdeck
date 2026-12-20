@@ -227,7 +227,8 @@ def tool_calls(project: Path, logs: Path, calls: int) -> dict[str, object]:
             f"{doc['hub']}/hub/{doc['token']}/finish", content=FINAL_STATUS, timeout=300, trust_env=False
         )
         report["finish"] = {"status": finish.status_code, "result": finish.json()}
-        report["cassette"] = str(doc["cassette"])
+        # Relative to the temporary project: its absolute path is machine-local noise.
+        report["cassette"] = Path(str(doc["cassette"])).relative_to(project).as_posix()
     finally:
         gateway.send_signal(signal.SIGINT)
         report_code = gateway.wait(60)

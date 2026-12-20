@@ -31,6 +31,7 @@ STAGES: Final[tuple[str, ...]] = (
     "cassette",
     "fault_decision",
     "forward",
+    "spool",
 )
 """The per-stage breakdown E5 asks for, in pipeline order."""
 
