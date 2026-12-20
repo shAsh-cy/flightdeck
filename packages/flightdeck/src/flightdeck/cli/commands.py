@@ -26,10 +26,10 @@ from flightdeck.cli.args import ADDERS
 from flightdeck.cli.diffview import TrajectoryDiff, locate
 from flightdeck.cli.doctor import run_checks
 from flightdeck.cli.escape import escape_control
-from flightdeck.cli.labels import MIN_OWNER_LABELS, normalise, paired, read_labels
+from flightdeck.cli.labels import MIN_OWNER_LABELS, normalise, paired, read_judge_labels, read_labels
 from flightdeck.cli.uiserve import StaticSite
 from flightdeck.contracts.cassette import Mode
-from flightdeck.contracts.config import RedactionConfig
+from flightdeck.contracts.config import ProviderConfig, RedactionConfig
 from flightdeck.contracts.errors import ConfigError, FlightdeckError, QuotaExhaustedError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import (
@@ -39,6 +39,18 @@ from flightdeck.contracts.ports import (
 from flightdeck.contracts.results import GateReport
 from flightdeck.gateway.server import serve_gateway
 from flightdeck.proxy.main import ProxyOptions
+from flightdeck.report.cassettes import cassette_dirs
+from flightdeck.report.judge import (
+    JudgeFile,
+    JudgeRun,
+    JudgeStatus,
+    estimate_seconds,
+    judge_items,
+    judge_settings,
+    read_judge_file,
+    resume_entries,
+    to_judge,
+)
 from flightdeck.runner.batch import Batch
 from flightdeck.runner.experiment import (
     ResultsFile,
@@ -449,18 +461,98 @@ def judge_agreement(args: argparse.Namespace) -> ExitCode:
     owner = normalise(read_labels(Path(str(args.labels))))
     if len(owner) < MIN_OWNER_LABELS:
         raise ConfigError(f"{len(owner)} owner labels; judge agreement needs at least {MIN_OWNER_LABELS}")
-    owner_side, judge_side = paired(owner, normalise(read_labels(Path(str(args.judge)))))
+    judged = read_judge_labels(Path(str(args.judge)))
+    owner_side, judge_side = paired(owner, normalise(judged.labels))
+    unparseable = sum(label.trajectory_id in judged.unparseable for label in owner)
     if len(owner_side) < MIN_OWNER_LABELS:
         raise ConfigError(
-            f"the judge labelled {len(owner_side)} of the owner's trajectories; need {MIN_OWNER_LABELS}"
+            f"the judge labelled {len(owner_side)} of the owner's trajectories "
+            f"({unparseable} answers unparseable); need {MIN_OWNER_LABELS}"
         )
     kappa = cast(Callable[[Sequence[str], Sequence[str]], float], compose.component("cohen_kappa"))
     value = float(kappa(owner_side, judge_side))
+    payload: dict[str, object] = {"kappa": value, "n": len(owner_side)}
+    payload |= {"judge_unparseable": unparseable, "prompt_id": judged.prompt_id}
+    text = f"Cohen's kappa {value:.3f} over {len(owner_side)} trajectories ({judged.prompt_id})"
     emit(
-        args,
-        {"kappa": value, "n": len(owner_side)},
-        f"Cohen's kappa {value:.3f} over {len(owner_side)} trajectories",
+        args, payload, text + (f"; {unparseable} judge answers unparseable, left out" if unparseable else "")
     )
+    return ExitCode.OK
+
+
+JUDGE_FILE = "judge-labels.json"
+
+
+def judge(args: argparse.Namespace) -> ExitCode:
+    """Label the labelling set with a model; the file is saved after every answer."""
+    if int(args.limit) < 1:
+        raise ConfigError("--limit must be at least 1")
+    config_path = _config_path(args)
+    config = compose.load_config(config_path)
+    paths = compose.Paths.of(config, config_path)
+    out = Path(str(args.out)) if args.out is not None else paths.local / JUDGE_FILE
+    if out.exists() and not args.resume:
+        raise ConfigError(f"{out} exists; pass --resume to continue it, or choose another --out")
+    items = judge_items(cassette_dirs(paths.cassettes / str(args.corpus)), int(args.limit))
+    if not items:
+        raise ConfigError(f"corpus {args.corpus!r} has no recorded trajectories")
+    chosen, provider = compose.judge_provider(config, paths, str(args.provider), args.model)
+    settings = judge_settings(str(args.provider), chosen, str(args.corpus))
+    done = resume_entries(read_judge_file(out) if out.exists() else None, settings)
+    pending = to_judge(items, done)
+    _judge_estimate(args, paths, chosen, len(pending))
+    run = JudgeRun(
+        provider=provider,
+        settings=settings,
+        timer=time.perf_counter,  # the CLI is the process boundary that may read a clock
+        save=lambda judged: compose.write_json(out, msgspec.to_builtins(judged)),
+        progress=lambda text: note(args, escape_control(text)),
+    )
+    result = asyncio.run(run.run(pending, done))
+    _save_judge_calibration(paths, str(args.provider), result, {item.trajectory_id for item in pending})
+    return _judge_report(args, result, out, len(pending))
+
+
+def _judge_estimate(
+    args: argparse.Namespace, paths: compose.Paths, chosen: ProviderConfig, calls: int
+) -> None:
+    known = compose.load_calibration(paths.calibration, compose.JUDGE_CALIBRATION) or {}
+    per_call = known.get(str(args.provider))
+    count = f"{calls} judge call{'' if calls == 1 else 's'}"
+    if per_call is None:
+        note(args, f"{count}; no calibration for {args.provider} yet, so no estimate")
+        return
+    seconds = estimate_seconds(calls, per_call, chosen.limits)
+    note(args, f"estimated duration: {format_duration(seconds)} for {count} (calibration)")
+
+
+def _save_judge_calibration(paths: compose.Paths, provider: str, result: JudgeFile, asked: set[str]) -> None:
+    timings = [
+        e.seconds for e in result.entries if e.trajectory_id in asked and e.status is not JudgeStatus.ERROR
+    ]
+    if timings:
+        compose.save_calibration(
+            paths.calibration, provider, sum(timings) / len(timings), compose.JUDGE_CALIBRATION
+        )
+
+
+def _judge_report(args: argparse.Namespace, result: JudgeFile, out: Path, asked: int) -> ExitCode:
+    counts = Counter(entry.status for entry in result.entries)
+    payload: dict[str, object] = {
+        "out": str(out),
+        "prompt_id": result.settings.prompt_id,
+        "model": result.settings.model,
+        "asked": asked,
+        "labelled": counts[JudgeStatus.LABELLED],
+        "unparseable": counts[JudgeStatus.UNPARSEABLE],
+        "errors": counts[JudgeStatus.ERROR],
+    }
+    if counts[JudgeStatus.ERROR]:
+        payload = {"error": "judge_incomplete", "message": "rerun with --resume to retry them"} | payload
+        emit(args, payload, f"{counts[JudgeStatus.ERROR]} calls failed; rerun with --resume ({out})")
+        return ExitCode.ERROR
+    text = f"judge labels in {out}: {payload['labelled']} labelled, {payload['unparseable']} unparseable"
+    emit(args, payload, text)
     return ExitCode.OK
 
 

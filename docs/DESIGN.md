@@ -98,3 +98,12 @@ Each has Hypothesis property tests and, where cheap, a runtime check.
 | Chart libraries | Bundle size and frame rate; the charts needed are a line chart with bands and a heatmap. |
 | Claiming a network sandbox without OS isolation | Tool servers get audit hooks, a scrubbed environment and resource limits. That is stated as what it is, not as a sandbox. |
 | Behavioural fingerprint tests as the gate signal | Verdicts that cannot be explained to a reviewer. The gate explains each decision with paired trajectories. |
+
+## 9. The judge
+
+Deterministic state checks are the score. The judge is optional and exists only for E7: `flightdeck judge` asks a model (by default the local llama.cpp server) to label each trajectory of the labelling set `pass` or `fail` from the task, the step lines the labelling view shows and the agent's final summary, and `flightdeck judge-agreement` compares those labels with the owner's (Cohen's kappa, at least 30 owner labels). A judge label never changes a verdict, a gate decision or a reported rate.
+
+- **Determinism.** The prompt is versioned in `flightdeck/report/judge.py` (`judge-v1`); its id and hash, the model, the seed and the provider's `extra_body` are recorded in the judge file, and a resumed run with other settings is refused. Requests use temperature 0, a fixed seed and an 8-token bound. A test pins the prompt hash, so the prompt cannot change without a new id.
+- **Strict answers.** Only an exact label value (case, surrounding whitespace and one trailing full stop aside) is a label. Anything else is stored as `unparseable` with the raw answer and is left out of kappa and counted, rather than mapped to the nearest label.
+- **Owner labels stay the owner's.** The build produces the labelling view, the judge and the agreement computation; it never creates, simulates or pre-fills owner labels. The judge file is a JSON object with `kind` `flightdeck-judge-labels`; owner labels are the list the UI exports. `judge-agreement` and `label-export` refuse a judge file in place of owner labels, and `judge-agreement` accepts only a judge file as `--judge` (docs/ADR/0014-judge-file.md).
+- **Cost.** One request per trajectory, sequential, through the same provider adapter, key rules and quota ledger as trials. The file is rewritten after every answer, so a stopped run resumes with `--resume`.

@@ -28,6 +28,7 @@ SUBCOMMANDS: Final[dict[str, tuple[str, Handler]]] = {
     "gc": ("prune the run store and unreferenced cassette blobs", commands.gc),
     "scan": ("scan cassettes for unredacted secrets", commands.scan),
     "label-export": ("validate and normalise a labels file exported from the UI", commands.label_export),
+    "judge": ("label the labelling set's trajectories pass or fail with a model", commands.judge),
     "judge-agreement": ("Cohen's kappa between the judge and owner labels", commands.judge_agreement),
     "fork": ("replay a trajectory prefix and run the suffix live with a fault", commands.fork),
     "ui": ("serve ui/dist and site/data read-only on 127.0.0.1", commands.ui),

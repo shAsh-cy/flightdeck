@@ -104,11 +104,35 @@ Exit 0 or 3.
 
 Validates a labels file exported from the UI's labelling view: a JSON list of `{"trajectory_id", "label", "note"}`, at most 5 MB, each id a 64-character trajectory hash, each label `pass` or `fail`. Labels are trimmed and lower-cased, one per trajectory (two different labels for one trajectory are an error), sorted by id, and written to `--out` (default `<local_dir>/labels.json`). JSON: `{"labels", "out"}`. Exit 0 or 3.
 
+### judge
+
+`flightdeck judge [--provider P] [--model M] [--corpus NAME] [--limit N] [--out PATH] [--resume]`
+
+Asks a model to label each trajectory of the labelling set `pass` or `fail`, for E7. The trajectories are the ones `report` puts in the labelling view: the first `--limit` (default 100) distinct trajectories of `cassettes/<corpus>` (default `sim`) by trajectory hash. The provider defaults to `local` (the llama.cpp server in `flightdeck.toml`); hosted providers go through the same key and quota rules as every other command. The simulated provider is refused, since it does not read text. One request per trajectory, one at a time.
+
+The model sees the task (the first user message the agent got), one line per model reply and tool result as the labelling view shows them (at most 40 lines), and the agent's final summary. The request is deterministic: the prompt `judge-v1` kept in `flightdeck/report/judge.py`, temperature 0, seed 20261219, at most 8 tokens, plus the provider's `extra_body`. An answer is a label only if, after trimming whitespace, lower-casing and dropping one trailing full stop, it is exactly `pass` or `fail`; anything else is recorded as `unparseable` with the raw answer, never guessed. An HTTP error answer is recorded as `error`.
+
+The output is a judge file, `--out` (default `<local_dir>/judge-labels.json`), rewritten after every answer:
+
+```
+{"kind": "flightdeck-judge-labels",
+ "settings": {"prompt_id", "prompt_sha256", "provider", "model", "temperature", "seed", "max_tokens", "extra_body", "corpus", "label_values"},
+ "entries": [{"trajectory_id", "status": "labelled" | "unparseable" | "error", "label": "pass" | "fail" | null, "answer", "seconds"}]}
+```
+
+It is an object, not the list of owner labels the UI exports, so it cannot be read as owner labels (see `judge-agreement`). `judge` never reads, writes or fills in owner labels.
+
+An existing judge file is refused unless `--resume` is given. `--resume` keeps the answered entries (`labelled` and `unparseable`, since the request is deterministic), asks again for `error` entries and missing trajectories, and refuses a file written with other settings (prompt, provider, model, seed, `extra_body`, corpus). A quota limit or an interrupt stops the run with exit 75 and a provider failure with exit 3; in both cases the answers so far are in the file.
+
+Before the first call it prints an estimated duration from `seconds_per_judge_call` in `<local_dir>/calibration.json` (`{"seconds_per_judge_call": {"<provider>": seconds}}`), bounded below by the provider's request limits; without a figure it says so. After a run the mean duration of its calls is saved there. Progress goes to standard error with `--json`.
+
+JSON: `{"out", "prompt_id", "model", "asked", "labelled", "unparseable", "errors"}`. Exit 0 when every trajectory has an answer; exit 3 with `{"error": "judge_incomplete", ...}` and the same fields when some calls got an HTTP error (rerun with `--resume`); 75 after a quota stop or an interrupt.
+
 ### judge-agreement
 
-`flightdeck judge-agreement LABELS --judge JUDGE_LABELS`
+`flightdeck judge-agreement LABELS --judge JUDGE_FILE`
 
-Cohen's kappa between the owner's labels and the judge's, over the trajectories both labelled. Refuses with exit 3 when the owner has fewer than 30 labels or fewer than 30 are shared. JSON: `{"kappa", "n"}`.
+Cohen's kappa between the owner's labels (`LABELS`, the list exported from the UI) and the judge's (`JUDGE_FILE`, written by `judge`), over the trajectories both labelled. Judge entries that are `unparseable` or `error` have no label and are left out; the number of owner-labelled trajectories with an unparseable judge answer is reported. Refuses with exit 3 when the owner has fewer than 30 labels or fewer than 30 are shared, when `LABELS` is a judge file, and when `JUDGE_FILE` is not one. `label-export` refuses a judge file the same way, and the UI's import accepts only a list, so a judge file cannot become owner labels by mistake. JSON: `{"kappa", "n", "judge_unparseable", "prompt_id"}`.
 
 ## Maintenance
 

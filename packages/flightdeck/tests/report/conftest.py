@@ -229,6 +229,7 @@ class Fx:
     fault = staticmethod(fault)
     outcome = staticmethod(outcome)
     Step = Step
+    CHAT = CHAT
 
     def __init__(self, root: Path) -> None:
         self.corpus = Corpus(root)

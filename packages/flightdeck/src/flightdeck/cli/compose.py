@@ -235,21 +235,31 @@ class Paths:
         return self.local / "calibration.json"
 
 
-def load_calibration(path: Path) -> dict[str, float] | None:
-    """``{"seconds_per_trial": {"<provider>": seconds}}``, or None when absent."""
+TRIAL_CALIBRATION: Final = "seconds_per_trial"
+JUDGE_CALIBRATION: Final = "seconds_per_judge_call"
+
+
+def _calibration_sections(path: Path) -> dict[str, dict[str, float]] | None:
     if not path.is_file():
         return None
     try:
-        raw = msgspec.json.decode(path.read_bytes(), type=dict[str, dict[str, float]])
+        return msgspec.json.decode(path.read_bytes(), type=dict[str, dict[str, float]])
     except msgspec.MsgspecError as exc:
         raise ConfigError(f"{path} is not a valid calibration file: {exc}") from exc
-    return raw.get("seconds_per_trial", {})
 
 
-def save_calibration(path: Path, provider: str, seconds: float) -> None:
-    """Record ``provider``'s measured seconds per trial, keeping the other providers'."""
-    known = load_calibration(path) or {}
-    write_json(path, {"seconds_per_trial": {**known, provider: round(seconds, 4)}})
+def load_calibration(path: Path, section: str = TRIAL_CALIBRATION) -> dict[str, float] | None:
+    """``{"seconds_per_trial": {"<provider>": seconds}, "seconds_per_judge_call": {...}}``:
+    one section of it, or None when the file is absent."""
+    sections = _calibration_sections(path)
+    return None if sections is None else sections.get(section, {})
+
+
+def save_calibration(path: Path, provider: str, seconds: float, section: str = TRIAL_CALIBRATION) -> None:
+    """Record ``provider``'s measured seconds in ``section``, keeping everything else."""
+    sections = _calibration_sections(path) or {}
+    known = sections.get(section, {})
+    write_json(path, {**sections, section: {**known, provider: round(seconds, 4)}})
 
 
 # ---------------------------------------------------------------- stores, suite, redaction
@@ -418,6 +428,7 @@ def quota_ledger(paths: Paths, name: str, chosen: ProviderConfig) -> QuotaLedger
     wall clock is right here: provider quotas are real minutes and days.
     """
     limits = {(name, chosen.model): chosen.limits}
+    paths.local.mkdir(parents=True, exist_ok=True)
     return SqliteQuotaLedger(paths.run_store, limits, now=lambda: datetime.now(UTC))
 
 
@@ -426,9 +437,14 @@ def provider_source(
 ) -> SimulatedProviders | SharedProvider:
     if chosen.kind == "simulated":
         return SimulatedProviders(suite, name, chosen)
+    return SharedProvider(hosted_provider(config, paths, name, chosen))
+
+
+def hosted_provider(config: Config, paths: Paths, name: str, chosen: ProviderConfig) -> Provider:
+    """An OpenAI-compatible provider with its key, host allow-list and quota ledger."""
     keys = KeySource(os.environ, paths.base)
-    keys.load(chosen)  # a missing or misplaced key fails here, before any trial starts
-    provider = OpenAICompatibleProvider(
+    keys.load(chosen)  # a missing or misplaced key fails here, before any request
+    return OpenAICompatibleProvider(
         name=name,
         config=chosen,
         client=make_http_client(chosen),
@@ -437,7 +453,16 @@ def provider_source(
         allowed_hosts=config.gateway.allowed_upstream_hosts,
         key_source=keys,
     )
-    return SharedProvider(provider)
+
+
+def judge_provider(
+    config: Config, paths: Paths, name: str, model: str | None
+) -> tuple[ProviderConfig, Provider]:
+    """The provider the judge asks. The simulated model does not read text, so it cannot judge."""
+    chosen = provider_config(config, name, model)
+    if chosen.kind == "simulated":
+        raise ConfigError(f"provider {name!r} is simulated and cannot judge text; use a model provider")
+    return chosen, hosted_provider(config, paths, name, chosen)
 
 
 # ---------------------------------------------------------------- fault plans

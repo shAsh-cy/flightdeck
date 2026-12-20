@@ -18,12 +18,14 @@ from flightdeck.cli.commands import run_boundary
 from flightdeck.cli.doctor import Finding
 from flightdeck.cli.main import main
 from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.config import ProviderConfig
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Decision, ReplayFidelity
 from flightdeck.gate.cli_entry import EXIT_FOR, run_gate
 from flightdeck.gate.cli_entry import GateDeps as GateProtocol
 from flightdeck.proxy.main import ProxyOptions
+from flightdeck.report.judge import JudgeEntry, JudgeStatus, judge_file, judge_settings
 from flightdeck.runner.store import RunKind, SqliteRunStore
 
 type Capture = pytest.CaptureFixture[str]
@@ -283,23 +285,34 @@ def test_label_export_writes_normalised_labels(project: Project, capsys: Capture
     assert out["out"] == str(project.root / "x.json")
 
 
+def _judge_file(path: Path, labels: list[dict[str, str]]) -> None:
+    settings = judge_settings("hosted", ProviderConfig(kind="openai", model="m"), "sim")
+    entries = {
+        row["trajectory_id"]: JudgeEntry(
+            trajectory_id=row["trajectory_id"], status=JudgeStatus.LABELLED, label=row["label"]
+        )
+        for row in labels
+    }
+    path.write_bytes(msgspec.json.encode(judge_file(settings, entries)))
+
+
 def test_judge_agreement_refuses_under_thirty_labels(project: Project, capsys: Capture) -> None:
     owner, judge = project.root / "owner.json", project.root / "judge.json"
     owner.write_text(json.dumps(_labels(29)))
-    judge.write_text(json.dumps(_labels(40)))
+    _judge_file(judge, _labels(40))
     code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
     assert code == ExitCode.ERROR
     assert "at least 30" in str(out["message"])
 
     owner.write_text(json.dumps(_labels(40)))
-    judge.write_text(json.dumps(_labels(20)))
+    _judge_file(judge, _labels(20))
     code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
     assert code == ExitCode.ERROR
 
-    judge.write_text(json.dumps(_labels(30) + _labels(40, "fail")[30:]))
+    _judge_file(judge, _labels(30) + _labels(40, "fail")[30:])
     code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
     assert code == ExitCode.OK
-    assert out == {"kappa": 0.75, "n": 40}
+    assert out == {"kappa": 0.75, "n": 40, "judge_unparseable": 0, "prompt_id": "judge-v1"}
 
 
 def test_fork_is_documented_as_not_implemented(project: Project, capsys: Capture) -> None:
@@ -376,9 +389,10 @@ def test_missing_components_are_reported_not_crashed(
     monkeypatch.setitem(
         sys.modules, "flightdeck.stats.agreement", types.ModuleType("flightdeck.stats.agreement")
     )
-    owner = project.root / "owner.json"
+    owner, judge = project.root / "owner.json", project.root / "judge.json"
     owner.write_text(json.dumps(_labels(30)))
-    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(owner))
+    _judge_file(judge, _labels(30))
+    code, out = run_json(project, capsys, "judge-agreement", str(owner), "--judge", str(judge))
     assert code == ExitCode.ERROR
     assert out["error"] == "ComponentUnavailableError"
     assert "flightdeck.stats.agreement:cohen_kappa is not available" in str(out["message"])

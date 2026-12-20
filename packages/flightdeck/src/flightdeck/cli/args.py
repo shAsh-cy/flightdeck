@@ -7,6 +7,7 @@ import argparse
 from collections.abc import Callable
 from typing import Final
 
+from flightdeck.report.labels import LABEL_LIMIT
 from flightdeck.runner.plan import EXPERIMENTS, MASTER_SEED
 
 
@@ -83,9 +84,22 @@ def label_export(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", help="output path (default <local_dir>/labels.json)")
 
 
+def judge(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--corpus", default="sim", help="corpus the labelling set comes from (default sim)")
+    parser.add_argument(
+        "--limit", type=int, default=LABEL_LIMIT, help=f"trajectories, first by hash (default {LABEL_LIMIT})"
+    )
+    parser.add_argument("--out", help="judge file (default <local_dir>/judge-labels.json)")
+    parser.add_argument("--resume", action="store_true", help="continue an existing judge file")
+    parser.add_argument(
+        "--provider", default="local", help="provider name from flightdeck.toml (default local)"
+    )
+    parser.add_argument("--model", help="override the provider's model id")
+
+
 def judge_agreement(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("labels", help="owner labels (at least 30)")
-    parser.add_argument("--judge", required=True, help="judge labels in the same format")
+    parser.add_argument("--judge", required=True, help="judge file written by flightdeck judge")
 
 
 def fork(parser: argparse.ArgumentParser) -> None:
@@ -130,6 +144,7 @@ ADDERS: Final[dict[str, Callable[[argparse.ArgumentParser], None]]] = {
     "gc": gc,
     "scan": scan,
     "label-export": label_export,
+    "judge": judge,
     "judge-agreement": judge_agreement,
     "fork": fork,
     "ui": ui,

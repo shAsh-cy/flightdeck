@@ -20,6 +20,7 @@ DOCUMENTED = {
     "gc",
     "scan",
     "label-export",
+    "judge",
     "judge-agreement",
     "fork",
     "ui",
