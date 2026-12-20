@@ -98,7 +98,10 @@ def side_verdict(side: str, trajectory: Trajectory, details: CheckerDetails | No
     if outcome.verdict is Verdict.PASS:
         return f"The {side} passes."
     if outcome.verdict is Verdict.FAIL:
-        return f"The {side} fails: {'; '.join(failure_reasons(trajectory, details))}."
+        # The headline leads with the most concrete reason; the outcome badge lists every flag.
+        first, *rest = failure_reasons(trajectory, details)
+        more = f" ({len(rest)} more {'flag' if len(rest) == 1 else 'flags'} below)" if rest else ""
+        return f"The {side} fails: {first}{more}."
     reason = f": {outcome.error}" if outcome.error else ""
     if outcome.verdict is Verdict.DIVERGED:
         return f"The {side} diverged from its recording{reason}."

@@ -311,19 +311,19 @@
     },
     {
       "row": 3,
-      "text": "The baseline calls find_slots(attendee = priya, date = 2027-03-16, duration_min = 60) and gets {\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:0...."
+      "text": "Baseline step 4: calls find_slots(attendee = priya, date = 2027-03-16, duration_min = 60) and gets {\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:0...."
     },
     {
       "row": 4,
-      "text": "Step 5: the model requests differ; the baseline's model answers book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 5, candidate step 4: the model requests differ; the baseline's model answers book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     },
     {
       "row": 5,
-      "text": "The baseline calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 6: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
     },
     {
       "row": 6,
-      "text": "Step 7: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 7, candidate step 5: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     }
   ],
   "question": "What happens when an agent retries a rate-limited call without waiting?",

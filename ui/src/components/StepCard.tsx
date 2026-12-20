@@ -33,7 +33,7 @@ function FaultBadges({ step }: { step: StepView }) {
   ));
 }
 
-function StepDetail({ step }: { step: StepView }) {
+function StepDetail({ step, timeShown }: { step: StepView; timeShown: boolean }) {
   return (
     <dl className="step__detail">
       <dt>Request</dt>
@@ -49,8 +49,12 @@ function StepDetail({ step }: { step: StepView }) {
           </dd>
         </div>
       ))}
-      <dt>Sent at</dt>
-      <dd>{step.vt_ms ?? 0} ms virtual time</dd>
+      {!timeShown && (
+        <>
+          <dt>Sent at</dt>
+          <dd>{step.vt_ms ?? 0} ms virtual time</dd>
+        </>
+      )}
       <dt>Request key</dt>
       <dd className="mono">{step.key}</dd>
     </dl>
@@ -90,7 +94,7 @@ export function StepCard({ step, number, lane, expanded, onSelect, showTime }: S
         <FaultBadges step={step} />
       </div>
       {showTime === true && <p className="step__time">Sent at {step.vt_ms ?? 0} ms virtual time</p>}
-      {expanded ? <StepDetail step={step} /> : <p className="step__summary">{step.response_text}</p>}
+      {expanded ? <StepDetail step={step} timeShown={showTime === true} /> : <p className="step__summary">{step.response_text}</p>}
     </article>
   );
 }

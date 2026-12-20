@@ -39,7 +39,7 @@ export function EvidenceStrip({ resource, retry, notice = null }: EvidenceStripP
   return (
     <section className="evidence" aria-labelledby="evidence-title">
       <h2 id="evidence-title" className="evidence__title">Evidence</h2>
-      {simulated && notice !== null && <SimulatedNotice notice={`Items marked simulated model: ${notice}.`} />}
+      {simulated && notice !== null && <SimulatedNotice notice={`Items marked Simulated model are from the ${notice}.`} />}
       <EvidenceBody resource={resource} retry={retry} />
     </section>
   );

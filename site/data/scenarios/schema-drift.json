@@ -308,7 +308,7 @@
   "command": "flightdeck diff cassettes/sim/calendar/calendar-06/mixed-30/s20261219-t5 cassettes/mutants/M07/calendar/calendar-06/mixed-30/s20261219-t5",
   "conclusion": "The baseline passes. The candidate fails: it reports failed.",
   "first_divergence": 3,
-  "gate": "Gate decision on M07: pass under fixed-n (384 trials), pass under sequential (48 trials), pass under sequential-impact (18 trials); the miss has the decision accept (docs/MUTANTS.md).",
+  "gate": "The gate did not flag M07 under any strategy: pass under fixed-n (384 trials), pass under sequential (48 trials), pass under sequential-impact (18 trials). The miss is accepted as below the gate's resolution (docs/MUTANTS.md).",
   "id": "schema-drift",
   "mutant": "M07",
   "narration": [
@@ -326,19 +326,19 @@
     },
     {
       "row": 4,
-      "text": "The baseline calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 5: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
     },
     {
       "row": 5,
-      "text": "Step 6: the model requests differ; the baseline's model answers get_booking(booking_id = B-0010); the candidate's model answers book(attendee = priya, duration_min = 60, start_local = null, title = Interview)."
+      "text": "Baseline step 6, candidate step 5: the model requests differ; the baseline's model answers get_booking(booking_id = B-0010); the candidate's model answers book(attendee = priya, duration_min = 60, start_local = null, title = Interview)."
     },
     {
       "row": 6,
-      "text": "The baseline calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
     },
     {
       "row": 7,
-      "text": "Step 8: the model requests differ; the baseline's model answers final_status(done): all steps completed; the candidate's model answers final_status(failed): malformed."
+      "text": "Baseline step 8, candidate step 6: the model requests differ; the baseline's model answers final_status(done): all steps completed; the candidate's model answers final_status(failed): malformed."
     }
   ],
   "question": "What happens when a tool renames a field the agent reads?",

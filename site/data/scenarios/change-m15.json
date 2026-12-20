@@ -340,11 +340,11 @@
     },
     {
       "row": 8,
-      "text": "Step 9: both send the same request to get_booking; the baseline gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...; the candidate gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"da...."
+      "text": "Step 7: both send the same request to get_booking; the baseline gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...; the candidate gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T10:00:00Z\",\"end\":\"2027-03-10T11:00:00Z\",\"attendee\":\"da...."
     },
     {
       "row": 9,
-      "text": "Step 10: the model requests differ, and both models answer final_status(done): all steps completed."
+      "text": "Step 8: the model requests differ, and both models answer final_status(done): all steps completed."
     }
   ],
   "question": "Where does the agent with change M15 first act differently?",

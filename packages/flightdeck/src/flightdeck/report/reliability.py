@@ -235,7 +235,7 @@ NOT_RUN: Final[dict[str, NotRun]] = {
         reason="no trials with the local model are in the run store",
         command="make exp-local",
         estimated_duration=(
-            "not calibrated: on the build machine, under load, no smoke trial ended within the "
+            "unknown. On the build machine, under load, no smoke trial ended within the "
             "1800 s request timeout (docs/STATUS.md); run it on an idle machine, it resumes"
         ),
     ),

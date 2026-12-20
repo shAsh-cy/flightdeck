@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MutantRow } from "../generated/results";
 import { FIXTURES, fixtures, stubFetch } from "../test-utils";
-import { decisionText, groupChanges, missText, scenarioOf } from "./gate/rows";
+import { decisionText, groupChanges, missText, noScenarioText, scenarioOf } from "./gate/rows";
 import { GateView } from "./GateView";
 
 const NOTICE = "simulated model, not a measurement of any LLM";
@@ -102,6 +102,10 @@ describe("gate rows", () => {
     const [group] = groupChanges([{ ...row, scenario: null }], "mutant");
     if (group === undefined) throw new Error("group");
     expect(scenarioOf(group)).toBeNull();
+    expect(noScenarioText(group)).toBe("No diff: no recorded pair of trajectories to show (docs/STATUS.md, known issues)");
+    const [missed] = groupChanges([{ ...row, scenario: null, decision: "pass" }], "mutant");
+    if (missed === undefined) throw new Error("group");
+    expect(noScenarioText(missed)).toBe("No diff: no strategy flagged it");
     expect(groupChanges([row], "null")).toEqual([]);
   });
 });

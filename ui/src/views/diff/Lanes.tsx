@@ -35,9 +35,11 @@ function Cell({ ctx, row, side, rows }: CellProps) {
   const lane = side === "base" ? "Baseline" : "Candidate";
   const aligned = row === null ? undefined : ctx.scenario.alignment[row];
   const trajectory = side === "base" ? ctx.scenario.baseline : ctx.scenario.candidate;
-  const step = stepAt(trajectory, aligned?.[side] ?? null);
-  if (row === null || step === undefined) return <EmptySlot lane={lane} />;
-  return <StepCard step={step} number={row + 1} showTime={timesDiffer(ctx, aligned)} lane={lane} expanded={ctx.selected !== null && rows.includes(ctx.selected)} onSelect={() => { ctx.onSelect(row); }} />;
+  const position = aligned?.[side] ?? null;
+  const step = stepAt(trajectory, position);
+  if (row === null || position === null || step === undefined) return <EmptySlot lane={lane} />;
+  // Numbered within its own trajectory, from 1, as the walkthrough names it.
+  return <StepCard step={step} number={position + 1} showTime={timesDiffer(ctx, aligned)} lane={lane} expanded={ctx.selected !== null && rows.includes(ctx.selected)} onSelect={() => { ctx.onSelect(row); }} />;
 }
 
 function Gutter({ same }: { same: boolean }) {

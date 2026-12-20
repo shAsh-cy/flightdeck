@@ -17,6 +17,14 @@ describe("visualRows", () => {
     ]);
   });
 
+  it("never folds a match that met an injected fault into a run", () => {
+    expect(visualRows([m(0), m(1), m(2), m(3)], (row) => row === 2)).toEqual([
+      { kind: "run", rows: [0, 1] },
+      { kind: "match", row: 2 },
+      { kind: "match", row: 3 },
+    ]);
+  });
+
   it("never collapses a match that differs and shows it as a change of both sides", () => {
     const d = (i: number): AlignedRow => ({ op: "match", base: i, cand: i, differs: true });
     expect(visualRows([m(0), m(1), d(2), m(3), m(4)])).toEqual([

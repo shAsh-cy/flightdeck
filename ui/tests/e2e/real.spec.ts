@@ -34,7 +34,8 @@ for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
         await page.goto(`/${v.hash}`);
-        await expect(page.locator(v.ready).first()).toBeVisible();
+        // Only the screenshot matters here; a loaded machine can take a while to render.
+        await expect(page.locator(v.ready).first()).toBeVisible({ timeout: 20_000 });
         await expect(page.locator(".state--error")).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: resolve(OUT, `${name}.png`), fullPage: true, animations: "disabled" });

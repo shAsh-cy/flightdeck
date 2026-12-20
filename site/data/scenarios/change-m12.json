@@ -667,7 +667,7 @@
   "command": "flightdeck diff cassettes/sim/refunds/refunds-02/mixed-30/s20261219-t4 cassettes/mutants/M12/refunds/refunds-02/mixed-30/s20261219-t4",
   "conclusion": "The baseline passes. The candidate fails: it reports done while the checker finds the task not done.",
   "first_divergence": 3,
-  "gate": "Gate decision on M12: regression under fixed-n (211 trials), pass under sequential (48 trials), pass under sequential-impact (16 trials); the miss has the decision accept (docs/MUTANTS.md).",
+  "gate": "Gate decision on M12: regression under fixed-n (211 trials), pass under sequential (48 trials), pass under sequential-impact (16 trials). Where it passed, the miss is accepted as below the gate's resolution (docs/MUTANTS.md).",
   "id": "change-m12",
   "mutant": "M12",
   "narration": [
@@ -689,67 +689,67 @@
     },
     {
       "row": 7,
-      "text": "Step 8 matches: the same request got the same response."
+      "text": "Step 6 matches: the same request got the same response."
     },
     {
       "row": 8,
-      "text": "Step 9: the model requests differ, and both models answer issue_refund(invalid arguments: {\"amount\":\"45.99\",\")."
+      "text": "Step 7: the model requests differ, and both models answer issue_refund(invalid arguments: {\"amount\":\"45.99\",\")."
     },
     {
       "row": 8,
-      "text": "Step 9: the fault plan breaks the arguments of the model's first tool call (malformed_tool_call)."
+      "text": "Step 7: the fault plan breaks the arguments of the model's first tool call (malformed_tool_call)."
     },
     {
       "row": 9,
-      "text": "Step 10: the model requests differ, and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
+      "text": "Step 8: the model requests differ, and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
     },
     {
       "row": 12,
-      "text": "Step 13 matches: the same request got the same response."
+      "text": "Step 9 matches: the same request got the same response."
     },
     {
       "row": 13,
-      "text": "Step 14: the model requests differ; the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_...."
+      "text": "Step 10: the model requests differ; the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_...."
     },
     {
       "row": 14,
-      "text": "The baseline calls get_refund_status(refund_id = R-0004) and gets tool error: refund not found: R-0004."
+      "text": "Baseline step 11: calls get_refund_status(refund_id = R-0004) and gets tool error: refund not found: R-0004."
     },
     {
       "row": 15,
-      "text": "The baseline asks the model, which answers get_refund_status(refund_id = R-0003)."
+      "text": "Baseline step 12: asks the model, which answers get_refund_status(refund_id = R-0003)."
     },
     {
       "row": 16,
-      "text": "The baseline retries get_refund_status and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1002\",\"amount_minor\":4599,\"status\":\"issued\",\"version\":1}."
+      "text": "Baseline step 13: retries get_refund_status and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1002\",\"amount_minor\":4599,\"status\":\"issued\",\"version\":1}."
     },
     {
       "row": 17,
-      "text": "The baseline asks the model, and the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 14: asks the model, and the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     },
     {
       "row": 20,
-      "text": "The candidate calls send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issuedx\",\"to\":\"bob@example.com\",\"vers...."
+      "text": "Candidate step 11: calls send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issuedx\",\"to\":\"bob@example.com\",\"vers...."
     },
     {
       "row": 18,
-      "text": "Step 19: the model requests differ, and both models answer send_email(order_id = O-1002, template = refund_issued, to = bob@example.com)."
+      "text": "Baseline step 15, candidate step 12: the model requests differ, and both models answer send_email(order_id = O-1002, template = refund_issued, to = bob@example.com)."
     },
     {
       "row": 22,
-      "text": "Step 23: both send the same request to send_email; the baseline gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi...; for the candidate the fault plan answers the call to send_email with a server error (server_error)."
+      "text": "Baseline step 16, candidate step 13: both send the same request to send_email; the baseline gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi...; for the candidate the fault plan answers the call to send_email with a server error (server_error)."
     },
     {
       "row": 24,
-      "text": "The candidate retries send_email and gets {\"email_id\":\"E-0002\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi...."
+      "text": "Candidate step 14: retries send_email and gets {\"email_id\":\"E-0002\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi...."
     },
     {
       "row": 23,
-      "text": "Step 24: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 17, candidate step 15: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     },
     {
       "row": 26,
-      "text": "The candidate asks the model, which answers final_status(done): all steps completed."
+      "text": "Candidate step 16: asks the model, which answers final_status(done): all steps completed."
     }
   ],
   "question": "Where does the agent with change M12 first act differently?",

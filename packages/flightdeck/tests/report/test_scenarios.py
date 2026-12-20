@@ -146,12 +146,11 @@ def test_failure_reasons(fx, flags, expected) -> None:
     assert text == f"The baseline passes. The candidate fails: {expected}."
 
 
-def test_several_flags_are_all_stated(fx) -> None:
+def test_the_first_flag_leads_and_the_others_are_counted(fx) -> None:
     result = fx.outcome(Verdict.FAIL, false_confirmation=True, policy_violation=True)
     text = _conclusion(fx, [fx.final("a")], [fx.final("b")], cand_result=result)
     assert text.endswith(
-        "fails: it reports done while the checker finds the task not done; it breaks a "
-        "policy rule of the task."
+        "fails: it reports done while the checker finds the task not done (1 more flag below)."
     )
 
 

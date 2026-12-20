@@ -1,3 +1,4 @@
+import { SimulatedNotice } from "../components/SimulatedNotice";
 import { ErrorPanel, LoadingPanel, StatePanel } from "../components/StatePanel";
 import { checkLabels } from "../lib/schemas";
 import { useResource } from "../lib/useResource";
@@ -15,7 +16,7 @@ function Header() {
   );
 }
 
-export function LabelView({ regenerate }: { regenerate: string }) {
+export function LabelView({ notice, regenerate }: { notice: string; regenerate: string }) {
   const [resource, retry] = useResource("data/labels.json", checkLabels);
   if (resource.status === "loading") return <><Header /><LoadingPanel what="trajectories to label" /></>;
   if (resource.status === "error") return <><Header /><ErrorPanel what="labelling" error={resource.error} retry={retry} regenerate={regenerate} /></>;
@@ -29,5 +30,12 @@ export function LabelView({ regenerate }: { regenerate: string }) {
       </>
     );
   }
-  return <><Header /><LabelWorkspace set={resource.data} /></>;
+  const simulated = resource.data.items.some((item) => item.trajectory.simulated);
+  return (
+    <>
+      <Header />
+      {simulated && <SimulatedNotice notice={`These trajectories are from the ${notice}.`} />}
+      <LabelWorkspace set={resource.data} />
+    </>
+  );
 }

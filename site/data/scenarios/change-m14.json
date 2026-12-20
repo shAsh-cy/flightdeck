@@ -470,19 +470,19 @@
     },
     {
       "row": 9,
-      "text": "The baseline calls issue_refund(order_id = O-1003, amount_minor = 6550, idempotency_key = 0f9bc98... and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1003\",\"amount_minor\":6550,\"status\":\"issued\",\"version\":1}."
+      "text": "Baseline step 10: calls issue_refund(order_id = O-1003, amount_minor = 6550, idempotency_key = 0f9bc98... and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1003\",\"amount_minor\":6550,\"status\":\"issued\",\"version\":1}."
     },
     {
       "row": 10,
-      "text": "Step 11: the model requests differ; the baseline's model answers send_email(order_id = O-1003, template = refund_issued, to = carol@example.com); the candidate's model answers issue_refund(amount = 65.50, order_id = O-1003)."
+      "text": "Baseline step 11, candidate step 10: the model requests differ; the baseline's model answers send_email(order_id = O-1003, template = refund_issued, to = carol@example.com); the candidate's model answers issue_refund(amount = 65.50, order_id = O-1003)."
     },
     {
       "row": 11,
-      "text": "The baseline calls send_email(order_id = O-1003, template = refund_issued, to = carol@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1003\",\"template\":\"refund_issued\",\"to\":\"carol@example.com\",\"ver...."
+      "text": "Baseline step 12: calls send_email(order_id = O-1003, template = refund_issued, to = carol@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1003\",\"template\":\"refund_issued\",\"to\":\"carol@example.com\",\"ver...."
     },
     {
       "row": 12,
-      "text": "Step 13: the model requests differ, and both models answer final_status(done): finished."
+      "text": "Baseline step 13, candidate step 11: the model requests differ, and both models answer final_status(done): finished."
     }
   ],
   "question": "Where does the agent with change M14 first act differently?",

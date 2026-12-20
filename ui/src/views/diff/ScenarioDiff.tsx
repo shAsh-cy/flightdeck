@@ -13,6 +13,15 @@ import { goToStep, initialSelection, selectRow, stepSelection, type Selection } 
 const LANE_HEAD_PX = 48;
 
 /** A row taller than the space left is aligned at its top, so the start of the step shows. */
+/** Whether either side of an alignment row met an injected fault. */
+function rowFaulted(scenario: Scenario, row: number): boolean {
+  const aligned = scenario.alignment[row];
+  if (aligned === undefined) return false;
+  const faults = (steps: Scenario["baseline"]["steps"], i: number | null | undefined) =>
+    i !== null && i !== undefined && (steps.find((step) => step.index === i)?.faults ?? []).length > 0;
+  return faults(scenario.baseline.steps, aligned.base) || faults(scenario.candidate.steps, aligned.cand);
+}
+
 function scrollDelta(box: DOMRect, target: DOMRect): number {
   const tooTall = target.bottom - target.top > box.bottom - box.top - LANE_HEAD_PX - 16;
   if (target.top < box.top + LANE_HEAD_PX || (tooTall && target.top > box.top + LANE_HEAD_PX)) {
@@ -94,7 +103,7 @@ export function ScenarioDiff({ scenario, notice }: { scenario: Scenario; notice:
             <LaneHead lane="Candidate" trajectory={scenario.candidate} />
           </div>
           <ol className="lanes__rows">
-            {visualRows(scenario.alignment).map((visual, i) => <VisualRowView key={i} ctx={ctx} visual={visual} />)}
+            {visualRows(scenario.alignment, (row) => rowFaulted(scenario, row)).map((visual, i) => <VisualRowView key={i} ctx={ctx} visual={visual} />)}
           </ol>
         </div>
         <Narration steps={scenario.narration} current={selection.step} onGo={(step) => { setSelection((s) => goToStep(scenario, step, s)); }} />

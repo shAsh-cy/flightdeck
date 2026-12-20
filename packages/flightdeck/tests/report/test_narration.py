@@ -10,7 +10,7 @@ from flightdeck.contracts.results import FaultMark
 from flightdeck.report.alignment import align
 from flightdeck.report.cassettes import read_cassette
 from flightdeck.report.fault_text import fault_action, model_operators, tool_operators
-from flightdeck.report.narration import arguments_diff, narrate
+from flightdeck.report.narration import arguments_diff, narrate, step_label
 from flightdeck.report.views import trajectory
 from flightdeck_core.types import Channel, FrameKind
 
@@ -59,9 +59,9 @@ def test_duplicate_refund_story(fx) -> None:
         "and absent in the candidate.",
         "Step 4: the fault plan withholds the response to issue_refund after the server committed it "
         "(timeout_after_commit).",
-        "The baseline retries issue_refund with the same idempotency key and the server "
+        "Baseline step 5: retries issue_refund with the same idempotency key and the server "
         "returns the existing refund.",
-        "The candidate retries issue_refund without an idempotency key and the server "
+        "Candidate step 5: retries issue_refund without an idempotency key and the server "
         "records a second refund.",
         "Step 6: the model requests differ, and both models answer final_status(done): all done.",
     ]
@@ -86,11 +86,11 @@ def test_new_key_on_retry_and_faulted_retry(fx) -> None:
     ]
     texts = _texts(fx, base, cand)
     assert (
-        texts[1] == "The baseline retries issue_refund with the same idempotency key and the server "
+        texts[1] == "Baseline step 2: retries issue_refund with the same idempotency key and the server "
         "returns the existing refund."
     )
     assert texts[2] == (
-        "The candidate retries issue_refund with a new idempotency key, and the fault "
+        "Candidate step 2: retries issue_refund with a new idempotency key, and the fault "
         "plan answers the call to "
         "issue_refund with a server error (server_error)."
     )
@@ -117,12 +117,13 @@ def test_rate_limit_storm_is_merged(fx) -> None:
         "candidate the fault plan rate-limits the call to search_products for 2 s (rate_limit)."
     )
     assert texts[2] == (
-        "Steps 4 to 6, 3 times: the candidate retries search_products without waiting "
+        "Candidate steps 3 to 5, 3 times: retries search_products without waiting "
         "the 2 s it was told to, "
         "and the fault plan rate-limits the call to search_products for 2 s (rate_limit)."
     )
     assert texts[3].startswith(
-        "Step 3: the model requests differ; the baseline's model answers final_status(done)"
+        "Baseline step 3, candidate step 6: the model requests differ; "
+        "the baseline's model answers final_status(done)"
     )
 
 
@@ -135,7 +136,7 @@ def test_wait_is_reported_when_the_agent_waited(fx) -> None:
         fx.tool("search_products", q, {"items": [1]}, vt_ms=2000),
     ]
     texts = _texts(fx, base, cand)
-    assert 'The candidate retries search_products after waiting 2 s and gets {"items":[1]}.' in texts
+    assert 'Candidate step 2: retries search_products after waiting 2 s and gets {"items":[1]}.' in texts
 
 
 def test_pagination_stopped_early(fx) -> None:
@@ -152,11 +153,12 @@ def test_pagination_stopped_early(fx) -> None:
     texts = _texts(fx, base, cand, subject="catalog", task="catalog-01")
     assert texts[0] == "Step 1 matches: the same request got the same response."
     assert texts[1] == (
-        "The baseline requests the next page of search_products (cursor = c2, query = lamp) and gets "
+        "Baseline step 2: requests the next page of search_products (cursor = c2, query = lamp) and gets "
         '{"items":[2],"next_cursor":null}.'
     )
     assert texts[2] == (
-        "Step 3: the model requests differ; the baseline's model answers final_status(done): all done; "
+        "Baseline step 3, candidate step 2: the model requests differ; the baseline's model answers "
+        "final_status(done): all done; "
         "the candidate's model answers final_status(done): cheapest is 1."
     )
 
@@ -198,11 +200,12 @@ def test_unpaired_steps_on_each_side(fx) -> None:
         fx.model("z", status=504, faults=timeout),
     ]
     texts = _texts(fx, base, cand)
-    assert "The baseline sends the notification notifications/progress." in texts
-    assert "The candidate sends ping and gets {}." in texts
-    assert 'The candidate calls send_email(order_id = A-1) and gets {"email_id":"E-1"}.' in texts
+    assert "Baseline step 1: sends the notification notifications/progress." in texts
+    assert "Candidate step 1: sends ping and gets {}." in texts
+    assert 'Candidate step 2: calls send_email(order_id = A-1) and gets {"email_id":"E-1"}.' in texts
     assert (
-        "Step 2: the model requests differ; the baseline's model answers hello; for the "
+        "Baseline step 2, candidate step 3: the model requests differ; "
+        "the baseline's model answers hello; for the "
         "candidate the fault plan "
         "times out the model request with HTTP 504 (timeout)." in texts
     )
@@ -211,11 +214,11 @@ def test_unpaired_steps_on_each_side(fx) -> None:
 def test_unpaired_model_steps(fx) -> None:
     timeout = (fx.fault("timeout", "sim", Channel.MODEL),)
     texts = _texts(fx, [fx.model("a", content="hi")], [fx.tool("t", {}, {}), fx.tool("u", {}, {})])
-    assert "The baseline asks the model, which answers hi." in texts
+    assert "Baseline step 1: asks the model, which answers hi." in texts
     texts = _texts(fx, [fx.model("a", status=504, faults=timeout)], [fx.tool("t", {}, {})])
     assert (
-        "The baseline asks the model, and the fault plan times out the model request with HTTP 504 (timeout)."
-        in texts
+        "Baseline step 1: asks the model, and the fault plan times out the model request "
+        "with HTTP 504 (timeout)." in texts
     )
 
 
@@ -358,3 +361,12 @@ def test_each_tool_operator_narrates_on_a_shared_step(fx, operator) -> None:
     step = fx.tool("t", {"x": 1}, {"items": []}, faults=(fx.fault(operator, "t"),))
     texts = _texts(fx, [step], [step])
     assert texts == [f"Step 1: the fault plan {fault_action(_mark('tool', operator, {}))}."]
+
+
+def test_step_labels_name_each_side_when_positions_differ() -> None:
+    assert step_label((6, 6), (6, 6)) == "Step 7"
+    assert step_label((0, 0), (5, 5)) == "Steps 1 to 6"
+    assert step_label((6, 7), (6, 7)) == "Baseline step 7, candidate step 8"
+    assert step_label((3, 4), (5, 6)) == "Baseline steps 4 to 6, candidate steps 5 to 7"
+    assert step_label((None, 2), (None, 4)) == "Candidate steps 3 to 5"
+    assert step_label((2, None), (2, None)) == "Baseline step 3"

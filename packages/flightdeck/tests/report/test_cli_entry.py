@@ -201,8 +201,12 @@ def test_gate_sentence_states_each_strategy_and_the_miss_decision() -> None:
         _row("M07", detected=False, hashes=()), strategy=Strategy.FIXED_N, trials=384
     )
     assert gate_sentence("M07", (miss, hit)) == (
-        "Gate decision on M07: pass under fixed-n (384 trials), regression under sequential (10 trials); "
-        "the miss has the decision accept (docs/MUTANTS.md)."
+        "Gate decision on M07: pass under fixed-n (384 trials), regression under sequential (10 trials). "
+        "Where it passed, the miss is accepted as below the gate's resolution (docs/MUTANTS.md)."
+    )
+    assert gate_sentence("M07", (miss,)) == (
+        "The gate did not flag M07 under any strategy: pass under fixed-n (384 trials). "
+        "The miss is accepted as below the gate's resolution (docs/MUTANTS.md)."
     )
     assert gate_sentence("M07", (hit,)) == "Gate decision on M07: regression under sequential (10 trials)."
     assert gate_sentence("M99", (hit,)) == ""

@@ -24,6 +24,13 @@ export function scenarioOf(group: ChangeGroup): string | null {
   return Object.values(group.byStrategy).find((r) => r.scenario != null)?.scenario ?? null;
 }
 
+/** Why a change has no diff to open. */
+export function noScenarioText(group: ChangeGroup): string {
+  const rows = Object.values(group.byStrategy);
+  if (!rows.some((r) => r.decision === "regression")) return "No diff: no strategy flagged it";
+  return "No diff: no recorded pair of trajectories to show (docs/STATUS.md, known issues)";
+}
+
 /** What a decision means for this kind of change, in words, with a tone. */
 export function decisionText(row: MutantRow): { tone: Tone; text: string } {
   if (row.decision === "inconclusive") return { tone: "warn", text: "Inconclusive" };

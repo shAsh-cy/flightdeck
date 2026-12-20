@@ -562,43 +562,43 @@
     },
     {
       "row": 8,
-      "text": "The baseline retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+      "text": "Baseline step 9: retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
     },
     {
       "row": 9,
-      "text": "Step 10: the model requests differ, and both models answer HTTP 429: rate limited."
+      "text": "Baseline step 10, candidate step 9: the model requests differ, and both models answer HTTP 429: rate limited."
     },
     {
       "row": 9,
-      "text": "Step 10: the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 10, candidate step 9: the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     },
     {
       "row": 10,
-      "text": "Step 11: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers final_status(failed): a read timed out."
+      "text": "Baseline step 11, candidate step 10: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers final_status(failed): a read timed out."
     },
     {
       "row": 11,
-      "text": "The baseline calls compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...."
+      "text": "Baseline step 12: calls compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...."
     },
     {
       "row": 12,
-      "text": "The baseline asks the model, which answers get_product(product_id = P-044)."
+      "text": "Baseline step 13: asks the model, which answers get_product(product_id = P-044)."
     },
     {
       "row": 13,
-      "text": "The baseline calls get_product(product_id = P-044) and gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...."
+      "text": "Baseline step 14: calls get_product(product_id = P-044) and gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...."
     },
     {
       "row": 14,
-      "text": "The baseline asks the model, which answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"])."
+      "text": "Baseline step 15: asks the model, which answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"])."
     },
     {
       "row": 15,
-      "text": "The baseline calls save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}."
+      "text": "Baseline step 16: calls save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}."
     },
     {
       "row": 16,
-      "text": "The baseline asks the model, which answers final_status(done): all steps completed."
+      "text": "Baseline step 17: asks the model, which answers final_status(done): all steps completed."
     }
   ],
   "question": "Where does the agent with change M04 first act differently?",

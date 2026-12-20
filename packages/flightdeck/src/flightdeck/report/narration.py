@@ -11,7 +11,8 @@ the step kind, the faults recorded on it and whether the two sides agree:
 - consecutive events with the same wording are merged into one, with the range
   of steps and a count, so a storm of identical retries is one sentence.
 
-Steps are numbered by alignment row, from 1, as the diff view shows them.
+Steps are numbered from 1 within each trajectory, as the diff view's cards are: "Step 7"
+when both sides are at the same position, "Baseline step 7, candidate step 8" when not.
 """
 
 from __future__ import annotations
@@ -34,25 +35,56 @@ MAX_ARGUMENT_DIFFS: Final[int] = 3
 _ABSENT: Final = object()
 
 
+At = tuple[int | None, int | None]
+"""The step index in the baseline and in the candidate; None on the side without the step."""
+
+
 @dataclass(frozen=True, slots=True)
 class Event:
     row: int
+    at: At
     body: str
     style: str
     """"match", "numbered" ("Step 5: ...") or "side" ("The baseline ...")."""
 
 
+def _side_label(side: str, first: int, last: int, *, start: bool) -> str:
+    name = side.capitalize() if start else side
+    if first == last:
+        return f"{name} step {first + 1}"
+    return f"{name} steps {first + 1} to {last + 1}"
+
+
+def step_label(first: At, last: At) -> str:
+    """ "Step 7", "Steps 1 to 6", or each side's own numbers where they differ."""
+    (b1, c1), (b2, c2) = first, last
+    if b1 is not None and b2 is not None and (b1, b2) == (c1, c2):
+        return f"Step {b1 + 1}" if b1 == b2 else f"Steps {b1 + 1} to {b2 + 1}"
+    parts = []
+    if b1 is not None and b2 is not None:
+        parts.append(_side_label(BASELINE, b1, b2, start=True))
+    if c1 is not None and c2 is not None:
+        parts.append(_side_label(CANDIDATE, c1, c2, start=not parts))
+    return ", ".join(parts)
+
+
 def _render(first: Event, last: Event, count: int) -> str:
-    a, b = first.row + 1, last.row + 1
+    label = step_label(first.at, last.at)
+    body = first.body
+    if first.style == "side":
+        # The label names the side already: "Baseline step 5: retries ...".
+        for side in (BASELINE, CANDIDATE):
+            body = body.removeprefix(f"The {side} ")
+    lower = f"{body[0].lower()}{body[1:]}" if body else ""
     if first.style == "match":
         if count == 1:
-            return f"Step {a} matches: the same request got the same response."
-        return f"Steps {a} to {b} match: the same requests got the same responses."
+            return f"{label} matches: the same request got the same response."
+        return f"{label} match: the same requests got the same responses."
     if count > 1:
-        return f"Steps {a} to {b}, {count} times: {first.body[0].lower()}{first.body[1:]}."
+        return f"{label}, {count} times: {lower}."
     if first.style == "numbered":
-        return f"Step {a}: {first.body}."
-    return f"{first.body}."
+        return f"{label}: {first.body}."
+    return f"{label}: {lower}."
 
 
 def merge(events: Sequence[Event]) -> tuple[NarrationStep, ...]:
@@ -74,17 +106,17 @@ def _side_clause(side: str, step: StepFacts, faults: Sequence[FaultMark]) -> str
     return f"the {side} gets {reply(step)}"
 
 
-def _match_events(row: int, base: StepFacts, cand: StepFacts) -> list[Event]:
+def _match_events(row: int, at: At, base: StepFacts, cand: StepFacts) -> list[Event]:
     faults = base.view.faults
     if faults == cand.view.faults and base.response_digest == cand.response_digest:
         if not faults:
-            return [Event(row, "", "match")]
-        return [Event(row, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
+            return [Event(row, at, "", "match")]
+        return [Event(row, at, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
     body = (
         f"both send the same request to {_target(base)}; "
         f"{_side_clause(BASELINE, base, faults)}; {_side_clause(CANDIDATE, cand, cand.view.faults)}"
     )
-    return [Event(row, body, "numbered")]
+    return [Event(row, at, body, "numbered")]
 
 
 def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> str:
@@ -112,6 +144,10 @@ class _Pair:
     bi: int
     ci: int
 
+    @property
+    def at(self) -> At:
+        return (self.bi, self.ci)
+
     def steps(self) -> tuple[StepFacts, StepFacts]:
         return self.base.steps[self.bi], self.cand.steps[self.ci]
 
@@ -125,19 +161,19 @@ class _Pair:
 def _tool_pair(pair: _Pair) -> list[Event]:
     b, c = pair.steps()
     shared, b_own, c_own = pair.own_faults()
-    events = [Event(pair.row, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
+    events = [Event(pair.row, pair.at, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
     retrying = previous_attempt(pair.base, pair.bi) or previous_attempt(pair.cand, pair.ci)
     if retrying:
         return [
             *events,
-            Event(pair.row, tool_sentence(BASELINE, pair.base, pair.bi, b_own), "side"),
-            Event(pair.row, tool_sentence(CANDIDATE, pair.cand, pair.ci, c_own), "side"),
+            Event(pair.row, (pair.bi, None), tool_sentence(BASELINE, pair.base, pair.bi, b_own), "side"),
+            Event(pair.row, (None, pair.ci), tool_sentence(CANDIDATE, pair.cand, pair.ci, c_own), "side"),
         ]
     head = f"both call {b.view.title} with different arguments: {arguments_diff(b.arguments, c.arguments)}"
-    events.insert(0, Event(pair.row, head, "numbered"))
+    events.insert(0, Event(pair.row, pair.at, head, "numbered"))
     if b_own or c_own or (not shared and reply(b) != reply(c)):
         tail = f"{_side_clause(BASELINE, b, b_own)}; {_side_clause(CANDIDATE, c, c_own)}"
-        events.append(Event(pair.row, tail, "numbered"))
+        events.append(Event(pair.row, pair.at, tail, "numbered"))
     return events
 
 
@@ -151,8 +187,8 @@ def _model_pair(pair: _Pair) -> list[Event]:
             "the model requests differ; "
             f"{_model_clause(BASELINE, b, b_own)}; {_model_clause(CANDIDATE, c, c_own)}"
         )
-    faults = [Event(pair.row, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
-    return [Event(pair.row, body, "numbered"), *faults]
+    faults = [Event(pair.row, pair.at, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
+    return [Event(pair.row, pair.at, body, "numbered"), *faults]
 
 
 def _model_clause(side: str, step: StepFacts, faults: Sequence[FaultMark]) -> str:
@@ -168,7 +204,7 @@ def _other_pair(pair: _Pair) -> list[Event]:
         f"both send {b.view.title} with different content; "
         f"{_side_clause(BASELINE, b, b_own)}; {_side_clause(CANDIDATE, c, c_own)}"
     )
-    return [Event(pair.row, body, "numbered")]
+    return [Event(pair.row, pair.at, body, "numbered")]
 
 
 def _pair_events(pair: _Pair) -> list[Event]:
@@ -198,10 +234,10 @@ def _divergent_events(
             events.extend(_pair_events(_Pair(row, base, cand, bi, ci)))
         elif sub.base is not None:
             row, bi = b_rows[sub.base]
-            events.append(Event(row, step_sentence(BASELINE, base, bi), "side"))
+            events.append(Event(row, (bi, None), step_sentence(BASELINE, base, bi), "side"))
         elif sub.cand is not None:
             row, ci = c_rows[sub.cand]
-            events.append(Event(row, step_sentence(CANDIDATE, cand, ci), "side"))
+            events.append(Event(row, (None, ci), step_sentence(CANDIDATE, cand, ci), "side"))
     return events
 
 
@@ -217,7 +253,11 @@ def narrate(base: Trajectory, cand: Trajectory, alignment: Alignment) -> tuple[N
         if matched:
             for row, aligned in rows:
                 assert aligned.base is not None and aligned.cand is not None  # noqa: PT018 - match rows have both
-                events.extend(_match_events(row, base.steps[aligned.base], cand.steps[aligned.cand]))
+                events.extend(
+                    _match_events(
+                        row, (aligned.base, aligned.cand), base.steps[aligned.base], cand.steps[aligned.cand]
+                    )
+                )
         else:
             events.extend(_divergent_events(rows, base, cand))
     return merge(events)

@@ -257,6 +257,15 @@ def _trials(count: int) -> str:
     return "trial" if count == 1 else "trials"
 
 
+_MISS_WORDS: Final[dict[MissDecision, str]] = {
+    MissDecision.ACCEPT: "accepted as below the gate's resolution (docs/MUTANTS.md)",
+    MissDecision.FIX_HARNESS: "to be fixed in the harness (docs/MUTANTS.md)",
+    MissDecision.ADD_COVERAGE: "to be closed by adding recorded coverage (docs/MUTANTS.md)",
+    MissDecision.PENDING: "not yet decided",
+    MissDecision.NONE: "",
+}
+
+
 def gate_sentence(change_id: str, rows: Sequence[MutantRow]) -> str:
     """The gate's decision on ``change_id`` under each strategy, with the trials it took, and
     for a miss its written decision. Empty when the change was not run."""
@@ -267,8 +276,9 @@ def gate_sentence(change_id: str, rows: Sequence[MutantRow]) -> str:
         f"{row.decision.value} under {row.strategy.value} ({row.trials} {_trials(row.trials)})" for row in own
     )
     missed = [row for row in own if row.miss_decision is not MissDecision.NONE]
-    tail = ""
-    if missed:
-        decision = missed[0].miss_decision.value.replace("-", " ")
-        tail = f"; the miss has the decision {decision} (docs/MUTANTS.md)"
-    return f"Gate decision on {change_id}: {parts}{tail}."
+    if not missed:
+        return f"Gate decision on {change_id}: {parts}."
+    why = _MISS_WORDS[missed[0].miss_decision]
+    if len(missed) == len(own):
+        return f"The gate did not flag {change_id} under any strategy: {parts}. The miss is {why}."
+    return f"Gate decision on {change_id}: {parts}. Where it passed, the miss is {why}."

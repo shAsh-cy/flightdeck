@@ -3,7 +3,7 @@ import type { AlignedRow } from "../generated/results";
 /**
  * How alignment rows are laid out. The alignment itself comes precomputed from the
  * scenario file; this only groups rows for display: a run of two or more matches that
- * do not differ can collapse, a match that differs (another response, fault or send
+ * do not differ and met no injected fault can collapse, a match that differs (another response, fault or send
  * time) is shown as a change, and a baseline-only row followed by a candidate-only row
  * share one line.
  */
@@ -16,9 +16,12 @@ function same(row: AlignedRow | undefined): boolean {
   return row?.op === "match" && row.differs !== true;
 }
 
-function matchRunEnd(alignment: readonly AlignedRow[], start: number): number {
+/** Whether an alignment row met an injected fault, which is never folded away. */
+export type Faulted = (row: number) => boolean;
+
+function matchRunEnd(alignment: readonly AlignedRow[], start: number, faulted: Faulted): number {
   let end = start;
-  while (same(alignment[end])) end += 1;
+  while (same(alignment[end]) && !faulted(end)) end += 1;
   return end;
 }
 
@@ -44,12 +47,15 @@ function changesAt(alignment: readonly AlignedRow[], i: number): (VisualRow & { 
   });
 }
 
-export function visualRows(alignment: readonly AlignedRow[]): VisualRow[] {
+export function visualRows(alignment: readonly AlignedRow[], faulted: Faulted = () => false): VisualRow[] {
   const out: VisualRow[] = [];
   let i = 0;
   while (i < alignment.length) {
-    if (same(alignment[i])) {
-      const end = matchRunEnd(alignment, i);
+    if (same(alignment[i]) && faulted(i)) {
+      out.push({ kind: "match", row: i });
+      i += 1;
+    } else if (same(alignment[i])) {
+      const end = matchRunEnd(alignment, i, faulted);
       const rows = Array.from({ length: end - i }, (_, n) => i + n);
       out.push(rows.length > 1 ? { kind: "run", rows } : { kind: "match", row: i });
       i = end;

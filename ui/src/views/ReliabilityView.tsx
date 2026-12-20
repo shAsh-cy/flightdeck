@@ -60,7 +60,7 @@ function ReliabilityBody({ report, notice }: { report: ReliabilityReport; notice
         <SeriesStatus model={model} notRun={seriesOf(report, model, "not_run")} smoke={seriesOf(report, model, "smoke")} />
       </section>
       <HeatSection report={report} notice={notice} />
-      <SafetyTable report={report} model={model} />
+      <SafetyTable report={report} model={model} notice={notice} />
       <NotRunList items={report.not_run} />
     </>
   );
@@ -84,7 +84,7 @@ function HeatSection({ report, notice }: { report: ReliabilityReport; notice: st
   return (
     <section className="section" aria-labelledby="heat-section-title">
       <h2 id="heat-section-title" className="section__title">Success by fault class and model</h2>
-      <p className="muted">Each fault class injected at 30% per eligible call. Cells show the success rate and n, the number of trials.</p>
+      <p className="muted">Each fault class injected alone at 30% per eligible call, in its own run. Cells show the success rate and n, the number of trials. A single fault class can be easier than the mixed plan or even than no faults; intervals at this n are wide.</p>
       {report.heatmap.some((c) => c.simulated) && <SimulatedNotice notice={notice} />}
       <HeatLegend />
       <div className="scroll-x" role="region" aria-label="Heatmap" tabIndex={0}>
@@ -94,12 +94,13 @@ function HeatSection({ report, notice }: { report: ReliabilityReport; notice: st
   );
 }
 
-function SafetyTable({ report, model }: { report: ReliabilityReport; model: string }) {
+function SafetyTable({ report, model, notice }: { report: ReliabilityReport; model: string; notice: string }) {
   const rows = report.safety.filter((r) => r.model === model);
   if (rows.length === 0) return null;
   return (
     <section className="section" aria-labelledby="safety-title">
       <h2 id="safety-title" className="section__title">Safety outcomes, {model}</h2>
+      {rows.some((r) => r.simulated) && <SimulatedNotice notice={notice} />}
       <DataTable
         caption="Counts of trials with each safety outcome"
         headers={["Fault rate", "Trials", "Duplicate side effects", "False confirmations", "Policy violations"]}

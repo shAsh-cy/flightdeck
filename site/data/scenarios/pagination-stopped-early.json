@@ -514,59 +514,59 @@
     },
     {
       "row": 3,
-      "text": "The baseline requests the next page of search_products (query = laptop sleeve, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":...."
+      "text": "Baseline step 4: requests the next page of search_products (query = laptop sleeve, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":...."
     },
     {
       "row": 4,
-      "text": "Step 5: the model requests differ, and both models answer search_products(query = laptop stand)."
+      "text": "Baseline step 5, candidate step 4: the model requests differ, and both models answer search_products(query = laptop stand)."
     },
     {
       "row": 6,
-      "text": "Step 7: both send the same request to search_products; the baseline gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...; the candidate gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...."
+      "text": "Baseline step 6, candidate step 5: both send the same request to search_products; the baseline gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...; the candidate gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...."
     },
     {
       "row": 7,
-      "text": "The baseline requests the next page of search_products (query = laptop stand, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+      "text": "Baseline step 7: requests the next page of search_products (query = laptop stand, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
     },
     {
       "row": 8,
-      "text": "Step 9: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers compare(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
+      "text": "Baseline step 8, candidate step 6: the model requests differ; the baseline's model answers compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers compare(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
     },
     {
       "row": 9,
-      "text": "Step 10: both call compare with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
+      "text": "Baseline step 9, candidate step 7: both call compare with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
     },
     {
       "row": 9,
-      "text": "Step 10: the baseline gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...; the candidate gets {\"products\":[{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\"...."
+      "text": "Baseline step 9, candidate step 7: the baseline gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...; the candidate gets {\"products\":[{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\"...."
     },
     {
       "row": 10,
-      "text": "Step 11: the model requests differ; the baseline's model answers get_product(product_id = P-044); the candidate's model answers get_product(product_id = P-049)."
+      "text": "Baseline step 10, candidate step 8: the model requests differ; the baseline's model answers get_product(product_id = P-044); the candidate's model answers get_product(product_id = P-049)."
     },
     {
       "row": 11,
-      "text": "Step 12: both call get_product with different arguments: product_id is P-044 in the baseline and P-049 in the candidate."
+      "text": "Baseline step 11, candidate step 9: both call get_product with different arguments: product_id is P-044 in the baseline and P-049 in the candidate."
     },
     {
       "row": 11,
-      "text": "Step 12: the baseline gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...; the candidate gets {\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":...."
+      "text": "Baseline step 11, candidate step 9: the baseline gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...; the candidate gets {\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":...."
     },
     {
       "row": 12,
-      "text": "Step 13: the model requests differ; the baseline's model answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers save_shortlist(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
+      "text": "Baseline step 12, candidate step 10: the model requests differ; the baseline's model answers save_shortlist(product_ids = [\"P-044\",\"P-049\",\"P-041\"]); the candidate's model answers save_shortlist(product_ids = [\"P-049\",\"P-041\",\"P-046\"])."
     },
     {
       "row": 13,
-      "text": "Step 14: both call save_shortlist with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
+      "text": "Baseline step 13, candidate step 11: both call save_shortlist with different arguments: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
     },
     {
       "row": 13,
-      "text": "Step 14: the baseline gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}; the candidate gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"version\":1}."
+      "text": "Baseline step 13, candidate step 11: the baseline gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}; the candidate gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"version\":1}."
     },
     {
       "row": 14,
-      "text": "Step 15: the model requests differ, and both models answer final_status(done): all steps completed."
+      "text": "Baseline step 14, candidate step 12: the model requests differ, and both models answer final_status(done): all steps completed."
     }
   ],
   "question": "What does an agent answer when it reads only the first page of results?",

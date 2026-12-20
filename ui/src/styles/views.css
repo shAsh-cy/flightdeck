@@ -746,8 +746,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The controls come first on narrow screens, so labelling never needs a long scroll. */
   .label-panel {
     position: static;
+    order: -1;
   }
 }
 

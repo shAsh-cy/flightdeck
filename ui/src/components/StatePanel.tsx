@@ -67,7 +67,7 @@ export function ErrorPanel({ what, error, retry, regenerate }: ErrorPanelProps) 
       commandLabel="Regenerate"
       action={
         <button type="button" className="button" onClick={retry}>
-          Try again
+          {fetchFailed ? "Try again" : "Load again after regenerating"}
         </button>
       }
     >

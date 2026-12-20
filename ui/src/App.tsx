@@ -34,7 +34,7 @@ function View({ route, meta }: { route: Route; meta: SiteMeta | null }) {
     case "gate":
       return <GateView notice={notice} regenerate={regenerate} />;
     case "label":
-      return <LabelView regenerate={regenerate} />;
+      return <LabelView notice={notice} regenerate={regenerate} />;
     default:
       return (
         <>

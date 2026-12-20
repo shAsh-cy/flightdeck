@@ -290,19 +290,19 @@
     },
     {
       "row": 4,
-      "text": "The baseline calls book(attendee = dana, duration_min = 60, title = Design review, start = 2027-0... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
+      "text": "Baseline step 5: calls book(attendee = dana, duration_min = 60, title = Design review, start = 2027-0... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
     },
     {
       "row": 5,
-      "text": "The baseline asks the model, which answers get_booking(booking_id = B-0010)."
+      "text": "Baseline step 6: asks the model, which answers get_booking(booking_id = B-0010)."
     },
     {
       "row": 6,
-      "text": "The baseline calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
+      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
     },
     {
       "row": 7,
-      "text": "The baseline asks the model, which answers final_status(done): all steps completed."
+      "text": "Baseline step 8: asks the model, which answers final_status(done): all steps completed."
     }
   ],
   "question": "Where does the agent with change M16 first act differently?",

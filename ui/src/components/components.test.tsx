@@ -74,6 +74,7 @@ describe("StatePanel", () => {
     unmount();
     render(<ErrorPanel what="gate" error={new LoadError("invalid", "data/gate.json", "gate.rows: expected a list")} retry={retry} regenerate="make report" />);
     expect(screen.getByRole("alert").textContent).toContain("The gate data is not valid");
+    expect(screen.getByRole("button", { name: "Load again after regenerating" })).toBeDefined();
   });
 });
 

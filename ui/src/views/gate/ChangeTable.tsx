@@ -2,13 +2,13 @@ import type { Strategy } from "../../generated/results";
 import { Badge, toneIcon } from "../../components/Badge";
 import { hrefFor } from "../../lib/routing";
 import { integer, STRATEGY_ORDER, strategyName } from "../../lib/format";
-import { decisionText, missText, scenarioOf, type ChangeGroup } from "./rows";
+import { decisionText, missText, noScenarioText, scenarioOf, type ChangeGroup } from "./rows";
 
 function StrategyCells({ group, strategy }: { group: ChangeGroup; strategy: Strategy }) {
   const row = group.byStrategy[strategy];
   if (row === undefined) {
     return (
-      <td colSpan={3} className="muted">
+      <td colSpan={3} className="muted" data-label={strategyName(strategy)}>
         not run
       </td>
     );
@@ -16,12 +16,12 @@ function StrategyCells({ group, strategy }: { group: ChangeGroup; strategy: Stra
   const decision = decisionText(row);
   return (
     <>
-      <td className="cell-decision">
+      <td className="cell-decision" data-label={`${strategyName(strategy)} decision`}>
         <Badge tone={decision.tone} icon={toneIcon(decision.tone)}>{decision.text}</Badge>
         {!row.prediction_held && <span className="cell-sub">predicted {row.prediction}</span>}
       </td>
-      <td className="num">{integer(row.trials)}</td>
-      <td className="num">{integer(row.tokens)}</td>
+      <td className="num" data-label={`${strategyName(strategy)} trials`}>{integer(row.trials)}</td>
+      <td className="num" data-label={`${strategyName(strategy)} tokens`}>{integer(row.tokens)}</td>
     </>
   );
 }
@@ -48,9 +48,9 @@ function ChangeCell({ group }: { group: ChangeGroup }) {
 function ScenarioCell({ group }: { group: ChangeGroup }) {
   const scenario = scenarioOf(group);
   return (
-    <td className="cell-link">
+    <td className="cell-link" data-label="Scenario">
       {scenario === null ? (
-        <span className="muted">none</span>
+        <span className="muted">{noScenarioText(group)}</span>
       ) : (
         <a href={hrefFor("diff", scenario)} aria-label={`Open diff for ${group.id}`}>
           Open diff
@@ -92,7 +92,7 @@ function SubHeads() {
 export function ChangeTable({ caption, groups }: { caption: string; groups: readonly ChangeGroup[] }) {
   return (
     <div className="table-wrap" role="region" aria-label={caption} tabIndex={0}>
-      <table className="table table--changes">
+      <table className="table table--changes table--stack">
         <caption>{caption}</caption>
         <Head strategies={STRATEGY_ORDER} />
         <tbody>

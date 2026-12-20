@@ -73,7 +73,7 @@ describe("DiffView", () => {
   it("selects and deselects a step by its title", async () => {
     stubFetch();
     renderDiff();
-    const card = await screen.findByRole("article", { name: "Candidate step 10, send_email" });
+    const card = await screen.findByRole("article", { name: "Candidate step 7, send_email" });
     const toggle = within(card).getByRole("button");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -134,7 +134,15 @@ describe("ScenarioDiff", () => {
     Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
   });
 
-  it("numbers cards by alignment row and shows a send time only where the sides differ", () => {
+  it("numbers each card within its own trajectory", () => {
+    const base = fixtures.scenario();
+    const alignment = [...base.alignment.slice(0, 3), { op: "match" as const, base: 3, cand: 4, differs: true }];
+    render(<ScenarioDiff scenario={{ ...base, alignment, first_divergence: 3 }} notice={NOTICE} />);
+    expect(screen.getAllByText("Step 4").length).toBe(1);
+    expect(screen.getAllByText("Step 5").length).toBe(1);
+  });
+
+  it("shows a send time only where the sides differ", () => {
     const base = fixtures.scenario();
     const steps = base.baseline.steps.map((step) => (step.index === 2 ? { ...step, vt_ms: 2500 } : step));
     const alignment = base.alignment.map((row, i) => (i === 2 ? { ...row, differs: true } : row));

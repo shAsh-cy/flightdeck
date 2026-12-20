@@ -1,0 +1,74 @@
+# UI review
+
+Each round, a reviewer who did not write the UI looks at the Playwright screenshots of every view and state, at 1440 by 900, 1366 by 768 and 390 by 844 in both themes, and judges them against the UI requirements: the hero answers its question and is fully visible at 1366 by 768; the diff marks faults and expands the first divergence; each gate row opens its trajectories; every view has designed loading, empty, error and not-run states; both themes are equal; simulated data carries its notice. Findings are filed high, medium or low. Highs and mediums are fixed before the next round, and rounds continue until none remain open.
+
+There are two sets of screenshots in `docs/screenshots/`:
+
+- `<view>-<state>-<size>-<theme>.png` shows every view and state with the test fixtures (`ui/tests/e2e/screenshots.spec.ts`).
+- `real-<view>-<size>-<theme>.png` shows the main views with the site data as shipped (`ui/tests/e2e/real.spec.ts`).
+
+Both are taken by `make screenshots`.
+
+## Round 1
+
+Screenshots at commit a2867c6. Fixture screenshots only were taken before this round; the real-data set was added for it.
+
+There were 27 findings: 6 high, 11 medium and 10 low. The fixture states and the parity between themes were judged sound. Most defects showed only with the real data.
+
+| Id | Severity | Finding | Resolution |
+|---|---|---|---|
+| R1-01 | high | Walkthrough step numbers (alignment rows from 1) did not match the cards (step index from 0) | Cards show the alignment row from 1, as the walkthrough does (bb364f4) |
+| R1-02 | high | The identical-replay scenario showed a failing two-step trajectory | That scenario now requires a passing trajectory (04e26df) |
+| R1-03 | high | Walkthrough text was cut off on the right at every size | The list column is `minmax(0, 1fr)` and the text wraps (bb364f4) |
+| R1-04 | high | Gate tables were unreadable: full working notes in every row, a page 5843 px tall | Notes are folded behind "Reasoning written before the run" (bb364f4); the narrow layout is checked in round 2 |
+| R1-05 | high | Only 4 of 20 gate rows opened a diff | Every detected change gets a scenario from the first pair that drove its decision, and its cassettes are committed (04e26df, abeed97). M11 has none: its driving trials wrote no steps (STATUS, known issues) |
+| R1-06 | high | Collapsed "steps match" groups hid differing responses and faults, so the highlighted first divergence was the wrong row | Matched rows whose response, faults or send time differ are marked `differs`. They never collapse, and the first divergence is the first such row (04e26df, bb364f4) |
+| R1-07 | medium | The schema-drift hero did not say that the gate missed M07 | Each change's scenario states the gate decision per strategy, and the miss decision if there is one (04e26df) |
+| R1-08 | medium | Conclusions were generic ("more than one side effect") | A write counts as committed after any post-commit fault, so the conclusion reads "2 refunds for 1 order" (04e26df) |
+| R1-09 | medium | At 1366 by 768 the first-divergence card was cut off | A selected row taller than the lanes is scrolled to its top (bb364f4). The scenario switcher now offers only the curated scenarios (b09e964) |
+| R1-10 | medium | The rate-limit scenario never showed that the retries did not wait | Cards show the virtual send time wherever the two sides were sent at different times (bb364f4) |
+| R1-11 | medium | "No step in the candidate" appeared beside a step the candidate did take | Runs of baseline-only and candidate-only steps are laid side by side (bb364f4) |
+| R1-12 | medium | Reliability at 390 wide hid chart ends and table columns behind an inner scroll | Checked in round 2 |
+| R1-13 | medium | The "not run" text was broken and pointed to a duration that was never recorded | Reasons read as sentences (bb364f4). The duration says it is not calibrated, and why (9a0afec) |
+| R1-14 | medium | Accepted misses looked like unexplained ones, and a prediction that did not hold was not shown | An accepted miss is amber, an undecided one red, and "predicted ..." appears where the prediction did not hold (bb364f4) |
+| R1-15 | medium | Notes were set in the warning colour on every row and full of internal terms | The miss line is in the text colour, and the notes are folded (bb364f4) |
+| R1-16 | medium | The M01 scenario uses a malformed response, not a timeout after commit | Kept: the Tier 1 run recorded no duplicate refund under a timeout after commit. The question was changed to "lost or garbled", and STATUS records the difference |
+| R1-17 | medium | The labelling view showed the checker's verdict before the owner labels | The verdict is hidden until asked for, per trajectory (bb364f4) |
+| R1-18 | low | "n is stated on every point" was not true of the chart points | Changed to "for every series and cell" (bb364f4) |
+| R1-19 | low | Blank band under a short hero | Open, low |
+| R1-20 | low | The panel heading switched between "Safety outcome" and "Conclusion" | Now "Conclusion" or "Conclusion: safety outcome" (bb364f4) |
+| R1-21 | low | "Fixed n" against "fixed-n" | Changed to "Fixed-n" (bb364f4) |
+| R1-22 | low | 6924 in the evidence strip, 6,924 in the gate table | Open, low |
+| R1-23 | low | The missed overhead target was buried in the detail text | The value states both channels and "target missed" (04e26df) |
+| R1-24 | low | The labelling view had no simulated-model notice | The evidence strip on every view states the notice (bb364f4) |
+| R1-25 | low | At 390 wide the first screen shows only the tabs and the question | Open, low |
+| R1-26 | low | Only the diff view has a stale-data screenshot | Open, low: the banner is shared by every view |
+| R1-27 | low | "Replays for free" was slightly promotional | Retitled "An unchanged agent replays with no model tokens or tool calls" (04e26df) |
+
+## Round 2
+
+Screenshots at commit 968c97b (UI) with the site data of 43a4118. A new reviewer, given no record of round 1, found 21 problems: 4 high, 8 medium and 9 low. Two round 1 fixes were judged wrong or incomplete: R1-01, which numbered cards by alignment row, and R1-12, which was not yet addressed.
+
+| Id | Severity | Finding | Resolution |
+|---|---|---|---|
+| R2-01 | high | Step numbers were alignment rows, so cards and walkthrough named steps that do not exist ("Step 15" for 12 steps) | Cards are numbered within their own trajectory. The walkthrough names each side's step where positions differ ("Baseline step 7, candidate step 8") (2513aa8, d564d6d) |
+| R2-02 | high | Every real diff scrolled sideways at 390 wide: a long scenario tab did not wrap | Scenario tabs wrap (d564d6d) |
+| R2-03 | high | The pass^k chart was cut off at 390 wide | The chart scales to the column, with larger chart text on narrow screens (d564d6d) |
+| R2-04 | high | At 1366 by 768 the first divergence was cut off: a five-line conclusion pushed the lanes down | The conclusion leads with the most concrete reason and counts the other flags, which the badge lists (2513aa8). The switcher holds only the curated scenarios (b09e964) |
+| R2-05 | medium | Steps with injected faults were folded into "N steps match" groups | A matching step that met a fault is never folded (d564d6d) |
+| R2-06 | medium | The schema-drift hero did not say plainly that the gate missed M07 | "The gate did not flag M07 under any strategy: ... The miss is accepted as below the gate's resolution" (2513aa8) |
+| R2-07 | medium | Gate rows without a diff showed a bare "none" | The cell says why: "no strategy flagged it" or "no recorded pair of trajectories to show" (d564d6d) |
+| R2-08 | medium | Tables at 390 wide hid most columns | Tables stack each row as a card with column names below 600 px (d564d6d) |
+| R2-09 | medium | The labelling view had no simulated-model notice | Added under the heading (d564d6d) |
+| R2-10 | medium | Reliability screenshots were older than the data, and "Estimated duration: not calibrated: ..." had two colons | Screenshots retaken; the text reads "Estimated duration: unknown. ..." (2513aa8) |
+| R2-11 | medium | The safety table had no simulated-model notice | Added (d564d6d) |
+| R2-12 | medium | On narrow screens the labelling controls were about 2900 px down | The controls come first on narrow screens (d564d6d) |
+| R2-13 | low | Blank band under a short hero | Open, low (as R1-19) |
+| R2-14 | low | Evidence values are sentences at display size; the headline uses sequential-impact though fixed-n found 11; three-decimal milliseconds | Open, low. The headline names its strategy and the detail gives all three |
+| R2-15 | low | Spaced hyphens in bold text; commands break inside a flag | Open, low |
+| R2-16 | low | "Sent at" appeared twice on a card | Shown once (d564d6d) |
+| R2-17 | low | Decisions made with 0 trials show "Pass" with no explanation | Open, low. docs/MUTANTS.md explains each |
+| R2-18 | low | The invalid-data state offered "Try again", which cannot fix a malformed file | The button reads "Load again after regenerating" (d564d6d) |
+| R2-19 | low | A disabled primary button looked active | Styled as disabled (d564d6d) |
+| R2-20 | low | Heatmap cells at 30% faults can exceed the no-fault pass^1 with no note that they are separate runs | Open, low |
+| R2-21 | low | The evidence notice said "simulated model" twice | Reworded: "Items marked Simulated model are from the simulated model, not a measurement of any LLM." (d564d6d) |

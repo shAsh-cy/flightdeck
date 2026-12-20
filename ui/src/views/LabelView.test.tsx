@@ -8,7 +8,7 @@ import { LabelView } from "./LabelView";
 const FIRST = "3f9a1c07d2e84b6a9c0e5d1f7b2a4c86";
 
 function renderView() {
-  return render(<LabelView regenerate="flightdeck report" />);
+  return render(<LabelView notice="simulated model, not a measurement of any LLM" regenerate="flightdeck report" />);
 }
 
 function stored(): unknown {
@@ -21,6 +21,7 @@ describe("LabelView", () => {
     renderView();
     expect(await screen.findByText("Trajectory 1 of 3. 0 labelled.")).toBeDefined();
     expect(screen.getByText("Refunded 12.50 EUR to order O-1042 as refund R-0001")).toBeDefined();
+    expect(screen.getByText("These trajectories are from the simulated model, not a measurement of any LLM.")).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: /^1 pass$/ }));
     expect(screen.getByRole("button", { name: /^1 pass$/ }).getAttribute("aria-pressed")).toBe("true");
     expect(stored()).toEqual([{ trajectory_id: FIRST, label: "pass", note: "" }]);
