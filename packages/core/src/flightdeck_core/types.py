@@ -132,12 +132,14 @@ class Frame(msgspec.Struct, frozen=True, kw_only=True):
     kind: FrameKind
     body: bytes
     """The raw message bytes. For MCP stdio: one line without its trailing newline.
-    For HTTP: the request or response body."""
+    For MCP Streamable HTTP: the POST body, or the data of the event that carried the
+    response. For the model channel: the request or response body."""
     method: str | None = None
     """JSON-RPC method, or for HTTP requests "<VERB> <path>", for example
     "POST /v1/chat/completions". None for responses."""
     status: int | None = None
-    """HTTP status code on model-channel responses. None elsewhere."""
+    """HTTP status code on responses that came over HTTP (the model channel, and the
+    tool channel over Streamable HTTP). None for stdio and for rendered tool faults."""
     headers: tuple[Header, ...] = ()
     """Allow-listed HTTP headers only (see docs/contracts/interceptor.md). Never
     authorization or cookies: the gateway drops them before a Frame exists."""

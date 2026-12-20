@@ -35,6 +35,15 @@ def test_conformance_framing_fixture_shape(fixture: dict[str, object]) -> None:
     assert set(expected) == {"kind", "method", "id", "era_hint"}
 
 
+@pytest.mark.parametrize("fixture", _lines("sse.jsonl"), ids=lambda f: str(f["name"]))
+def test_conformance_sse_fixture_shape(fixture: dict[str, object]) -> None:
+    assert ("stream_text" in fixture) != ("stream_b64" in fixture)
+    expected = fixture["expected"]
+    assert isinstance(expected, list)
+    for event in expected:
+        assert set(event) == {"event", "data_text"}
+
+
 def test_conformance_fixture_names_are_unique() -> None:
     for path in FIXTURES.glob("*.jsonl"):
         names = [

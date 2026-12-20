@@ -38,6 +38,7 @@ from flightdeck.contracts.ports import (
 )
 from flightdeck.contracts.results import GateReport
 from flightdeck.gateway.server import serve_gateway
+from flightdeck.proxy.http_main import HttpProxyOptions, Listening
 from flightdeck.proxy.main import ProxyOptions
 from flightdeck.report.cassettes import cassette_dirs
 from flightdeck.report.judge import (
@@ -65,6 +66,7 @@ from flightdeck.runner.hosted import HostedTrial, ProcessHost
 from flightdeck.runner.plan import e1_corpus, experiment, grid
 from flightdeck.runner.spec import TrialSpec
 from flightdeck.runner.store import NewRun, RunKind, RunRow
+from flightdeck_core.local_callers import AsgiApp
 
 logger = logging.getLogger(__name__)
 
@@ -645,8 +647,16 @@ def proxy(args: argparse.Namespace) -> ExitCode:
     argv = [str(a) for a in args.server_command]
     if argv[:1] == ["--"]:
         argv = argv[1:]
+    if args.upstream is not None:
+        if argv:
+            raise ConfigError("give either --upstream URL or -- <tool server command>, not both")
+        return _http_proxy(args)
+    if args.port is not None:
+        raise ConfigError("--port applies only with --upstream")
     if not argv:
-        raise ConfigError("usage: flightdeck proxy --hub URL --token T -- <tool server command>")
+        raise ConfigError(
+            "usage: flightdeck proxy --hub URL --token T (-- <tool server command> | --upstream URL)"
+        )
     config_path = _config_path(args)
     options = ProxyOptions(
         command=tuple(argv),
@@ -654,7 +664,36 @@ def proxy(args: argparse.Namespace) -> ExitCode:
         token=str(args.token),
         session_factory=compose.proxy_sessions(config_path),
     )
-    outcome = cast(Callable[[ProxyOptions], object], compose.component("run_proxy"))(options)
+    return _run_proxy_component("run_proxy", options)
+
+
+def _http_proxy(args: argparse.Namespace) -> ExitCode:
+    """Front a Streamable HTTP server: listen on 127.0.0.1 until interrupted."""
+
+    async def until_interrupted(listening: Listening) -> None:
+        payload: dict[str, object] = {"url": listening.url, "upstream": str(args.upstream)}
+        emit(args, payload, f"url: {escape_control(listening.url)}")
+        sys.stdout.flush()
+        await listening.task
+
+    options = HttpProxyOptions(
+        upstream_url=str(args.upstream),
+        hub_url=str(args.hub),
+        token=str(args.token),
+        port=int(args.port) if args.port is not None else 0,
+        session_factory=compose.http_proxy_sessions(_config_path(args)),
+        serve=_serve_loopback,
+        until=until_interrupted,
+    )
+    return _run_proxy_component("run_http_proxy", options)
+
+
+async def _serve_loopback(app: AsgiApp, port: int, /) -> Listening:
+    return await serve_gateway(app, port)
+
+
+def _run_proxy_component(name: str, options: object) -> ExitCode:
+    outcome = cast(Callable[[object], object], compose.component(name))(options)
     if inspect.isawaitable(outcome):
         outcome = asyncio.run(_awaited(outcome))
     return ExitCode(outcome) if isinstance(outcome, int) else ExitCode.OK

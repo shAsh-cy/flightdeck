@@ -13,7 +13,7 @@ import pytest
 from cli_project import Project
 from fakes import SECRET
 
-from flightdeck.cli import compose
+from flightdeck.cli import commands, compose
 from flightdeck.cli.commands import run_boundary
 from flightdeck.cli.doctor import Finding
 from flightdeck.cli.main import main
@@ -24,6 +24,7 @@ from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Decision, ReplayFidelity
 from flightdeck.gate.cli_entry import EXIT_FOR, run_gate
 from flightdeck.gate.cli_entry import GateDeps as GateProtocol
+from flightdeck.proxy.http_main import HttpProxyOptions
 from flightdeck.proxy.main import ProxyOptions
 from flightdeck.report.judge import JudgeEntry, JudgeStatus, judge_file, judge_settings
 from flightdeck.runner.store import RunKind, SqliteRunStore
@@ -381,6 +382,37 @@ def test_proxy_passes_the_server_command(project: Project, capsys: Capture) -> N
     assert (options.command, options.hub_url, options.token) == (("python", "-m", "server"), hub[1], "tok")
     assert main(project.argv("proxy", *hub)) == ExitCode.ERROR
     assert main(project.argv("proxy", "--", "python")) == ExitCode.USAGE
+
+
+def test_proxy_with_an_upstream_fronts_a_streamable_http_server(project: Project, capsys: Capture) -> None:
+    hub = ("--hub", "http://127.0.0.1:1", "--token", "tok")
+    upstream = "http://127.0.0.1:9000/mcp"
+    code, payload = run_json(project, capsys, "proxy", *hub, "--upstream", upstream, "--port", "8123")
+    assert code == ExitCode.OK
+    assert payload == {"url": "http://127.0.0.1:4321", "upstream": upstream}
+    [options] = project.calls.http_proxy
+    assert isinstance(options, HttpProxyOptions)
+    assert (options.upstream_url, options.hub_url, options.token, options.port) == (
+        upstream,
+        hub[1],
+        "tok",
+        8123,
+    )
+    assert main(project.argv("proxy", *hub, "--upstream", upstream)) == ExitCode.OK
+    assert capsys.readouterr().out.strip() == "url: http://127.0.0.1:4321"
+    assert project.calls.http_proxy[-1].port == 0
+    assert main(project.argv("proxy", *hub, "--upstream", upstream, "--", "python")) == ExitCode.ERROR
+    assert main(project.argv("proxy", *hub, "--port", "1", "--", "python")) == ExitCode.ERROR
+    assert project.calls.proxy == []
+
+
+async def test_the_proxy_serves_on_loopback() -> None:
+    async def app(scope: object, receive: object, send: object) -> None:
+        raise AssertionError("no request is sent")
+
+    listening = await commands._serve_loopback(app, 0)
+    assert listening.url.startswith("http://127.0.0.1:")
+    await listening.aclose()
 
 
 def test_missing_components_are_reported_not_crashed(

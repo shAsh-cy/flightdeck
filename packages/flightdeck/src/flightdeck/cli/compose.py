@@ -65,6 +65,7 @@ from flightdeck.gate.settings import GateSettings
 from flightdeck.gate.worker import WorkerSpec
 from flightdeck.gateway import create_gateway_app
 from flightdeck.providers import KeySource, OpenAICompatibleProvider, make_http_client
+from flightdeck.proxy.http_main import HttpSessionFactory
 from flightdeck.proxy.relay import ProxySessionFactory as RelaySessionFactory
 from flightdeck.quota import SqliteQuotaLedger
 from flightdeck.report.cassettes import cassette_dirs, read_manifest
@@ -96,7 +97,7 @@ from flightdeck.runner.ports import (
 )
 from flightdeck.runner.registry import TrialRegistry
 from flightdeck.runner.store import NewRun, RunKind, RunRow, RunState, SqliteRunStore, StoredTrial
-from flightdeck.runner.toolside import ToolSideParts, tool_sessions
+from flightdeck.runner.toolside import ToolSideParts, http_tool_sessions, tool_sessions
 from flightdeck.runner.trial import ManifestInfo, TrialRunner, era_of
 from flightdeck.session import FileDraftSpool, TrajectorySession
 from flightdeck.stats.errors import ZeroCleanSuccessError
@@ -140,6 +141,7 @@ COMPONENTS: Final[Mapping[str, str]] = {
     "provider_upstream": "flightdeck.gateway:ProviderUpstream",
     "simulated_provider": "flightdeck.providers:SimulatedProvider",
     "run_proxy": "flightdeck.proxy:run_proxy",
+    "run_http_proxy": "flightdeck.proxy:run_http_proxy",
     # Statistics, the gate and reports, W8 and W9.
     "run_gate": "flightdeck.gate.cli_entry:run_gate",
     "run_mutants": "flightdeck.gate.cli_entry:run_mutants",
@@ -1167,6 +1169,11 @@ def seeded_fault_stage(
 def proxy_sessions(config_path: Path) -> RelaySessionFactory:
     """The stdio proxy's session factory; the parts are built once the proxy has joined."""
     return tool_sessions(lambda: tool_side_parts(config_path))
+
+
+def http_proxy_sessions(config_path: Path) -> HttpSessionFactory:
+    """The Streamable HTTP proxy's session factory, built like the stdio proxy's."""
+    return http_tool_sessions(lambda: tool_side_parts(config_path))
 
 
 def task_of(tasks: Mapping[str, TaskLike], task_id: str) -> TaskLike:

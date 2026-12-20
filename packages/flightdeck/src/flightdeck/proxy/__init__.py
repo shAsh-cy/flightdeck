@@ -1,6 +1,9 @@
-"""The stdio MCP proxy process: wraps a tool server subprocess and forwards frames byte for byte."""
+"""The MCP proxy process: wraps a stdio tool server subprocess, or fronts a Streamable HTTP
+server, and forwards frames byte for byte."""
 
 from flightdeck.proxy.child import ResourceLimits, child_environment, spawn_tool_server
+from flightdeck.proxy.http_main import HttpProxyOptions, HttpSessionFactory, run_http_proxy
+from flightdeck.proxy.http_upstream import HttpUpstream
 from flightdeck.proxy.hub import HubCoordinator, HubIncidents, HubInfo, fetch_hub_info, hub_client
 from flightdeck.proxy.main import ProxyOptions, run_proxy
 from flightdeck.proxy.relay import (
@@ -22,6 +25,9 @@ from flightdeck.proxy.stdio import StreamTransport, open_stdio
 __all__ = [
     "Handlers",
     "HandlersFactory",
+    "HttpProxyOptions",
+    "HttpSessionFactory",
+    "HttpUpstream",
     "HubContext",
     "HubCoordinator",
     "HubIncidents",
@@ -42,6 +48,7 @@ __all__ = [
     "hub_client",
     "open_stdio",
     "relay_sessions",
+    "run_http_proxy",
     "run_proxy",
     "spawn_tool_server",
 ]

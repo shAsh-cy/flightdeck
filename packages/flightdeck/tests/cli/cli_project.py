@@ -7,6 +7,7 @@ other packages: constructor keywords, factory signatures and return shapes.
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import types
 from collections.abc import Sequence
@@ -62,6 +63,19 @@ class Finding:
     rule: str
 
 
+class StoppedListener:
+    """A listener that is already done serving, as if interrupted at once."""
+
+    url = "http://127.0.0.1:4321"
+
+    def __init__(self) -> None:
+        self.task: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        self.task.set_result(None)
+
+    async def aclose(self) -> None:
+        return None
+
+
 @dataclass
 class Calls:
     """What the fake components were asked to do."""
@@ -70,6 +84,7 @@ class Calls:
     hosted: list[dict[str, object]] = field(default_factory=list)
     ledgers: list[dict[str, object]] = field(default_factory=list)
     proxy: list[object] = field(default_factory=list)
+    http_proxy: list[object] = field(default_factory=list)
     gate: list[object] = field(default_factory=list)
     mutants: list[object] = field(default_factory=list)
     mutants_code: int = 0
@@ -136,6 +151,11 @@ def _modules(  # noqa: C901 - one table of small fakes
         calls.proxy.append(options)
         return 0
 
+    async def run_http_proxy(options: Any) -> int:
+        calls.http_proxy.append(options)
+        await options.until(StoppedListener())
+        return 0
+
     def run_gate(args: object, deps: object) -> int:
         calls.gate.append((args, deps))
         return 0
@@ -198,7 +218,7 @@ def _modules(  # noqa: C901 - one table of small fakes
             "OpenAICompatibleProvider": hosted,
         },
         "flightdeck.quota": {"SqliteQuotaLedger": ledger},
-        "flightdeck.proxy": {"run_proxy": run_proxy},
+        "flightdeck.proxy": {"run_proxy": run_proxy, "run_http_proxy": run_http_proxy},
         "flightdeck.gate.cli_entry": {"run_gate": run_gate, "run_mutants": run_mutants},
         "flightdeck.stats.agreement": {"cohen_kappa": kappa},
         "flightdeck.report.cli_entry": {"run_report": run_report},

@@ -15,8 +15,8 @@ This document is the reference for how it works and why. Decisions with alternat
              +---------------------------------------------------------------+
 ```
 
-- `flightdeck-core` holds what a future interceptor needs and nothing else: frame types, MCP framing for both eras, byte transports, the stage pipeline and the `Interceptor` protocol (`docs/contracts/interceptor.md`).
-- `flightdeck` holds everything else: cassettes, redaction, faults, the trial session, the model gateway, the stdio proxy, providers, the quota ledger, the runner, statistics, the gate, reports and the CLI.
+- `flightdeck-core` holds what a future interceptor needs and nothing else: frame types, MCP framing for both eras, byte transports (stdio, and the server side of Streamable HTTP with its event stream codec and local-callers guard), the reader for streamed chat completions (`chatstream`), the stage pipeline and the `Interceptor` protocol (`docs/contracts/interceptor.md`).
+- `flightdeck` holds everything else: cassettes, redaction, faults, the trial session, the model gateway, the tool proxy (stdio and Streamable HTTP), providers, the quota ledger, the runner, statistics, the gate, reports and the CLI.
 - `flightdeck-subjects` holds what Flightdeck is tested on: three SQLite-backed MCP tool servers, the `loop` agent (and the same agent as LangGraph graphs, `graph`, behind the optional `langgraph` extra; docs/SUBJECTS.md section 2.4), 24 tasks with deterministic checkers, and the simulated model. It never imports Flightdeck; Flightdeck loads it by import string from `flightdeck.toml`.
 
 ### 1.1 Execution modes
@@ -24,7 +24,7 @@ This document is the reference for how it works and why. Decisions with alternat
 The same pipeline and stage classes run in two topologies (ADR 0003).
 
 - **In-process harness.** Used by the runner, the gate and the corpus recorder. One asyncio loop runs the agent coroutine, both pipelines, the simulated model and long-lived tool server instances. The agent receives its dependencies through configuration only: an `httpx` transport bound to the gateway ASGI app and an MCP transport bound to the tool pipeline. Messages still travel as bytes, so framing, redaction, keys and recording are exactly as in production.
-- **Process mode.** What a user runs in front of their own agent: `flightdeck gateway` serves the model API and a hub on 127.0.0.1; the agent's MCP server command is replaced by `flightdeck proxy -- <server command>`, which wraps the tool server subprocess, forwards bytes unchanged and uses the hub for the trajectory's step order, cassette and fault decisions. The e2e harness (`tests/e2e/`) runs this mode with real processes.
+- **Process mode.** What a user runs in front of their own agent: `flightdeck gateway` serves the model API and a hub on 127.0.0.1; the agent's MCP server command is replaced by `flightdeck proxy -- <server command>`, which wraps the tool server subprocess, forwards bytes unchanged and uses the hub for the trajectory's step order, cassette and fault decisions. A server reached by URL is fronted by `flightdeck proxy --upstream <URL>` instead, which listens on 127.0.0.1 for the agent's Streamable HTTP client (section 1.3). The e2e harness (`tests/e2e/`) runs the stdio form with real processes.
 
 ### 1.2 Data flow for one exchange
 
@@ -33,6 +33,15 @@ The same pipeline and stage classes run in two topologies (ADR 0003).
 3. Stages run in slot order. In record mode the cassette forwards and records the response; in replay it answers from the recording or raises a divergence; in replay-then-live it switches to live on the first request that misses and records a branch (a notification never starts one); until then every served tool request is also run on the live tool server and its answer dropped, so the branch continues from the state the prefix left (ADR 0003).
 4. The fault stage asks the seeded schedule whether this (target, ordinal, attempt) gets a fault. Faults that must not reach the dependency (`timeout_before_commit`, `rate_limit`) are returned as `Fail`; faults that need the dependency to run (`timeout_after_commit`, `truncate`, `schema_drift`, ...) transform the response.
 5. The cassette appends a step record with `prev` pointing at the previous record's hash.
+
+### 1.3 Tool-channel transports
+
+The tool pipeline is the same for every transport; only the ends differ (ADR 0016).
+
+- **stdio.** A frame is one line without its newline. `TransportUpstream` matches responses to requests by JSON-RPC id; server messages that answer nothing are written to the agent unchanged.
+- **Streamable HTTP.** A frame is one POST body, or the `data` of the one event in a `text/event-stream` answer that carries the response. Everything HTTP-only (the client's era headers to forward, the session, the stream for server messages) travels beside the frame in an `HttpCall` that the listener enters and the upstream reads, so the `Upstream` protocol and every stage are unchanged. Request frames record `content-type`, `mcp-protocol-version`, `mcp-method` and `mcp-name`; response frames record the upstream's `content-type` and HTTP status, and replay answers in that format with that status. Stateful-era sessions are the proxy's own, issued on `initialize`; the upstream's session id stays inside the proxy, and neither is recorded, so replay needs no upstream. One proxy process is one trajectory, whatever number of sessions a client opens through it. There is no GET event stream (405).
+
+Both listeners in Flightdeck (the gateway and the HTTP proxy) bind 127.0.0.1 and share one guard (`flightdeck_core/local_callers.py`): a Host that is not a loopback name, or any Origin header, is refused with 403.
 
 ## 2. Cassettes
 

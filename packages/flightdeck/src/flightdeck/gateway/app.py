@@ -26,12 +26,10 @@ from typing import Final
 
 import msgspec
 from starlette.applications import Starlette
-from starlette.datastructures import Headers
 from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.routing import Route
-from starlette.types import ASGIApp, Receive, Scope, Send
 
 from flightdeck.contracts.errors import FlightdeckError, InfrastructureError, InputLimitError, ToolServerError
 from flightdeck.gateway.ports import (
@@ -44,6 +42,7 @@ from flightdeck.gateway.ports import (
 )
 from flightdeck.providers.http import error_body, filter_headers
 from flightdeck_core.chatstream import is_event_stream, split_events
+from flightdeck_core.local_callers import LOOPBACK_HOSTS, LocalCallersOnly
 from flightdeck_core.types import Channel, Direction, Era, Frame, FrameKind
 
 __all__ = ["MAX_BODY_BYTES", "MAX_HUB_BODY_BYTES", "create_gateway_app"]
@@ -51,7 +50,7 @@ __all__ = ["MAX_BODY_BYTES", "MAX_HUB_BODY_BYTES", "create_gateway_app"]
 MAX_BODY_BYTES: Final = 8 * 1024 * 1024
 MAX_HUB_BODY_BYTES: Final = 64 * 1024
 CHAT_METHOD: Final = "POST /v1/chat/completions"
-ALLOWED_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "[::1]", "flightdeck.local"})
+ALLOWED_HOSTS: Final = LOOPBACK_HOSTS | {"flightdeck.local"}
 """Host header names the gateway answers. Loopback names, and the name the in-process
 harness uses over ASGI (runner.trial.GATEWAY_ORIGIN). Any other name means a browser
 reached loopback through a rebound DNS name, which is refused."""
@@ -198,33 +197,9 @@ class _Gateway:
         return Response(result, media_type=JSON)
 
 
-def _host_name(header: str) -> str:
-    """The name in a Host header without its port: ``[::1]:80`` -> ``[::1]``."""
-    if header.startswith("["):
-        return header.split("]", 1)[0] + "]"
-    return header.rsplit(":", 1)[0]
-
-
-class _LocalCallersOnly:
-    """Refuses requests a web page could send to loopback: a Host header that is not a
-    loopback name (DNS rebinding), or any Origin header (agents, the SDK and the proxy
-    send none; a browser sends one with every cross-origin POST)."""
-
-    __slots__ = ("_app",)
-
-    def __init__(self, app: ASGIApp) -> None:
-        self._app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http":
-            headers = Headers(scope=scope)
-            if _host_name(headers.get("host", "")) not in ALLOWED_HOSTS or "origin" in headers:
-                refused = _error(
-                    403, "requests from web pages are refused", "invalid_request_error", "forbidden"
-                )
-                await refused(scope, receive, send)
-                return
-        await self._app(scope, receive, send)
+def _refusal() -> Response:
+    """What the local-callers guard answers a request a web page could have sent."""
+    return _error(403, "requests from web pages are refused", "invalid_request_error", "forbidden")
 
 
 def create_gateway_app(registry: SessionRegistry) -> Starlette:
@@ -232,7 +207,7 @@ def create_gateway_app(registry: SessionRegistry) -> Starlette:
     in an httpx.ASGITransport for the in-process harness."""
     gateway = _Gateway(registry)
     return Starlette(
-        middleware=[Middleware(_LocalCallersOnly)],
+        middleware=[Middleware(LocalCallersOnly, allowed_hosts=ALLOWED_HOSTS, refusal=_refusal())],
         routes=[
             Route("/t/{token}/v1/chat/completions", gateway.chat_completions, methods=["POST"]),
             Route("/t/{token}/v1/models", gateway.models, methods=["GET"]),

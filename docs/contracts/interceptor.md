@@ -13,9 +13,9 @@ A frame is one message on one channel.
 | `channel` | `"model"` or `"tool"` | Model API (OpenAI-compatible HTTP) or tool server (MCP). |
 | `direction` | `"to_upstream"` or `"to_client"` | Agent to dependency, or back. |
 | `kind` | `"request"`, `"response"`, `"notification"`, `"unknown"` | From framing alone. |
-| `body` | bytes | Exactly the bytes on the wire. For MCP stdio: one line without its trailing `\n`. For HTTP: the body. |
+| `body` | bytes | Exactly the bytes on the wire. For MCP stdio: one line without its trailing `\n`. For MCP Streamable HTTP: the POST body, or the `data` of the event that carries the response in a `text/event-stream` answer (section 1.1). For the model channel: the HTTP body. |
 | `method` | string or null | JSON-RPC `method`, or `"<VERB> <path>"` for HTTP requests. |
-| `status` | integer or null | HTTP status of model-channel responses. |
+| `status` | integer or null | HTTP status of responses that came over HTTP: model-channel responses, and tool-channel responses over Streamable HTTP. Null for stdio and for rendered tool faults. |
 | `headers` | list of `[name, value]` | Lower-case names, allow-listed: `content-type`, `retry-after`, `mcp-protocol-version`, `mcp-method`, `mcp-name`, `mcp-session-id`. Never `authorization`, cookies or API key headers. |
 | `faults` | list of injected faults | Faults applied to produce this frame. Empty for frames nobody modified. |
 
@@ -29,6 +29,8 @@ stdio: messages are UTF-8 JSON, one per line, separated by `\n`. A line is class
 - has `id` and `result` or `error`: `response`
 - a JSON array (a batch, removed in 2025-06-18 and later): `unknown`
 - anything else, including invalid JSON and invalid UTF-8: `unknown`
+
+Streamable HTTP: one message per POST body, classified by the same rules. A server may answer a request with `application/json` (the body is the response) or with a `text/event-stream`; the events are read by the rules in section 4.3, and the event of type `message` whose data is the response to this request (same id) ends the answer. Earlier events are server messages for the client, not part of the response frame. The session id (`mcp-session-id`) is never put in a frame's headers: it differs on every run.
 
 Unknown frames are forwarded unchanged and recorded. A frame that is not modified is forwarded as the same bytes (invariant I10): implementations must never decode and re-encode a frame they do not modify.
 
@@ -134,3 +136,12 @@ The client sees the same bytes in record and in replay, because replay can only 
 The fixture redactor replaces the bytes `sk-test-secret` with `<redacted:fixture>` wherever they occur and returns the same frame object when they do not.
 
 The runner in each implementation builds scripted stages from this description, runs the pipeline and compares every expected field.
+
+### 4.3 `sse.jsonl`
+
+```
+{"name": str, "stream_text"|"stream_b64": str,
+ "expected": [{"event": str, "data_text": str}]}
+```
+
+`expected` lists, in order, the events a decoder dispatches for the whole stream, each with its type (`message` when no `event` field was given) and its data. The rules are the WHATWG event stream rules: lines end with CRLF, LF or CR; a leading UTF-8 byte order mark is dropped; a line starting with `:` is a comment; a field without `:` has an empty value; one space after the `:` is removed; `data` values are joined with LF; a blank line dispatches the event when at least one `data` field was seen; an event not ended by a blank line at the end of the stream is discarded; `retry` and unknown fields are ignored. The data is kept as bytes, never decoded. The runner feeds each stream whole, in 3-byte chunks and byte by byte.

@@ -34,6 +34,7 @@ from flightdeck.contracts.ports import (
     StepDraft,
     TrajectoryReader,
 )
+from flightdeck.proxy.http_main import HttpSessionFactory
 from flightdeck.proxy.relay import DRAIN_TIMEOUT_S, HubContext, ServerTransport
 from flightdeck.proxy.relay import ProxySession as RelayProxySession
 from flightdeck.proxy.relay import ProxySessionFactory as RelaySessionFactory
@@ -53,6 +54,7 @@ from flightdeck.runner.trial import ChannelExchanger, replayed_time, session_bui
 from flightdeck_core.types import (
     Channel,
     Context,
+    ContextFactory,
     Decision,
     Era,
     Exchanger,
@@ -65,7 +67,17 @@ from flightdeck_core.types import (
     Upstream,
 )
 
-__all__ = ["SpoolWriter", "TappedReplay", "ToolSideParts", "ToolSideSession", "tool_sessions"]
+__all__ = [
+    "ReportingExchanger",
+    "SpoolWriter",
+    "TappedReplay",
+    "ToolSideParts",
+    "ToolSideSession",
+    "http_tool_sessions",
+    "report_failure",
+    "tool_pipeline",
+    "tool_sessions",
+]
 
 _log = logging.getLogger(__name__)
 
@@ -135,6 +147,50 @@ class TappedReplay:
         return await self._inner.on_response(ctx, request, response)
 
 
+def tool_pipeline(parts: ToolSideParts, info: HubInfo, upstream: Upstream) -> Exchanger:
+    """The joined trajectory's tool pipeline: policy, cassette and faults, ending in
+    ``upstream`` when recording and in the cassette's replay upstream when replaying."""
+    clock = VirtualClock()
+    plan = parts.plans.load(_plan_id(info))
+    if plan.plan_hash != info.plan_hash:
+        raise ConfigError(f"fault plan {_plan_id(info)!r} here differs from the gateway's")
+    schedule = parts.schedule(
+        plan.plan, plan.plan_hash, seed=info.seed, subject=info.subject, task=info.task, trial=info.trial
+    )
+    faults = parts.fault_stage(schedule, clock, Channel.TOOL, frozenset(info.eligible))
+    writer = SpoolWriter(parts.spool(Path(info.spool_path)))
+    forward = upstream
+    if info.mode is Mode.RECORD:
+        cassette = parts.cassette_stage(Mode.RECORD, writer, None)
+    elif info.mode is Mode.REPLAY:
+        reader = parts.reader_at(Path(info.cassette_dir))
+        replay = parts.cassette_stage(Mode.REPLAY, None, reader, on_served=replayed_time(clock))
+        cassette, forward = TappedReplay(replay, writer), parts.replay_upstream()
+    else:
+        raise ConfigError(f"process mode records or replays, not {info.mode.value!r}")
+    stages = (("policy", parts.noop_policy), ("cassette", cassette), ("faults", faults))
+    return parts.pipeline(stages, parts.redactor, forward, parts.tool_renderer(clock))
+
+
+def _trajectory_link(parts: ToolSideParts, hub: HubContext, upstream: Upstream) -> ChannelExchanger:
+    info = hub.info
+    exchanger = tool_pipeline(parts, info, upstream)
+    session = parts.session(info.run_id, info.task, info.trial, hub.coordinator, {Channel.TOOL: exchanger})
+    return ChannelExchanger(session, Channel.TOOL, parts.era_of_task(info.task))
+
+
+async def report_failure(hub: HubContext, failure: BaseException) -> None:
+    """Tell the gateway about an infrastructure failure, unless it is a divergence: the
+    gateway finds those itself when it compares the replayed steps with the recording."""
+    leaf = _leaf(failure)
+    if isinstance(leaf, ReplayDivergenceError) or hub.incidents is None:
+        return
+    message = f"tool server: {describe(leaf)}"
+    _log.error("tool channel failed: %s", message)
+    with contextlib.suppress(FlightdeckError):
+        await hub.incidents.report(message)
+
+
 class ToolSideSession:
     """Implements flightdeck.proxy.relay.ProxySession with the tool pipeline."""
 
@@ -145,53 +201,34 @@ class ToolSideSession:
         self._hub = hub
 
     async def run(self, client: Transport, server: ServerTransport) -> None:
-        parts, info = self._parts, self._hub.info
-        upstream = parts.transport_upstream(server, client)
-        exchanger = self._pipeline(info, upstream)
-        session = parts.session(
-            info.run_id, info.task, info.trial, self._hub.coordinator, {Channel.TOOL: exchanger}
-        )
-        link = ChannelExchanger(session, Channel.TOOL, parts.era_of_task(info.task))
+        upstream = self._parts.transport_upstream(server, client)
+        link = _trajectory_link(self._parts, self._hub, upstream)
         agent = _HangUpWatch(client)
-        loop = parts.proxy(agent, link, session_builds_contexts)
+        loop = self._parts.proxy(agent, link, session_builds_contexts)
         try:
             await _pump(loop, agent.hung_up, upstream, server)
         except* Exception as failures:
-            await self._report(failures.exceptions[0])
+            await report_failure(self._hub, failures.exceptions[0])
             raise
 
-    def _pipeline(self, info: HubInfo, upstream: PumpedUpstream) -> Exchanger:
-        parts, clock = self._parts, VirtualClock()
-        plan = parts.plans.load(_plan_id(info))
-        if plan.plan_hash != info.plan_hash:
-            raise ConfigError(f"fault plan {_plan_id(info)!r} here differs from the gateway's")
-        schedule = parts.schedule(
-            plan.plan, plan.plan_hash, seed=info.seed, subject=info.subject, task=info.task, trial=info.trial
-        )
-        faults = parts.fault_stage(schedule, clock, Channel.TOOL, frozenset(info.eligible))
-        writer = SpoolWriter(parts.spool(Path(info.spool_path)))
-        forward: Upstream = upstream
-        if info.mode is Mode.RECORD:
-            cassette = parts.cassette_stage(Mode.RECORD, writer, None)
-        elif info.mode is Mode.REPLAY:
-            reader = parts.reader_at(Path(info.cassette_dir))
-            replay = parts.cassette_stage(Mode.REPLAY, None, reader, on_served=replayed_time(clock))
-            cassette, forward = TappedReplay(replay, writer), parts.replay_upstream()
-        else:
-            raise ConfigError(f"process mode records or replays, not {info.mode.value!r}")
-        stages = (("policy", parts.noop_policy), ("cassette", cassette), ("faults", faults))
-        return parts.pipeline(stages, parts.redactor, forward, parts.tool_renderer(clock))
 
-    async def _report(self, failure: BaseException) -> None:
-        """Tell the gateway, unless it is a divergence: the gateway finds those itself
-        when it compares the replayed steps with the recording."""
-        leaf = _leaf(failure)
-        if isinstance(leaf, ReplayDivergenceError) or self._hub.incidents is None:
-            return
-        message = f"tool server: {describe(leaf)}"
-        _log.error("tool channel failed: %s", message)
-        with contextlib.suppress(FlightdeckError):
-            await self._hub.incidents.report(message)
+class ReportingExchanger:
+    """The HTTP proxy's view of the trajectory: every exchange through the session, and
+    infrastructure failures reported to the gateway before they reach the listener,
+    which answers the client with an error and keeps serving."""
+
+    __slots__ = ("_hub", "_link")
+
+    def __init__(self, link: Exchanger, hub: HubContext) -> None:
+        self._link = link
+        self._hub = hub
+
+    async def exchange(self, request: Frame, context_for: ContextFactory) -> Frame | None:
+        try:
+            return await self._link.exchange(request, context_for)
+        except Exception as failure:
+            await report_failure(self._hub, failure)
+            raise
 
 
 def _plan_id(info: HubInfo) -> str:
@@ -259,6 +296,16 @@ async def _run_until_abandoned(pumping: asyncio.Task[None], hung_up: asyncio.Eve
             await asyncio.gather(pumping, return_exceptions=True)
     if not pumping.cancelled():
         pumping.result()
+
+
+def http_tool_sessions(parts: Callable[[], ToolSideParts]) -> HttpSessionFactory:
+    """The Streamable HTTP proxy's session factory. ``parts`` is called once, when the
+    proxy has joined the trajectory."""
+
+    def factory(hub: HubContext, upstream: Upstream, /) -> Exchanger:
+        return ReportingExchanger(_trajectory_link(parts(), hub, upstream), hub)
+
+    return factory
 
 
 def tool_sessions(parts: Callable[[], ToolSideParts]) -> RelaySessionFactory:

@@ -131,6 +131,12 @@ def proxy(parser: argparse.ArgumentParser) -> None:
         "--hub", required=True, help="gateway URL on 127.0.0.1, for example http://127.0.0.1:8765"
     )
     parser.add_argument("--token", required=True, help="trajectory token issued by the gateway")
+    parser.add_argument(
+        "--upstream", help="URL of a Streamable HTTP MCP server to front, in place of a server command"
+    )
+    parser.add_argument(
+        "--port", type=int, help="with --upstream: port on 127.0.0.1 to listen on (default: a free port)"
+    )
     parser.add_argument("server_command", nargs=argparse.REMAINDER, help="-- <tool server command>")
 
 

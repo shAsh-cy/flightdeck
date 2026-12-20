@@ -22,6 +22,7 @@ import pytest
 
 from flightdeck_core.framing import classify
 from flightdeck_core.pipeline import Pipeline
+from flightdeck_core.sse import SseDecoder
 from flightdeck_core.types import FORWARD, Channel, Decision, Direction, Fail, InjectedFault, Respond
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
@@ -50,6 +51,24 @@ def test_conformance_framing(fixture: dict[str, Any]) -> None:
 def test_conformance_fixture_counts() -> None:
     assert len(_lines("framing.jsonl")) >= 18
     assert len(_lines("pipeline.jsonl")) >= 12
+    assert len(_lines("sse.jsonl")) >= 12
+
+
+def _stream_bytes(fixture: dict[str, Any]) -> bytes:
+    if "stream_b64" in fixture:
+        return base64.b64decode(fixture["stream_b64"])
+    return str(fixture["stream_text"]).encode()
+
+
+@pytest.mark.parametrize("fixture", _lines("sse.jsonl"), ids=lambda f: str(f["name"]))
+@pytest.mark.parametrize("chunk", [1, 3, 1 << 20], ids=["bytewise", "small", "whole"])
+def test_conformance_sse(fixture: dict[str, Any], chunk: int) -> None:
+    stream = _stream_bytes(fixture)
+    decoder = SseDecoder(1 << 20)
+    events = [event for i in range(0, len(stream), chunk) for event in decoder.feed(stream[i : i + chunk])]
+    events += decoder.finish()
+    expected = [(item["event"], str(item["data_text"]).encode()) for item in fixture["expected"]]
+    assert [(event.event, event.data) for event in events] == expected
 
 
 def _decision(spec: Any, kit: SimpleNamespace) -> Decision:

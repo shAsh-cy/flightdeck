@@ -33,7 +33,7 @@ SUBCOMMANDS: Final[dict[str, tuple[str, Handler]]] = {
     "fork": ("replay a trajectory prefix and run the suffix live with a fault", commands.fork),
     "ui": ("serve ui/dist and site/data read-only on 127.0.0.1", commands.ui),
     "gateway": ("run the model gateway and hub on 127.0.0.1", commands.gateway),
-    "proxy": ("stdio MCP proxy that wraps a tool server command", commands.proxy),
+    "proxy": ("MCP proxy: wraps a stdio tool server or fronts a Streamable HTTP one", commands.proxy),
 }
 
 
