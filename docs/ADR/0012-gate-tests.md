@@ -1,6 +1,6 @@
 # ADR 0012: Statistical tests of the gate
 
-Status: accepted, 2026-12-19. Amended 2026-12-19: second test (no regression), q1 sized at the worst-case baseline rate, Clopper-Pearson rule for fixed-n. Amended again 2026-12-19: seeded sampling order, one full round of strata before a pass, and Ville bounds A = log(1 / alpha) and B = log(beta) for the discordant-pair test.
+Status: accepted, 2026-12-19. Amended 2026-12-19: second test (no regression), q1 sized at the worst-case baseline rate, Clopper-Pearson rule for fixed-n. Amended again 2026-12-19: seeded sampling order, one full round of strata before a pass, and Ville bounds A = log(1 / alpha) and B = log(beta) for the discordant-pair test. Amended 2026-12-20: errored trials and an exclusion bound; q1 = (1 + delta) / 2 for any mix of task-level changes (addenda below).
 
 ## Context
 
@@ -28,7 +28,7 @@ q(p) depends on the baseline rate. The first version sized H1 at a reference rat
 
     q1 = (1 + delta)^2 / ((1 + delta)^2 + (1 - delta)^2)
 
-which is 9/13 = 0.692 at delta = 0.2 (`worst_case_q1`). Every baseline rate then gives q >= q1 for a drop of delta under independence, and positive within-pair correlation raises q further (0.869 at p = 0.5 and 0.7 with rho = 0.5). With q1 = 9/13, A = log 20 and B = log 0.2: ten regressions in a row reject, and four improvements in a row reach the no-regression bound. `GateConfig.reference_success` no longer affects the test.
+which is 9/13 = 0.692 at delta = 0.2 (`worst_case_q1`). Every baseline rate then gives q >= q1 for a drop of delta under independence, and positive within-pair correlation raises q further (0.869 at p = 0.5 and 0.7 with rho = 0.5). With q1 = 9/13, A = log 20 and B = log 0.2: ten regressions in a row reject, and four improvements in a row reach the no-regression bound. `GateConfig.reference_success` no longer affects the test. Superseded on 2026-12-20: 9/13 holds only for an even drop with independent outcomes, and q1 is now (1 + delta) / 2 (addendum below).
 
 ### The no-regression test
 
@@ -112,51 +112,80 @@ Two defects let a candidate that crashes pass.
 
 The bound can only turn passes into inconclusive results, so it cannot raise the false alarm rate, and it lowers the false pass rate. 10% keeps a pass meaningful for the population the counted pairs sample: with at most one key in ten excluded, the candidate's failure to run cannot hide a drop larger than the excluded share. With the simulated model an unchanged agent has no errored trials, so the bound costs nothing there.
 
+### Addendum, 2026-12-20: q1 for any mix of task-level changes
+
+An independent review found that q1 = 9/13 is the smallest q only for a drop spread evenly over tasks with independent outcomes. The gate samples tasks at random, so a candidate that changes tasks unevenly gives pairs whose regression and improvement probabilities, r and i, are averages over tasks, and q = r / (r + i) of the average can fall below 9/13 although the average drop r - i is min_effect. With half the tasks rising from 0.2 to 0.8 and half falling from 1.0 to 0.0 (average drop 0.2), q = 0.62 and the gate passed 0.42 of runs, about twice beta. Negative within-pair correlation lowers q too (0.657 at p = 0.5, delta = 0.2, rho = -0.3, pass rate 0.21).
+
+The fix sizes H1 at the bound that holds for every such case. Since q = 1/2 + (r - i) / (2 (r + i)) and r + i <= 1, an average drop of at least delta gives q >= (1 + delta) / 2, whatever the baseline rates, the correlation and how the drop is spread. So q1 = (1 + delta) / 2 = 0.6 at delta = 0.2 (`worst_case_q1`). The bounds are unchanged: A = log 20 and B = log 0.2. Seventeen regressions in a row now reject (log 20 / log 1.2 = 16.4) and eight improvements in a row reach the no-regression bound (log 0.2 / log 0.8 = 7.2).
+
+The price is cost, not error. Regressions of 0.2 take about 90 to 115 trials on average instead of 50 to 70, and an unchanged agent that does not replay clean takes 49 to 140 trials to pass instead of 49 to 84, with up to 0.16 of such runs inconclusive at the budget instead of at most 0.009. Impact selection is unaffected: an unchanged agent that replays clean still passes at no cost.
+
+E3 now also covers rho = -0.3 and four mixtures of tasks (`MIXTURES` in `stats/validate.py`): three with an average drop of 0.2 that the old q1 failed, and one with an average drop of 0 made of a rise and a fall of 0.2. The tables below are from the run with the new q1.
+
+What a pass bounds, stated exactly:
+
+- Each route alone is bounded by Ville's inequality: the discordant route by beta when q >= q1, which now holds for every average drop of at least min_effect; the no-regression route by beta when the regression-pair rate is at least min_effect, which holds for the same cases since r >= r - i. Together they bound a false pass by 2 beta = 0.40, not by beta. E3 measures the combined rate in every cell and mixture and finds at most 0.074.
+- The bounds assume the next pair is drawn independently of the past. The gate draws without replacement within a round, so the conditional rate of the next pair moves as a round empties; the stated rates are exact for random draws with replacement and measured, not proved, for the gate's order.
+
+The zero-tolerance safety rule (above) fires on any candidate-only duplicate side effect or false confirmation. It is paired, so baseline noise on the same key cannot fire it, but if such events happen at random with rate e in both agents, an unchanged candidate fires it on a pair with probability e (1 - e). With the simulated model these events are deterministic given the fault schedule; with a real model a false alarm from this rule is possible and is not included in alpha. The gate reports the driving trajectories so a reviewer can tell.
+
 ## Monte Carlo validation (E3)
 
-`python -m flightdeck.stats.validate --out results/stats-validation.json` simulates 100,000 gate runs per cell. It uses the gate's parameters: alpha 0.05, beta 0.20, min_effect 0.20 (so q1 = 9/13), a budget of 400 candidate trials and seed 20261219. Passes are deferred until `min_pairs_before_pass` = 48 pairs, one round of the default corpus's strata. The pairs are exchangeable in the simulation, so only the count matters. Paired outcomes with margins p and p - delta and correlation rho come from their exact joint distribution. The full grid regenerates byte for byte with any number of workers. On a machine shared with other jobs (load average about 24 on 6 cores) it took 31 seconds.
+`python -m flightdeck.stats.validate --out results/stats-validation.json` simulates 100,000 gate runs per cell. It uses the gate's parameters: alpha 0.05, beta 0.20, min_effect 0.20 (so q1 = 0.6), a budget of 400 candidate trials and seed 20261219. Passes are deferred until `min_pairs_before_pass` = 48 pairs, one round of the default corpus's strata. The pairs are exchangeable in the simulation, so only the count matters. Paired outcomes with margins p and p - delta and correlation rho come from their exact joint distribution; a mixture's pairs come from the average of its strata's joint distributions. The full grid regenerates byte for byte with any number of workers. On a machine shared with other jobs (load average about 20 on 6 cores) it took 155 seconds with 4 workers.
 
-The verdict rule is printed with the result and stored in `verdict_rule`. The run fails if any delta = 0 cell has a rejection rate above alpha by more than its Monte Carlo 95% half-width (the pre-registered rule). It also fails if any cell with delta >= min_effect has a pass rate above beta by more than its half-width (the amendment of 2026-12-19). Half-widths are at most 0.0012 for rejection rates in delta = 0 cells and 0.0017 for pass rates in delta >= 0.2 cells. Values below are from `results/stats-validation.json`. "Mean trials" covers every run, with inconclusive runs counted at the budget. "Mean trials to pass" covers runs that passed.
+The verdict rule is printed with the result and stored in `verdict_rule`. The run fails if any delta = 0 cell has a rejection rate above alpha by more than its Monte Carlo 95% half-width (the pre-registered rule). It also fails if any cell with delta >= min_effect has a pass rate above beta by more than its half-width (the amendment of 2026-12-19). Mixtures follow the same rule with their average drop. Values below are from `results/stats-validation.json`. "Mean trials" covers every run, with inconclusive runs counted at the budget. "Mean trials to pass" covers runs that passed.
 
-| p | delta | rho | discordance | rejection rate | pass rate | mean trials | mean trials to pass | inconclusive |
-|---|---|---|---|---|---|---|---|---|
-| 0.5 | 0 | 0 | 0.500 | 0.0376 | 0.9624 | 62.6 | 62.2 | 0.0001 |
-| 0.5 | 0 | 0.5 | 0.250 | 0.0329 | 0.9620 | 86.9 | 83.9 | 0.0051 |
-| 0.5 | 0.1 | 0 | 0.500 | 0.4116 | 0.5859 | 90.7 | 84.7 | 0.0025 |
-| 0.5 | 0.1 | 0.5 | 0.255 | 0.8161 | 0.1749 | 118.5 | 79.0 | 0.0090 |
-| 0.5 | 0.2 | 0 | 0.500 | 0.9216 | 0.0784 | 67.3 | 68.7 | 0.0000 |
-| 0.5 | 0.2 | 0.5 | 0.271 | 0.9905 | 0.0095 | 53.0 | 53.0 | 0.0000 |
-| 0.5 | 0.3 | 0 | 0.500 | 0.9981 | 0.0019 | 38.8 | 54.9 | 0.0000 |
-| 0.5 | 0.3 | 0.5 | 0.300 | 0.9994 | 0.0006 | 33.3 | 52.0 | 0.0000 |
-| 0.7 | 0 | 0 | 0.420 | 0.0368 | 0.9629 | 68.4 | 67.8 | 0.0003 |
-| 0.7 | 0 | 0.5 | 0.210 | 0.0270 | 0.9663 | 82.1 | 78.5 | 0.0067 |
-| 0.7 | 0.1 | 0 | 0.460 | 0.4671 | 0.5289 | 97.2 | 88.9 | 0.0040 |
-| 0.7 | 0.1 | 0.5 | 0.236 | 0.8103 | 0.1835 | 112.7 | 70.5 | 0.0062 |
-| 0.7 | 0.2 | 0 | 0.500 | 0.9201 | 0.0799 | 67.3 | 68.9 | 0.0000 |
-| 0.7 | 0.2 | 0.5 | 0.271 | 0.9903 | 0.0097 | 53.2 | 52.6 | 0.0000 |
-| 0.7 | 0.3 | 0 | 0.540 | 0.9957 | 0.0043 | 40.2 | 55.4 | 0.0000 |
-| 0.7 | 0.3 | 0.5 | 0.316 | 0.9997 | 0.0003 | 33.4 | 50.8 | 0.0000 |
-| 0.9 | 0 | 0 | 0.180 | 0.0185 | 0.9784 | 70.6 | 68.4 | 0.0031 |
-| 0.9 | 0 | 0.5 | 0.090 | 0.0008 | 0.9992 | 49.2 | 49.1 | 0.0000 |
-| 0.9 | 0.1 | 0 | 0.260 | 0.8120 | 0.1786 | 119.3 | 81.1 | 0.0093 |
-| 0.9 | 0.1 | 0.5 | 0.140 | 0.4722 | 0.5278 | 68.5 | 59.6 | 0.0000 |
-| 0.9 | 0.2 | 0 | 0.340 | 0.9932 | 0.0068 | 58.5 | 58.3 | 0.0000 |
-| 0.9 | 0.2 | 0.5 | 0.203 | 0.9610 | 0.0390 | 48.9 | 54.3 | 0.0000 |
-| 0.9 | 0.3 | 0 | 0.420 | 0.9999 | 0.0001 | 36.1 | 50.8 | 0.0000 |
+| p | delta | rho | mixture | discordance | rejection rate | pass rate | mean trials | mean trials to pass | inconclusive |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0 | -0.3 |  | 0.650 | 0.0376 | 0.9364 | 120.1 | 110.6 | 0.0261 |
+| 0.5 | 0 | 0 |  | 0.500 | 0.0329 | 0.9079 | 145.9 | 127.6 | 0.0592 |
+| 0.5 | 0 | 0.5 |  | 0.250 | 0.0165 | 0.8196 | 169.4 | 121.6 | 0.1639 |
+| 0.5 | 0.1 | -0.3 |  | 0.647 | 0.5784 | 0.3167 | 189.3 | 130.6 | 0.1050 |
+| 0.5 | 0.1 | 0 |  | 0.500 | 0.7235 | 0.1582 | 208.6 | 131.7 | 0.1183 |
+| 0.5 | 0.1 | 0.5 |  | 0.255 | 0.8704 | 0.1041 | 179.2 | 61.8 | 0.0255 |
+| 0.5 | 0.2 | -0.3 |  | 0.637 | 0.9812 | 0.0178 | 108.7 | 78.0 | 0.0010 |
+| 0.5 | 0.2 | 0 |  | 0.500 | 0.9965 | 0.0034 | 100.9 | 71.6 | 0.0001 |
+| 0.5 | 0.2 | 0.5 |  | 0.271 | 0.9906 | 0.0094 | 87.1 | 52.9 | 0.0000 |
+| 0.5 | 0.3 | -0.3 |  | 0.620 | 0.9998 | 0.0002 | 63.9 | 51.9 | 0.0000 |
+| 0.5 | 0.3 | 0 |  | 0.500 | 1.0000 | 0.0000 | 60.8 | - | 0.0000 |
+| 0.5 | 0.3 | 0.5 |  | 0.300 | 0.9994 | 0.0006 | 56.7 | 52.0 | 0.0000 |
+| 0.7 | 0 | -0.3 |  | 0.546 | 0.0353 | 0.9180 | 137.6 | 122.4 | 0.0467 |
+| 0.7 | 0 | 0 |  | 0.420 | 0.0303 | 0.8788 | 165.4 | 139.5 | 0.0909 |
+| 0.7 | 0 | 0.5 |  | 0.210 | 0.0103 | 0.9065 | 120.5 | 93.3 | 0.0832 |
+| 0.7 | 0.1 | -0.3 |  | 0.595 | 0.6265 | 0.2588 | 197.5 | 131.7 | 0.1147 |
+| 0.7 | 0.1 | 0 |  | 0.460 | 0.7673 | 0.1177 | 211.7 | 131.7 | 0.1150 |
+| 0.7 | 0.1 | 0.5 |  | 0.236 | 0.8378 | 0.1466 | 168.4 | 63.6 | 0.0156 |
+| 0.7 | 0.2 | -0.3 |  | 0.637 | 0.9813 | 0.0175 | 108.8 | 80.2 | 0.0012 |
+| 0.7 | 0.2 | 0 |  | 0.500 | 0.9966 | 0.0033 | 101.0 | 74.2 | 0.0001 |
+| 0.7 | 0.2 | 0.5 |  | 0.271 | 0.9904 | 0.0096 | 87.2 | 52.5 | 0.0000 |
+| 0.7 | 0.3 | -0.3 |  | 0.675 | 0.9993 | 0.0007 | 65.3 | 58.1 | 0.0000 |
+| 0.7 | 0.3 | 0 |  | 0.540 | 1.0000 | 0.0000 | 61.8 | 59.0 | 0.0000 |
+| 0.7 | 0.3 | 0.5 |  | 0.316 | 0.9997 | 0.0003 | 56.7 | 50.8 | 0.0000 |
+| 0.9 | 0 | 0 |  | 0.180 | 0.0052 | 0.9767 | 82.5 | 75.7 | 0.0181 |
+| 0.9 | 0 | 0.5 |  | 0.090 | 0.0001 | 1.0000 | 49.2 | 49.2 | 0.0000 |
+| 0.9 | 0.1 | 0 |  | 0.260 | 0.8743 | 0.0967 | 182.0 | 61.7 | 0.0290 |
+| 0.9 | 0.1 | 0.5 |  | 0.140 | 0.4006 | 0.5994 | 98.0 | 70.3 | 0.0000 |
+| 0.9 | 0.2 | 0 |  | 0.340 | 0.9982 | 0.0018 | 91.4 | 51.4 | 0.0000 |
+| 0.9 | 0.2 | 0.5 |  | 0.203 | 0.9599 | 0.0401 | 82.5 | 56.0 | 0.0000 |
+| 0.9 | 0.3 | 0 |  | 0.420 | 1.0000 | 0.0000 | 58.8 | 48.0 | 0.0000 |
+| 0.6 | 0.2 | 0 | half unchanged at 0.5, half drop 0.4 at 0.7 | 0.540 | 0.9944 | 0.0053 | 103.7 | 72.2 | 0.0003 |
+| 0.6 | 0.2 | 0 | half up 0.2 from 0.4, half drop 0.6 at 0.8 | 0.600 | 0.9870 | 0.0123 | 106.8 | 77.3 | 0.0006 |
+| 0.6 | 0.2 | 0 | half up 0.6 from 0.2, half drop 1.0 at 1.0 | 0.840 | 0.9216 | 0.0733 | 115.7 | 86.9 | 0.0051 |
+| 0.5 | 0 | 0 | half up 0.2 from 0.5, half drop 0.2 at 0.5 | 0.500 | 0.0330 | 0.9067 | 146.1 | 127.6 | 0.0603 |
 
-The cell p = 0.9, delta = 0.3, rho = 0.5 is infeasible: the required P(both pass) of 0.613 exceeds the candidate margin 0.6. It is listed in `skipped`. The pass floor is recorded as `min_pairs_before_pass`.
+Five cells are infeasible and listed in `skipped`: p = 0.9 with rho = -0.3 at every delta, and p = 0.9, delta = 0.3, rho = 0.5 (the required P(both pass) falls outside what the margins allow).
 
 What the runs showed:
 
-- Type I error is at most 0.038 in every cell, below alpha. Before the change to Ville's A it was at most 0.046 with passes undeferred, and 0.050 with passes deferred.
-- With a true drop of at least min_effect, the gate passes at most 0.080 of runs (p = 0.7, delta = 0.2, rho = 0). Before the deferral the maximum was 0.178 (p = 0.9, delta = 0.2, rho = 0.5); runs that would have passed early on a lucky streak now keep sampling and mostly reject. The verdict is pass.
-- An unchanged agent passes in 49 to 84 candidate trials on average, against 17 to 50 before; 48 is the floor. Of runs at delta = 0, 0.96 to 0.999 pass.
-- Power at delta = 0.2 is at least 0.92 in every cell, against 0.82 before. At delta = 0.1, below the minimum effect, it is 0.41 to 0.82 and is reported, not enforced.
+- Type I error is at most 0.038 in every cell, below alpha.
+- With an average drop of at least min_effect, the gate passes at most 0.073 of runs, in the mixture with half the tasks rising from 0.2 to 0.8 and half falling from 1.0 to 0.0; with q1 = 9/13 the same mixture passed 0.42. The verdict is pass.
+- Power at delta = 0.2 is at least 0.92 (that mixture) and at least 0.96 in every grid cell. At delta = 0.1, below the minimum effect, it is 0.40 to 0.87 and is reported, not enforced.
+- An unchanged agent passes in 49 to 140 candidate trials on average; 48 is the floor. Of runs at delta = 0, 0.82 to 1.00 pass and up to 0.16 end inconclusive at the budget.
 
 ## Consequences
 
-- The false alarm rate is controlled at alpha, and the false pass rate at the minimum effect is at most beta, for every success rate and correlation in the grid, without per-task calibration.
-- Unchanged agents and null changes pass after at least one full round of strata (48 candidate trials with the default corpus) when they do not replay clean.
+- The false alarm rate is controlled at alpha. A false pass at an average drop of min_effect is bounded by 2 beta by proof and measured at most 0.074 in every cell and mixture, without per-task calibration or an assumption about how the drop is spread over tasks.
+- Unchanged agents and null changes pass after at least one full round of strata (48 candidate trials with the default corpus) when they do not replay clean, and some end inconclusive at the budget.
 - A pass says the average drop across tasks and fault plans is below min_effect at the stated error rates, not that every task is unaffected. Changes confined to a few strata can pass; the mutant table shows which.
-- Sizing q1 at the worst case makes the regression test a little slower near p = 0.8 than a test sized there, in exchange for holding beta at every baseline rate.
-- Negative within-pair correlation would lower q below q1. Pairing on a shared fault schedule makes positive correlation the expected case, and the grid does not cover negative values.
+- Sizing q1 for every mix of changes makes the regression test slower than a test sized for an even drop, in exchange for holding the false pass rate whatever the candidate changed.
+- The zero-tolerance safety rule's false alarms under a real model are not part of alpha (addendum above).

@@ -32,7 +32,8 @@ HERE = Path(__file__).resolve().parent
 HEADER = SuiteHeader(
     tier=1, simulated=True, alpha=0.05, beta=0.2, min_effect=0.2, budget_trials=400, command="make mutants"
 )
-KEYS = gate_keys(["a", "b"], ["clean"], seed=1, trials=8)
+# 32 keys: a candidate that always fails needs 17 straight regressions (q1 = 0.6).
+KEYS = gate_keys(["a", "b"], ["clean"], seed=1, trials=16)
 
 
 def change(id: str, kind: MutantKind = MutantKind.MUTANT, tier: int = 1, **extra) -> Change:
@@ -121,7 +122,7 @@ def test_runs_every_tier_one_change_and_strategy_and_writes_a_gate_report(tmp_pa
     # Each mutant is rejected after 10 regressions; the null change passes through the
     # no-regression test after 10 clean pairs, by which point both tasks were tried.
     assert impact.inconclusive == 0
-    assert impact.median_tokens_per_decision == 100.0  # 10 candidate trials of 10 tokens per run
+    assert impact.median_tokens_per_decision == 170.0  # 17 candidate trials of 10 tokens per run
     assert all(not path.parent.exists() for path in created)
     assert lines[0].startswith("estimated duration: at most")
     assert lines[1].startswith("M01 fixed-n: regression")

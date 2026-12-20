@@ -87,9 +87,11 @@ def test_a_drop_implies_a_regression_rate_at_least_as_large(pb: float, drop: flo
 
 
 def test_combined_codes_put_regression_first() -> None:
-    regressions = np.array([10, 0, 0, 10])
-    improvements = np.array([0, 4, 0, 0])
-    pairs = np.array([10, 4, 10, 10])
+    # 17 straight regressions reject; 8 straight improvements accept H0 by the
+    # discordant test; 10 clean pairs pass by the no-regression test.
+    regressions = np.array([17, 0, 0, 17])
+    improvements = np.array([0, 8, 0, 0])
+    pairs = np.array([17, 8, 10, 17])
     codes = GATE.codes(regressions, improvements, pairs)
     assert codes.tolist() == [1, -1, -1, 1]
 

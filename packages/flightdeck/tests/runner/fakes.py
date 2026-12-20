@@ -573,6 +573,10 @@ class FakeFaultStage:
     async def on_response(self, ctx: Context, request: Frame, response: Frame) -> Frame:
         return response
 
+    def reached_dependency(self, faults: Sequence[InjectedFault]) -> bool:
+        """Every fault this fake injects is pre-commit (a Fail)."""
+        return not faults
+
     def observe_served(self, served: ServedExchange) -> None:
         self.observed.append((served.key, served.occurrence, served.request.method))
 

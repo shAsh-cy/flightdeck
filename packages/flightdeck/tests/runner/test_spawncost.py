@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -10,12 +11,16 @@ from flightdeck.runner import spawncost
 
 
 async def test_median_runs_one_warm_up_and_the_trials() -> None:
+    # The warm-up sleeps 0 ms, then two trials sleep 10 ms and three sleep 30 ms. The
+    # median is at least 30 ms; the mean (22 ms) and the minimum (10 ms) are not.
+    durations = [0.0, 0.01, 0.01, 0.03, 0.03, 0.03]
     calls = []
 
     async def trial() -> None:
+        await asyncio.sleep(durations[len(calls)])
         calls.append(1)
 
-    assert await spawncost.median_ms(trial, 5) >= 0
+    assert await spawncost.median_ms(trial, 5) >= 30
     assert len(calls) == 6
 
 

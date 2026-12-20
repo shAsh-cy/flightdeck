@@ -26,10 +26,23 @@ def test_parameters_equal_the_gate_config_defaults() -> None:
 
 def test_grid_and_infeasible_cells() -> None:
     cells = validate.grid()
-    assert len(cells) == 24
+    # 12 (p, delta) pairs times 3 correlations, then the 4 mixtures.
+    assert len(cells) == 36 + len(validate.MIXTURES)
     feasible, skipped = validate.split_feasible(cells)
-    assert [(c.p_baseline, c.effect, c.rho) for c, _ in skipped] == [(0.9, 0.3, 0.5)]
-    assert len(feasible) == 23
+    assert [(c.p_baseline, c.effect, c.rho) for c, _ in skipped] == [
+        (0.9, 0.0, -0.3), (0.9, 0.1, -0.3), (0.9, 0.2, -0.3), (0.9, 0.3, -0.3), (0.9, 0.3, 0.5),
+    ]  # fmt: skip
+    assert len(feasible) == 35
+
+
+def test_mixtures_average_their_strata() -> None:
+    cell = validate.mixture("m", ((0.2, -0.6), (1.0, 1.0)))
+    assert (cell.p_baseline, cell.effect, cell.rho) == (0.6, 0.2, 0.0)
+    probabilities = cell.probabilities()
+    # 0.2 -> 0.8: r = 0.2 * 0.2, i = 0.8 * 0.8; 1.0 -> 0.0: r = 1, i = 0.
+    assert probabilities.regression == pytest.approx((0.04 + 1.0) / 2)
+    assert probabilities.improvement == pytest.approx(0.64 / 2)
+    assert [m.effect for m in (validate.mixture(n, s) for n, s in validate.MIXTURES)] == [0.2, 0.2, 0.2, 0.0]
 
 
 def _counts(streams: int, rejections: int, acceptances: int) -> StreamCounts:
@@ -100,13 +113,14 @@ def test_main_writes_a_stats_validation_document(tmp_path: Path) -> None:
     code = validate.main(["--out", str(out), "--streams", "300", "--seed", "5", "--workers", "1"])
     document = msgspec.json.decode(out.read_bytes(), type=StatsValidation, strict=True)
     assert code == (0 if document.verdict == "pass" else 1)
-    assert len(document.cells) == 23
-    assert document.skipped == (
-        "p=0.9 delta=0.3 rho=0.5: " + validate.split_feasible(validate.grid())[1][0][1],
+    feasible, skipped = validate.split_feasible(validate.grid())
+    assert len(document.cells) == len(feasible) == 35
+    assert document.skipped == tuple(
+        f"p={c.p_baseline} delta={c.effect} rho={c.rho}: {why}" for c, why in skipped
     )
-    assert {(c.p_baseline, c.effect, c.rho) for c in document.cells} == {
-        (c.p_baseline, c.effect, c.rho) for c in validate.split_feasible(validate.grid())[0]
-    }
+    assert [(c.p_baseline, c.effect, c.rho, c.mixture) for c in document.cells] == [
+        (c.p_baseline, c.effect, c.rho, c.mixture) for c in feasible
+    ]
     raw = json.loads(out.read_text())
     # The pass floor is written beside the contract's fields; decoding ignores it.
     assert set(raw) == set(StatsValidation.__struct_fields__)

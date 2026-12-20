@@ -138,6 +138,14 @@ describe("BandChart", () => {
     expect(container.textContent).toContain("1 excluded with fewer than k trials");
   });
 
+  it("draws no path for a series without points", () => {
+    const empty: BandSeries = { id: "e", label: "Empty", slot: 3, points: [] };
+    const { container } = render(<BandChart title="Chart" description="Desc" series={[...series, empty]} />);
+    expect(container.querySelectorAll(".series__band")).toHaveLength(3);
+    expect(container.querySelectorAll(".series--3 path")).toHaveLength(0);
+    for (const path of container.querySelectorAll("path")) expect(path.getAttribute("d")).not.toBe("M");
+  });
+
   it("draws every marker shape and a legend", () => {
     const { container } = render(
       <svg>

@@ -34,6 +34,7 @@ from flightdeck_core.types import (
     Exchanger,
     FaultRenderer,
     Frame,
+    InjectedFault,
     Interceptor,
     Redactor,
     Transport,
@@ -139,6 +140,8 @@ class FaultStageLike(Interceptor, Protocol):
     """flightdeck.faults.FaultStage: the faults slot, told about requests replay served."""
 
     def observe_served(self, served: ServedExchange) -> None: ...
+
+    def reached_dependency(self, faults: Sequence[InjectedFault]) -> bool: ...
 
 
 class FaultStageFactory(Protocol):

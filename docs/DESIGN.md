@@ -30,7 +30,7 @@ The same pipeline and stage classes run in two topologies (ADR 0003).
 
 1. The transport reads one message as bytes. Framing classifies it without re-encoding.
 2. The session builds a `Context`: step index, the redacted and normalised request's key, its occurrence index, virtual time.
-3. Stages run in slot order. In record mode the cassette forwards and records the response; in replay it answers from the recording or raises a divergence; in replay-then-live it switches to live on the first request that misses and records a branch (a notification never starts one).
+3. Stages run in slot order. In record mode the cassette forwards and records the response; in replay it answers from the recording or raises a divergence; in replay-then-live it switches to live on the first request that misses and records a branch (a notification never starts one); until then every served tool request is also run on the live tool server and its answer dropped, so the branch continues from the state the prefix left (ADR 0003).
 4. The fault stage asks the seeded schedule whether this (target, ordinal, attempt) gets a fault. Faults that must not reach the dependency (`timeout_before_commit`, `rate_limit`) are returned as `Fail`; faults that need the dependency to run (`timeout_after_commit`, `truncate`, `schema_drift`, ...) transform the response.
 5. The cassette appends a step record with `prev` pointing at the previous record's hash.
 

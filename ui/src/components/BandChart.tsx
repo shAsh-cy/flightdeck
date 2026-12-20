@@ -86,8 +86,12 @@ function SeriesMarks({ series, scale }: { series: BandSeries; scale: Scale }) {
   const shape = shapeOf(series.slot);
   return (
     <g className={`series series--${String(series.slot)}`}>
-      <path className="series__band" d={bandPath(series.points, scale)} />
-      <path className="series__line" d={linePath(series.points, scale)} />
+      {series.points.length > 0 && (
+        <>
+          <path className="series__band" d={bandPath(series.points, scale)} />
+          <path className="series__line" d={linePath(series.points, scale)} />
+        </>
+      )}
       {series.points.map((p) => (
         <g key={p.k} className="series__marker">
           <title>{pointTitle(series, p)}</title>

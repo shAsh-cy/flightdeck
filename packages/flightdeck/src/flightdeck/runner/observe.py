@@ -109,6 +109,10 @@ class TrialIncidents:
     """An exception that is not a FlightdeckError, raised inside Flightdeck's side of an
     exchange (a stage, an adapter, the simulated model): a bug, never the agent's fault."""
 
+    shadow_mismatches: int = 0
+    """Replay-then-live shadow executions whose live response differed from the recorded
+    one (runner.shadow). Counted, not fatal; 0 when the tool server is deterministic (I7)."""
+
     def note_internal(self, exc: Exception) -> None:
         if self.internal is None:
             self.internal = exc

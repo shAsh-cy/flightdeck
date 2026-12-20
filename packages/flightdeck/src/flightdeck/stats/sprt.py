@@ -9,8 +9,8 @@ shift in correlation removes equal mass from both discordant cells. So the test
 of H0 q = 0.5 has the same null distribution under every nuisance parameter,
 which is what makes a single pair of bounds valid across tasks and fault plans.
 
-H1 is q = q1 > 0.5, derived from the minimum detectable effect at the baseline
-rate where it is hardest to see (worst_case_q1).
+H1 is q = q1 > 0.5, the smallest q that any drop of at least the minimum
+effect can produce (worst_case_q1), whatever the tasks, rates and correlation.
 After r regressions and i improvements the log likelihood ratio is
     llr = r log(2 q1) + i log(2 (1 - q1)).
 The bounds are A = log(1 / alpha) and B = log(beta), not Wald's
@@ -66,20 +66,23 @@ def q1_from_effect(reference_success: float, min_effect: float) -> float:
 
 
 def worst_case_q1(min_effect: float) -> float:
-    """The smallest q a drop of ``min_effect`` produces at any baseline rate.
+    """The smallest q that an average drop of ``min_effect`` can produce: (1 + delta) / 2.
 
-    q(p) from q1_from_effect is minimised at p = (1 + delta) / 2, where
-        q* = (1 + delta)^2 / ((1 + delta)^2 + (1 - delta)^2)
-    (0.6923 at delta = 0.2). Sizing H1 at q* makes the SPRT's acceptance of H0
-    keep its type II error at about beta for every baseline rate under
-    independence, and positive correlation only raises q. Sizing it at one
-    reference rate instead (8/11 at p = 0.8) let 24% of true drops of 0.2 pass
-    at p = 0.5 and 0.7, where q = 0.70 (docs/ADR/0012).
+    With r and i the probabilities that a pair is a regression or an improvement,
+    the average drop is r - i and q = r / (r + i) = 1/2 + (r - i) / (2 (r + i)).
+    Since r + i <= 1, a drop of at least delta gives q >= (1 + delta) / 2 for any
+    baseline rate, any within-pair correlation and any mixture of tasks changed
+    unevenly (0.6 at delta = 0.2). So the acceptance of H0 keeps its type II error
+    at most beta with no assumption about how the drop is spread.
+
+    The earlier choice, (1 + delta)^2 / ((1 + delta)^2 + (1 - delta)^2) = 9/13, is the
+    minimum only for an even drop with independent outcomes. A mixture (half the
+    tasks up 0.6 from 0.2, half down from 1.0 to 0.0) has q = 0.62 and passed 0.42 of
+    runs; negative correlation also lowers q below it (docs/ADR/0012, addendum).
     """
     if not 0.0 < min_effect < 1.0:
         raise StatsError(f"minimum effect must be in (0, 1), got {min_effect}")
-    up, down = (1.0 + min_effect) ** 2, (1.0 - min_effect) ** 2
-    return up / (up + down)
+    return (1.0 + min_effect) / 2.0
 
 
 @dataclass(frozen=True, slots=True)

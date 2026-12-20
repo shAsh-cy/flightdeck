@@ -59,6 +59,7 @@ from flightdeck.runner.ports import (
     StatePaths,
     TrajectorySessionLike,
 )
+from flightdeck.runner.shadow import ShadowedCassette
 from flightdeck.runner.spec import TrialResult, TrialSpec
 from flightdeck.runner.verdict import (
     checked_outcome,
@@ -310,11 +311,24 @@ class TrialRunner:
         cassette = BranchWatch(stage, trial.branch)
         tool_upstream, model_upstream = self._upstreams(trial)
         exchangers: dict[Channel, Exchanger] = {
-            Channel.TOOL: self._channel(trial, Channel.TOOL, cassette, tool_faults, tool_upstream),
+            Channel.TOOL: self._channel(
+                trial, Channel.TOOL, self._shadowed(trial, cassette, tool_faults), tool_faults, tool_upstream
+            ),
             Channel.MODEL: self._channel(trial, Channel.MODEL, cassette, model_faults, model_upstream),
         }
         coordinator = parts.coordinator(trial.clock)
         return parts.session(spec.run_id, spec.task, spec.trial, coordinator, exchangers)
+
+    def _shadowed(self, trial: _Trial, cassette: Interceptor, tool_faults: FaultStageLike) -> Interceptor:
+        """The tool channel's cassette stage. In replay-then-live every served request
+        that reached the tool server when recorded is also run on the live server, so a
+        branch and the checker see the prefix's side effects (runner.shadow). Strict
+        replay never reaches a tool server."""
+        reader, upstream = trial.reader, trial.tool_upstream
+        if trial.spec.mode is not Mode.REPLAY_THEN_LIVE or reader is None or upstream is None:
+            return cassette
+        redactor, incidents = self._parts.redactor, trial.incidents
+        return ShadowedCassette(cassette, reader, upstream, tool_faults, redactor, incidents)
 
     def _upstreams(self, trial: _Trial) -> tuple[Upstream, Upstream]:
         """(tool, model) upstreams. A strict replay gets the cassette's replay upstream on

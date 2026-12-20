@@ -127,7 +127,7 @@ class MutantDepsFake:
         self.requests.append(request)
         executor = FakeExecutor(live=by_agent(ok, fail))
         strategy = build_strategy(request.strategy, GateSettings(mode=Mode.REPLAY))
-        keys = gate_keys(["a", "b"], ["clean"], seed=1, trials=8)
+        keys = gate_keys(["a", "b"], ["clean"], seed=1, trials=16)  # 17 regressions must fit
         return asyncio.run(strategy.decide(executor, "baseline", "candidate", keys))
 
     def output(self, text: str) -> None:

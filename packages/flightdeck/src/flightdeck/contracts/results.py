@@ -374,6 +374,9 @@ class StatsCell(msgspec.Struct, frozen=True, kw_only=True):
     """Runs that decided pass, by either test. Must stay at most beta when effect >= min_effect."""
     mean_trials_to_pass: float | None
     """Mean candidate trials among runs that passed; None when none did."""
+    mixture: str | None = None
+    """For a mixture of tasks changed unevenly: its description. p_baseline and effect
+    are then the means over its equal-weight strata, and rho is 0 within each."""
 
 
 class StatsValidation(msgspec.Struct, frozen=True, kw_only=True):

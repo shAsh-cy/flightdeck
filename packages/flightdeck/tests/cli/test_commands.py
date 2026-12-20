@@ -127,9 +127,9 @@ def test_run_experiment_prints_an_estimate_and_resumes(
     # The daily request limit, not the calibrated time per trial, bounds this estimate.
     assert out["estimate"] == {"trials": 64, "seconds": 64 * 5 / 1000 * 86400, "source": "calibration"}
     assert len(results.read_text().splitlines()) == 64
-    assert (project.root / ".local" / "cassettes" / "E4b-hosted").exists() or project.stores.get(
-        project.root / ".local" / "cassettes"
-    )
+    # Experiment trajectories go to the machine-local cassette root, never cassettes/.
+    assert project.stores.get(project.root / ".local" / "cassettes") is not None
+    assert project.stores.get(project.root / "cassettes") is None
 
 
 def test_run_needs_the_provider_key(project: Project, capsys: Capture) -> None:
@@ -191,7 +191,7 @@ def test_gate_mutants_calibrates_then_delegates_and_summarises(
     assert deps.scenarios["M05"] == "pagination-stopped-early"
     assert deps.launcher.extra_env[compose.CONFIG_ENV] == str(project.config.resolve())  # type: ignore[attr-defined]
     calibration = json.loads((project.root / ".local" / "calibration.json").read_text())
-    assert calibration["seconds_per_trial"]["simulated"] >= 0
+    assert calibration["seconds_per_trial"]["simulated"] > 0
     # A second run reads the saved calibration instead of measuring again.
     assert main(project.argv("gate", "--mutants", "--json")) == ExitCode.OK
     assert "calibrating" not in capsys.readouterr().err
@@ -228,10 +228,13 @@ def test_the_real_gate_runs_on_these_deps(project: Project, capsys: Capture) -> 
             ["--baseline", "loop", "--candidate", "loop", "--strategy", "fixed-n", "--json"], deps
         )
     result = json.loads(lines[-1])
-    # The same agent against itself: whatever the strategy concludes, it is never a regression,
-    # and the exit code is the gate's own mapping of its decision.
-    assert result["decision"] in ("pass", "inconclusive")
-    assert code == EXIT_FOR[Decision(result["decision"])]
+    # The same agent against itself has no discordant pairs. The fake suite's crash-01
+    # task crashes its tool server (an infrastructure failure), so a quarter of the
+    # trials are errored, above the 10% exclusion bound: inconclusive, not pass.
+    assert result["decision"] == "inconclusive"
+    assert result["errored_trials"] == 16
+    assert "16 of 64 candidate trials were excluded" in result["reason"]
+    assert code == EXIT_FOR[Decision.INCONCLUSIVE]
     assert (result["tasks_total"], result["simulated"]) == (4, True)
     assert result["tokens"] > 0
 

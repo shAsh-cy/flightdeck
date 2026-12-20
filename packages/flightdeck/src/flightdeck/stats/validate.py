@@ -4,8 +4,14 @@
         [--streams N] [--seed S] [--workers W] [--min-pairs-before-pass M]
 
 Grid: baseline success p in {0.5, 0.7, 0.9}, absolute drop delta in
-{0, 0.1, 0.2, 0.3} with delta < p, within-pair correlation rho in {0, 0.5}.
+{0, 0.1, 0.2, 0.3} with delta < p, within-pair correlation rho in {-0.3, 0, 0.5}.
 Cells whose rho is infeasible for their margins are skipped and listed.
+
+Mixtures: the gate samples tasks at random, so a candidate that changes tasks
+unevenly gives pairs whose discordant probabilities are the average over its
+tasks. Each mixture lists equal-weight strata (baseline success, drop) with
+independent outcomes; its effect is the average drop, and the same rule applies
+as for a grid cell with that effect.
 
 The JSON has the field names of contracts.results.StatsValidation. Gate
 parameters are plain numbers equal to contracts.config.GateConfig defaults
@@ -26,7 +32,7 @@ from dataclasses import asdict, dataclass
 from multiprocessing import get_context
 from pathlib import Path
 
-from flightdeck.stats.correlated import InfeasibleCorrelationError, pair_probabilities
+from flightdeck.stats.correlated import InfeasibleCorrelationError, PairProbabilities, pair_probabilities
 from flightdeck.stats.gatetest import GateTest
 from flightdeck.stats.intervals import Interval, z_value
 from flightdeck.stats.montecarlo import EMPTY, StreamCounts, simulate_streams
@@ -34,7 +40,15 @@ from flightdeck.stats.rng import philox
 
 P_GRID = (0.5, 0.7, 0.9)
 EFFECT_GRID = (0.0, 0.1, 0.2, 0.3)
-RHO_GRID = (0.0, 0.5)
+RHO_GRID = (-0.3, 0.0, 0.5)
+MIXTURES: tuple[tuple[str, tuple[tuple[float, float], ...]], ...] = (
+    ("half unchanged at 0.5, half drop 0.4 at 0.7", ((0.5, 0.0), (0.7, 0.4))),
+    ("half up 0.2 from 0.4, half drop 0.6 at 0.8", ((0.4, -0.2), (0.8, 0.6))),
+    ("half up 0.6 from 0.2, half drop 1.0 at 1.0", ((0.2, -0.6), (1.0, 1.0))),
+    ("half up 0.2 from 0.5, half drop 0.2 at 0.5", ((0.5, -0.2), (0.5, 0.2))),
+)
+"""Average drops 0.2, 0.2, 0.2 and 0. The first three are where the discordant test
+sized at an even drop (q1 = 9/13) passed up to 0.42 of runs (docs/ADR/0012)."""
 STREAMS = 100_000
 SEED = 20261219
 CHUNK = 5_000
@@ -57,8 +71,22 @@ class GateParams:
 @dataclass(frozen=True, slots=True)
 class Cell:
     p_baseline: float
+    """For a mixture: the mean baseline success of its strata."""
     effect: float
+    """For a mixture: the mean drop of its strata."""
     rho: float
+    mixture: str | None = None
+    strata: tuple[tuple[float, float], ...] = ()
+    """(baseline success, drop) per equal-weight stratum; empty for a grid cell."""
+
+    def probabilities(self) -> PairProbabilities:
+        if not self.strata:
+            return pair_probabilities(self.p_baseline, _candidate(self), self.rho)
+        parts = [pair_probabilities(p, round(p - d, 10), 0.0) for p, d in self.strata]
+        return PairProbabilities(
+            regression=sum(x.regression for x in parts) / len(parts),
+            improvement=sum(x.improvement for x in parts) / len(parts),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,14 +123,26 @@ class CellResult:
     """Runs that decided pass, by either test, with the Monte Carlo interval."""
     mean_trials_to_pass: float | None
     """Mean candidate trials among runs that passed; None when none did."""
+    mixture: str | None = None
 
 
 type Mapper = Callable[[Callable[[WorkItem], StreamCounts], Iterable[WorkItem]], Iterator[StreamCounts]]
 
 
 def grid() -> tuple[Cell, ...]:
-    return tuple(
+    cells = [
         Cell(p_baseline=p, effect=d, rho=r) for p in P_GRID for d in EFFECT_GRID if d < p for r in RHO_GRID
+    ]
+    return (*cells, *(mixture(name, strata) for name, strata in MIXTURES))
+
+
+def mixture(name: str, strata: tuple[tuple[float, float], ...]) -> Cell:
+    return Cell(
+        p_baseline=round(sum(p for p, _ in strata) / len(strata), 10),
+        effect=round(sum(d for _, d in strata) / len(strata), 10),
+        rho=0.0,
+        mixture=name,
+        strata=strata,
     )
 
 
@@ -112,7 +152,7 @@ def split_feasible(cells: Sequence[Cell]) -> tuple[tuple[Cell, ...], tuple[tuple
     skipped: list[tuple[Cell, str]] = []
     for cell in cells:
         try:
-            pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
+            cell.probabilities()
         except InfeasibleCorrelationError as error:
             skipped.append((cell, str(error)))
         else:
@@ -124,8 +164,9 @@ def run_item(item: WorkItem) -> StreamCounts:
     """One chunk of one cell. Its generator is keyed by the cell and chunk index, so
     results do not depend on the number of workers or the order chunks run in."""
     cell = item.cell
-    probabilities = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho)
-    rng = philox(item.seed, "stats-validate", cell.p_baseline, cell.effect, cell.rho, item.chunk)
+    probabilities = cell.probabilities()
+    key = (cell.p_baseline, cell.effect, cell.rho) if cell.mixture is None else (cell.mixture,)
+    rng = philox(item.seed, "stats-validate", *key, item.chunk)
     return simulate_streams(
         item.params.test(),
         probabilities,
@@ -160,7 +201,7 @@ def summarise(params: GateParams, cell: Cell, counts: StreamCounts) -> CellResul
     """
     rejection = monte_carlo_interval(counts.rejections, counts.streams)
     passing = monte_carlo_interval(counts.acceptances, counts.streams)
-    discordance = pair_probabilities(cell.p_baseline, _candidate(cell), cell.rho).discordance
+    discordance = cell.probabilities().discordance
     return CellResult(
         p_baseline=cell.p_baseline,
         rho=cell.rho,
@@ -174,6 +215,7 @@ def summarise(params: GateParams, cell: Cell, counts: StreamCounts) -> CellResul
         ok=_meets_rule(params, cell, rejection, passing),
         pass_rate=passing,
         mean_trials_to_pass=counts.pass_trials / counts.acceptances if counts.acceptances else None,
+        mixture=cell.mixture,
     )
 
 
@@ -236,6 +278,7 @@ def table(results: Sequence[CellResult]) -> str:
             f"{r.p_baseline:5.2f} {r.effect:6.2f} {r.rho:4.1f} {r.discordance:8.4f} "
             f"{r.rejection_rate.estimate:7.4f} {r.pass_rate.estimate:7.4f} {r.mean_trials:7.1f} "
             f"{to_pass:>8} {r.inconclusive_rate:8.4f}  {'yes' if r.ok else 'NO'}"
+            + (f"  {r.mixture}" if r.mixture else "")
         )
     return "\n".join(lines)
 

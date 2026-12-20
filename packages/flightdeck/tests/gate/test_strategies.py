@@ -37,26 +37,26 @@ def first_position(task: str, order=ORDER) -> int:
     return next(n for n, key in enumerate(order) if key.task == task)
 
 
-async def test_a_candidate_that_always_fails_is_a_regression_after_ten_trials() -> None:
+async def test_a_candidate_that_always_fails_is_a_regression_after_seventeen_trials() -> None:
     executor = FakeExecutor(live=by_agent(ok, fail))
     result = await Sequential(SETTINGS).decide(executor, BASE, CAND, KEYS)
-    # log(20) / log(18/13) = 9.2: the tenth straight regression crosses A. A
+    # log(20) / log(1.2) = 16.4: the seventeenth straight regression crosses A. A
     # regression is never deferred, so it stops well inside the first round.
     assert result.decision is Decision.REGRESSION
-    assert result.trials == 10
+    assert result.trials == 17
     assert result.sprt is not None
-    assert (result.sprt.regressions, result.sprt.improvements) == (10, 0)
+    assert (result.sprt.regressions, result.sprt.improvements) == (17, 0)
     assert result.sprt.llr >= result.sprt.upper
     assert result.no_regression is not None
-    assert (result.no_regression.pairs, result.no_regression.regressions) == (10, 10)
-    assert result.tokens == 100
-    assert result.baseline_tokens == 100
+    assert (result.no_regression.pairs, result.no_regression.regressions) == (17, 17)
+    assert result.tokens == 170
+    assert result.baseline_tokens == 170
     assert result.driving_trajectories[:2] == (
         trajectory_hash(BASE, ORDER[0]),
         trajectory_hash(CAND, ORDER[0]),
     )
-    assert len(result.driving_trajectories) == 20
-    assert [key for _, key in executor.runs[1::2]] == list(ORDER[:10])
+    assert len(result.driving_trajectories) == 34
+    assert [key for _, key in executor.runs[1::2]] == list(ORDER[:17])
     assert (result.errored_trials, result.diverged_trials, result.audit_trials) == (0, 0, 0)
     assert result.strategy is Strategy.SEQUENTIAL
     assert result.tasks_total == result.tasks_live == 24
@@ -70,7 +70,7 @@ async def test_recorded_baselines_cost_nothing() -> None:
 
 
 async def test_a_better_candidate_passes_only_after_a_full_round() -> None:
-    # Four improvements cross B, but the pass waits until every task has been
+    # Eight improvements cross B, but the pass waits until every task has been
     # tried under every fault plan.
     result = await Sequential(SETTINGS).decide(FakeExecutor(live=by_agent(fail, ok)), BASE, CAND, KEYS)
     assert result.decision is Decision.PASS
@@ -78,7 +78,7 @@ async def test_a_better_candidate_passes_only_after_a_full_round() -> None:
     assert result.sprt is not None
     assert result.sprt.llr <= result.sprt.lower
     assert "lower bound" in result.reason
-    assert "first met after 4 candidate trials" in result.reason
+    assert "first met after 8 candidate trials" in result.reason
 
 
 @pytest.mark.parametrize("outcome", [ok, fail])
@@ -145,12 +145,12 @@ async def test_errored_and_diverged_pairs_are_excluded_but_counted() -> None:
     # t0 and t1 keys cost a trial each without moving either test.
     used = ORDER[: result.trials]
     excluded = [key for key in used if key.task in {"t0", "t1"}]
-    assert result.trials - len(excluded) == 10
+    assert result.trials - len(excluded) == 17
     assert used[-1].task not in {"t0", "t1"}
     assert result.sprt is not None
-    assert result.sprt.regressions == 10
+    assert result.sprt.regressions == 17
     assert result.no_regression is not None
-    assert result.no_regression.pairs == 10
+    assert result.no_regression.pairs == 17
     assert result.errored_trials == sum(key.task == "t0" for key in excluded)
     assert result.diverged_trials == sum(key.task == "t1" for key in excluded)
     assert "excluded" not in result.reason

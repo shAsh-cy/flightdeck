@@ -509,6 +509,7 @@ export interface StatsCell {
   inconclusive_rate: number;
   mean_trials: number;
   mean_trials_to_pass: number | null;
+  mixture?: string | null;
   nominal: number;
   ok: boolean;
   p_baseline: number;

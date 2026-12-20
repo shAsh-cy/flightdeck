@@ -120,6 +120,13 @@ class FaultStage:
         history[ctx.occurrence] = response
         return result
 
+    def reached_dependency(self, faults: Sequence[InjectedFault]) -> bool:
+        """Whether a step recorded with ``faults`` was sent to the dependency: False when a
+        pre-commit operator of this channel answered in its place (docs/FAULTS.md)."""
+        return not any(
+            f.channel is self._channel and self._operators.is_pre_commit(f.operator) for f in faults
+        )
+
     def observe_served(self, served: ServedExchange) -> None:
         """Account for a request the cassette stage answered from the recording.
 

@@ -19,15 +19,28 @@ def test_q1_closed_form_at_a_reference_rate() -> None:
     assert q1_from_effect(0.8, 0.2) == pytest.approx(8 / 11)
 
 
-def test_gate_q1_is_the_worst_case_over_baseline_rates() -> None:
-    # 1.44 / (1.44 + 0.64) = 9/13, reached at p = (1 + 0.2) / 2 = 0.6.
-    assert worst_case_q1(0.2) == pytest.approx(9 / 13)
-    assert GATE.q1 == pytest.approx(9 / 13)
-    assert q1_from_effect(0.6, 0.2) == pytest.approx(9 / 13)
+def test_gate_q1_is_the_worst_case_over_every_drop_of_min_effect() -> None:
+    """q = r / (r + i) >= (1 + delta) / 2 whenever r - i >= delta and r + i <= 1: any
+    baseline rate, any correlation, any mixture of tasks (r and i are then averages)."""
+    assert worst_case_q1(0.2) == pytest.approx(0.6)
+    assert GATE.q1 == pytest.approx(0.6)
     for delta in (0.05, 0.1, 0.2, 0.3, 0.5):
-        grid = [delta + (1 - delta) * i / 2000 for i in range(1, 2000)]
-        assert min(q1_from_effect(p, delta) for p in grid) == pytest.approx(worst_case_q1(delta), abs=1e-6)
-        assert all(q1_from_effect(p, delta) >= worst_case_q1(delta) - 1e-12 for p in grid)
+        steps = [k / 400 for k in range(401)]
+        qs = [
+            r / (r + i) for r in steps for i in steps if r - i >= delta - 1e-12 and r + i <= 1.0 and r + i > 0
+        ]
+        assert min(qs) == pytest.approx(worst_case_q1(delta), abs=1e-9)
+        # The minimum is reached only with no concordant pairs at all: r + i = 1.
+        assert q1_from_effect(0.5 + delta / 2, delta) > worst_case_q1(delta)
+
+
+def test_an_even_drop_with_independent_outcomes_is_not_the_worst_case() -> None:
+    """9/13 was the minimum over baseline rates for an even drop with independent
+    outcomes; mixtures and negative correlation go below it, (1 + delta) / 2 does not."""
+    even = min(q1_from_effect(0.2 + 0.8 * k / 2000, 0.2) for k in range(1, 2000))
+    assert even == pytest.approx(9 / 13, abs=1e-6)
+    mixture = 0.52 / (0.52 + 0.32)  # half up 0.6 from 0.2, half down from 1.0 to 0.0
+    assert worst_case_q1(0.2) < mixture < even
 
 
 @pytest.mark.parametrize("delta", [0.0, 1.0])
@@ -65,7 +78,7 @@ def test_invalid_test_parameters(alpha: float, beta: float, q1: float) -> None:
 
 
 def test_llr_steps() -> None:
-    up, down = math.log(18 / 13), math.log(8 / 13)
+    up, down = math.log(2 * 0.6), math.log(2 * 0.4)
     state = GATE.state(3, 2)
     assert state.llr == pytest.approx(3 * up + 2 * down)
     assert (state.regressions, state.improvements, state.q1) == (3, 2, GATE.q1)
@@ -73,12 +86,12 @@ def test_llr_steps() -> None:
 
 
 def test_decisions_at_the_first_crossing() -> None:
-    # log(20)/log(18/13) = 9.2, so 10 straight regressions reject and 9 do not.
-    assert GATE.state(9, 0).decision is TestDecision.UNDECIDED
-    assert GATE.state(10, 0).decision is TestDecision.REGRESSION
-    # log(0.2)/log(8/13) = 3.3, so 4 straight improvements accept H0.
-    assert GATE.state(0, 3).decision is TestDecision.UNDECIDED
-    assert GATE.state(0, 4).decision is TestDecision.NO_REGRESSION
+    # log(20)/log(1.2) = 16.4, so 17 straight regressions reject and 16 do not.
+    assert GATE.state(16, 0).decision is TestDecision.UNDECIDED
+    assert GATE.state(17, 0).decision is TestDecision.REGRESSION
+    # log(0.2)/log(0.8) = 7.2, so 8 straight improvements accept H0.
+    assert GATE.state(0, 7).decision is TestDecision.UNDECIDED
+    assert GATE.state(0, 8).decision is TestDecision.NO_REGRESSION
 
 
 def test_counts_cannot_be_negative() -> None:
@@ -115,9 +128,11 @@ def exact_error_rates(sprt: Sprt, q: float, max_pairs: int) -> tuple[float, floa
 
 
 def test_exact_type_one_error_when_stopping_at_either_bound() -> None:
-    # Stopping at the first crossing of either bound, exp(-A) = alpha bounds it.
+    # Stopping at the first crossing of either bound, exp(-A) = alpha bounds it. At
+    # q1 = 0.6 the walk drifts slowly at q = 0.5: 0.4% of runs are still undecided
+    # after 400 discordant pairs, which only lowers both error rates.
     reject, accept = exact_error_rates(GATE, 0.5, 400)
-    assert reject + accept == pytest.approx(1.0, abs=1e-6)
+    assert reject + accept == pytest.approx(1.0, abs=0.01)
     assert reject <= 0.05
 
 

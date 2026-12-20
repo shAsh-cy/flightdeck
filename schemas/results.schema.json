@@ -1117,6 +1117,17 @@
             }
           ]
         },
+        "mixture": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "nominal": {
           "type": "number"
         },

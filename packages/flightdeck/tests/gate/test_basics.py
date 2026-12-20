@@ -55,8 +55,8 @@ def test_settings_from_config_copy_every_parameter() -> None:
     s = GateSettings.from_config(config, mode=Mode.REPLAY_THEN_LIVE, simulated=True)
     assert (s.alpha, s.beta, s.min_effect) == (0.01, 0.1, 0.3)
     assert (s.budget_trials, s.fixed_n, s.seed, s.simulated) == (50, 4, 11, True)
-    # reference_success no longer sizes q1: the worst case over baseline rates does.
-    assert s.test().discordant.q1 == pytest.approx(1.3**2 / (1.3**2 + 0.7**2))
+    # reference_success does not size q1: the worst case over every drop of min_effect does.
+    assert s.test().discordant.q1 == pytest.approx((1 + 0.3) / 2)
     assert s.test().no_regression.accept_ok == pytest.approx(math.log(10.0))
 
 
