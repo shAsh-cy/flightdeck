@@ -21,7 +21,8 @@ from flightdeck.report.perf_servers import CHAT_PATH, ECHO_TOOL, LOOPBACK
 
 type RoundTrip = Callable[[], Awaitable[object]]
 type StageProbe = Callable[[], object]
-"""One call of one pipeline stage on a representative frame, timed in a tight loop."""
+"""One call of one pipeline stage on a representative frame, timed in a tight loop. A
+stage that is a coroutine in the pipeline returns its awaitable; the harness awaits it."""
 
 SERVERS_MODULE: Final[str] = "flightdeck.report.perf_servers"
 CHAT_REQUEST: Final[bytes] = b'{"model":"perf","messages":[{"role":"user","content":"ping"}]}'
@@ -63,7 +64,7 @@ class HttpFloor:
             self._python, "-m", SERVERS_MODULE, "http", stdout=asyncio.subprocess.PIPE
         )
         try:
-            port = await _announced_port(process)
+            port = await announced_port(process)
             # trust_env off: a proxy variable in the environment must not reroute loopback traffic.
             async with httpx.AsyncClient(base_url=f"http://{LOOPBACK}:{port}", trust_env=False) as client:
 
@@ -78,7 +79,7 @@ class HttpFloor:
             await process.wait()
 
 
-async def _announced_port(process: asyncio.subprocess.Process) -> int:
+async def announced_port(process: asyncio.subprocess.Process) -> int:
     if process.stdout is None:
         raise ReportError("the HTTP stub has no stdout")
     line = await asyncio.wait_for(process.stdout.readline(), STARTUP_TIMEOUT_S)

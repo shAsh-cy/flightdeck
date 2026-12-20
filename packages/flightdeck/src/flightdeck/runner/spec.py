@@ -34,6 +34,9 @@ class TrialSpec(msgspec.Struct, frozen=True, kw_only=True):
     """Provider name and settings digest (runner.identity.provider_identity); written to
     the manifest's provider field so a replay can tell a recording made with other
     settings. Empty means the bare provider name."""
+    branch: str = ""
+    """Corpus that live exchanges after a replay-then-live divergence are written to.
+    Empty means runner.trial.branch_corpus(corpus, agent_id)."""
 
     @property
     def key(self) -> TrialKey:

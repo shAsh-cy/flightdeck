@@ -282,6 +282,11 @@ class TaskLike(Protocol):
     @property
     def era(self) -> str: ...
 
+    @property
+    def expected_status(self) -> str:
+        """The final status a correct agent declares: ``done`` or ``failed``."""
+        ...
+
 
 class CheckResultLike(Protocol):
     @property

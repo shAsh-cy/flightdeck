@@ -50,7 +50,6 @@ from flightdeck.runner.spec import TrialResult, TrialSpec
 from flightdeck.runner.trial import (
     ManifestFields,
     ManifestInfo,
-    expected_status,
     replay_mismatch,
     replayed_time,
     seed_state,
@@ -292,7 +291,7 @@ class ProcessHost:
             return self._unfinished(trial, unfinished or (Verdict.ERRORED, "no cassette writer"))
         spec, task = trial.spec, self.task(trial.spec.task)
         check = self._suite.check(task.id, trial.state, final)
-        outcome = checked_outcome(expected_status(task), final, check, trial.log)
+        outcome = checked_outcome(task.expected_status, final, check, trial.log)
         trial.writer.add_spool(trial.spool)
         fields = ManifestFields(
             spec=spec,

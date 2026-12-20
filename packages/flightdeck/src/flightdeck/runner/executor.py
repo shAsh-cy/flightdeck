@@ -3,16 +3,16 @@ outcomes for the baseline and candidate agents."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.cassette import FinalStatusValue, Mode, TrialOutcome, Verdict
 from flightdeck.contracts.errors import ConfigError
-from flightdeck.contracts.ports import CassetteRef, CassetteStore, TrialKey, TrialRecord
+from flightdeck.contracts.ports import CassetteRef, CassetteStore, TrialExecutor, TrialKey, TrialRecord
 from flightdeck.runner.batch import stored_trial
 from flightdeck.runner.harness import Harness
 from flightdeck.runner.plan import SpecFactory
-from flightdeck.runner.store import SqliteRunStore
+from flightdeck.runner.store import SqliteRunStore, StoredTrial
 from flightdeck.runner.trial import TrialRunner, branch_corpus
 
 
@@ -96,7 +96,7 @@ class GateExecutor:
         if replayable and self._cassettes.exists(self._factory.ref(key)):
             spec = factory.spec(self._run_id, key, Mode.REPLAY_THEN_LIVE)
         else:
-            branch = branch_corpus(self._factory.corpus, binding.identity)
+            branch = self._factory.branch or branch_corpus(self._factory.corpus, binding.identity)
             spec = factory.in_corpus(branch).spec(self._run_id, key, Mode.RECORD)
         result = await self._harness.run_one(spec, binding.runner)
         self._store.record_trial(stored_trial(self._run_id, result))
@@ -122,4 +122,81 @@ class GateExecutor:
         )
 
 
-__all__ = ["AgentBinding", "AgentLookup", "GateExecutor"]
+_STATISTICAL = frozenset({Verdict.PASS, Verdict.FAIL})
+
+
+class FrozenBaseline:
+    """A TrialExecutor whose baseline answers only from one stored run.
+
+    The mutant worker imports the patched agent, so a live baseline trial there would
+    run the candidate's code under the baseline's name. Here the baseline's outcomes
+    come from the run that recorded the baseline corpus, and a key that run has no
+    pass or fail for becomes an errored pair (excluded and counted, I5), never a live
+    trial. The candidate is passed through to ``inner``.
+    """
+
+    __slots__ = ("_baseline", "_identity", "_inner", "_outcomes")
+
+    def __init__(
+        self, inner: TrialExecutor, baseline: str, identity: str, outcomes: Mapping[TrialKey, StoredTrial]
+    ) -> None:
+        self._inner = inner
+        self._baseline = baseline
+        self._identity = identity
+        self._outcomes = dict(outcomes)
+
+    @classmethod
+    def from_run(
+        cls, inner: TrialExecutor, baseline: str, store: SqliteRunStore, run_id: str
+    ) -> FrozenBaseline:
+        run = store.run(run_id)
+        trials = {t.key: t for t in store.trials(run_id) if t.outcome.verdict in _STATISTICAL}
+        return cls(inner, baseline, run.agent, trials)
+
+    async def replay_clean(self, agent: str, key: TrialKey) -> bool:
+        if agent == self._baseline:
+            return False
+        return await self._inner.replay_clean(agent, key)
+
+    async def run(self, agent: str, key: TrialKey) -> TrialRecord:
+        if agent != self._baseline:
+            return await self._inner.run(agent, key)
+        stored = self.recorded(agent, key)
+        return stored if stored is not None else self._missing(key)
+
+    def recorded(self, agent: str, key: TrialKey) -> TrialRecord | None:
+        if agent != self._baseline:
+            return self._inner.recorded(agent, key)
+        stored = self._outcomes.get(key)
+        if stored is None:
+            return None
+        return TrialRecord(
+            key=key,
+            agent=stored.agent,
+            outcome=stored.outcome,
+            trajectory_hash=stored.trajectory_hash,
+            tokens=0,
+        )
+
+    def _missing(self, key: TrialKey) -> TrialRecord:
+        outcome = TrialOutcome(
+            verdict=Verdict.ERRORED,
+            checker_passed=False,
+            final_status=FinalStatusValue.MISSING,
+            error=f"the baseline run has no pass or fail for {key.task}/{key.fault_plan}/t{key.trial}",
+        )
+        return TrialRecord(key=key, agent=self._identity, outcome=outcome, trajectory_hash="", tokens=0)
+
+
+@dataclass(frozen=True, slots=True)
+class LiveRuns:
+    """flightdeck.gate.masking.LiveTrialRunner over an executor whose mode is record, so
+    every exchange reaches the tool server and the model."""
+
+    executor: TrialExecutor
+
+    async def run_live(self, agent: str, key: TrialKey) -> TrialRecord:
+        return await self.executor.run(agent, key)
+
+
+__all__ = ["AgentBinding", "AgentLookup", "FrozenBaseline", "GateExecutor", "LiveRuns"]

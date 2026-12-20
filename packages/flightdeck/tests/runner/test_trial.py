@@ -14,7 +14,7 @@ from flightdeck.contracts.cassette import FinalStatusValue, Mode, Verdict
 from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
 from flightdeck.runner.harness import Worker
 from flightdeck.runner.spec import TrialSpec
-from flightdeck.runner.trial import TrialRunner, branch_corpus, expected_status, seed_state
+from flightdeck.runner.trial import TrialRunner, branch_corpus, seed_state
 
 
 def spec(task: str = "alpha-01", mode: Mode = Mode.RECORD, agent: str = "loop", **kw: object) -> TrialSpec:
@@ -218,13 +218,6 @@ def test_seeding_replaces_the_state_and_removes_stale_sidecars(tmp_path: Path) -
     assert json.loads(dest.read_text()) == {"count": 0, "task": "alpha-01"}
     assert not (tmp_path / "w0" / "alpha.sqlite-wal").exists()
     assert not (tmp_path / "w0" / "alpha.sqlite.seeding").exists()
-
-
-def test_expected_status_defaults_to_done() -> None:
-    class Bare:
-        id = "x"
-
-    assert expected_status(Bare()) == "done"  # type: ignore[arg-type]
 
 
 def test_tokens_differ_per_trial() -> None:

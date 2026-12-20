@@ -44,8 +44,8 @@ def run(parser: argparse.ArgumentParser) -> None:
 
 
 def gate(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--baseline", required=True, help="baseline agent name")
-    parser.add_argument("--candidate", required=True, help="candidate agent name")
+    parser.add_argument("--baseline", help="baseline agent name (required without --mutants)")
+    parser.add_argument("--candidate", help="candidate agent name (required without --mutants)")
     parser.add_argument(
         "--strategy", default="sequential-impact", choices=("fixed-n", "sequential", "sequential-impact")
     )

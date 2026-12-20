@@ -58,7 +58,17 @@ Decides whether the candidate agent regressed against the baseline over the gate
 
 Prints one summary line, or the `GateResult` contract with `--json`. Exit 0 pass, 1 regression, 2 inconclusive, 3 error.
 
-`gate --mutants [--tier 1|2] [--resume]` runs the mutant suite. It is not wired yet and exits 3 with `not_implemented`.
+`--baseline` and `--candidate` are required unless `--mutants` is given.
+
+`flightdeck gate --mutants [--tier 1|2] [--provider P] [--workers W] [--resume]` runs the mutant suite of E2: every change in `mutants/mutants.toml` of the tier or below, under all three strategies. Tier 1 uses the simulated provider; tier 2 is run with `--provider local` (`make mutants-local`).
+
+- Each (change, strategy) runs in a worker subprocess (`python -m flightdeck.gate.worker --factory flightdeck.cli.compose:mutant_worker_factory`) with the change's patch applied to a temporary copy of `subjects/` and that copy first on `PYTHONPATH`, so the candidate agent is the patched code. `[change.overrides]` replace provider settings for the candidate (for example `competence`), which also changes its provider identity, so a recording made with the baseline settings never proves it unaffected.
+- Baseline outcomes come only from the latest baseline run of the `sim` corpus in the run store (`record --corpus sim --all`, `make corpus`). The patched process never runs the baseline live: a key with no recorded pass or fail is an errored pair, excluded and counted.
+- The candidate runs replay-then-live against `cassettes/sim`. Its live trajectories are written to `cassettes/mutants/<change id>/<subject>/<task>/<plan>/s<seed>-t<trial>`, shared by the three strategies, so scenarios can be built from them. Only keys where the candidate diverged from the recording are written. Masking-audit trajectories of the impact strategy go to `<local_dir>/cassettes/mutant-audits/` and are not published.
+- Before running it prints an estimated duration: an upper bound with every pending run spending the whole budget, at the seconds per trial in `<local_dir>/calibration.json`; when the provider has no figure there, four live trials are timed first and the result is saved.
+- Rows are written to `results/mutants.json` (tier 2: `results/mutants-tier2.json`) in the `GateReport` shape after every run: per strategy the decision, candidate trials, tokens, driving trajectory hashes, the curated scenario drawn from the change's run, and `miss_decision` from `mutants.toml` (`pending` when a miss has none). A rerun resumes and skips finished rows; a file written with other gate parameters is refused.
+
+Progress and the estimate go to standard error with `--json`. JSON: `{"results", "tier", "rows", "strategies"}`, the per-strategy summaries. Exit 0, or 3 if a worker failed: the rows finished so far are kept, the reason goes to standard error and the JSON document is `{"error": "mutants_failed", "results"}`.
 
 ### diff
 
@@ -78,7 +88,15 @@ Planned (P2): replay a trajectory up to step N, then run the rest live with faul
 
 `flightdeck report [--readme]`
 
-Writes `site/data/` from `results/` and the run store and, with `--readme`, rewrites the results block in `README.md`. Exit 0 or 3.
+Writes `site/data/` and, with `--readme`, rewrites the results block in `README.md`. It reads committed files only, never the run store, so the output is the same byte for byte in a fresh clone:
+
+- reliability from the manifests of `cassettes/sim` (the baseline corpus) and every `results/experiments/*.jsonl` line; errored trials are excluded from the statistics and counted;
+- the gate table from `results/mutants.json`, statistics validation and perf from their results files;
+- scenarios from `cassettes/sim` paired with `cassettes/mutants/<change id>` for the curated mutants, and the identical-replay scenario once `results/replay-fidelity.json` shows every trajectory matched;
+- the labelling set from `cassettes/sim`;
+- `meta.json`'s `data_commit` from `git log -1 --format=%H -- results` (empty outside a git checkout).
+
+Exit 0 or 3.
 
 ### label-export
 

@@ -19,7 +19,7 @@ import pytest
 
 from flightdeck.canonical.clock import VirtualClock
 from flightdeck.cli import compose
-from flightdeck.cli.commands import tool_side_parts
+from flightdeck.cli.compose import tool_side_parts
 from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.ports import TrialKey

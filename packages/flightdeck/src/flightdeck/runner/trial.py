@@ -82,12 +82,6 @@ class ManifestInfo:
     redaction_rules: str
 
 
-def expected_status(task: TaskLike) -> str:
-    """The final status a correct agent declares. ``TaskLike`` does not declare it, so it
-    is read structurally from the suite's task spec, defaulting to ``done``."""
-    return str(getattr(task, "expected_status", "done"))
-
-
 def era_of(value: str) -> Era:
     try:
         return Era(value)
@@ -243,7 +237,8 @@ class TrialRunner:
         if spec.mode is Mode.REPLAY:
             return reader, None
         if spec.mode is Mode.REPLAY_THEN_LIVE:
-            return reader, msgspec.structs.replace(spec.ref, corpus=branch_corpus(spec.corpus, spec.agent_id))
+            branch = spec.branch or branch_corpus(spec.corpus, spec.agent_id)
+            return reader, msgspec.structs.replace(spec.ref, corpus=branch)
         raise ConfigError(f"mode {spec.mode.value!r} is not available in the harness")
 
     def _assemble(self, spec: TrialSpec, plan: LoadedPlanLike) -> _Trial:
@@ -407,7 +402,7 @@ class TrialRunner:
             outcome = with_counts(recorded.outcome, trial.log)
             return self._result(trial, outcome, recorded.trajectory_hash, _relative(trial.spec.ref))
         check = self._suite.check(task.id, worker.state_path(trial.spec.subject), final)
-        outcome = checked_outcome(expected_status(task), final, check, trial.log)
+        outcome = checked_outcome(task.expected_status, final, check, trial.log)
         trajectory_hash, cassette = self._finish(trial, outcome, check.state_digest)
         return self._result(trial, outcome, trajectory_hash, cassette)
 
@@ -562,7 +557,6 @@ __all__ = [
     "TrialRunner",
     "branch_corpus",
     "era_of",
-    "expected_status",
     "replay_mismatch",
     "replayed_time",
     "seed_state",

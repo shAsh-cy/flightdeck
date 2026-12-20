@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NoReturn, Protocol
 
@@ -67,6 +67,11 @@ class MutantDeps(Protocol):
     @property
     def worker_factory(self) -> str:
         """Import string of the worker factory (flightdeck.gate.worker)."""
+        ...
+
+    @property
+    def scenarios(self) -> Mapping[str, str]:
+        """Change id to the curated scenario drawn from that change's run."""
         ...
 
     def output(self, text: str) -> None: ...
@@ -163,6 +168,7 @@ def run_mutants(args: Sequence[str], deps: MutantDeps) -> ExitCode:
         header=header,
         output=deps.output,
         seconds_per_trial=parsed.seconds_per_trial,
+        scenarios=deps.scenarios,
     )
     try:
         report = runner.run(load_changes(deps.repo_root / parsed.file), list(Strategy))

@@ -318,6 +318,9 @@ class MutantRow(msgspec.Struct, frozen=True, kw_only=True):
     miss_decision: MissDecision
     note: str
     scenario: str | None = None
+    """The curated scenario (report.scenarios.CURATED) drawn from this change's run."""
+    driving_trajectories: tuple[str, ...] = ()
+    """Trajectory hashes of the pairs that drove the decision (GateResult)."""
 
 
 class StrategySummary(msgspec.Struct, frozen=True, kw_only=True):

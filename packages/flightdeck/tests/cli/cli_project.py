@@ -12,13 +12,16 @@ import types
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import fakes
+import msgspec
 import pytest
 
 from flightdeck.cli import compose
 from flightdeck.cli.compose import COMPONENTS
 from flightdeck.contracts.config import RedactionConfig
+from flightdeck.contracts.results import GateReport
 from flightdeck.runner.plan import single_class_plans
 
 CONFIG = """
@@ -68,6 +71,8 @@ class Calls:
     ledgers: list[dict[str, object]] = field(default_factory=list)
     proxy: list[object] = field(default_factory=list)
     gate: list[object] = field(default_factory=list)
+    mutants: list[object] = field(default_factory=list)
+    mutants_code: int = 0
     report: list[object] = field(default_factory=list)
     redactor: list[dict[str, object]] = field(default_factory=list)
     hosted_quota_after: int | None = None
@@ -135,6 +140,18 @@ def _modules(  # noqa: C901 - one table of small fakes
         calls.gate.append((args, deps))
         return 0
 
+    def run_mutants(args: list[str], deps: Any) -> int:
+        calls.mutants.append((args, deps))
+        out = deps.repo_root / args[args.index("--out") + 1]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        report = GateReport(
+            tier=1, simulated=True, alpha=0.05, beta=0.2, min_effect=0.2, budget_trials=400,
+            strategies=(), rows=(), command="flightdeck gate --mutants --tier 1",
+        )  # fmt: skip
+        out.write_bytes(msgspec.json.encode(report))
+        deps.output("progress line")
+        return calls.mutants_code
+
     def run_report(args: object, deps: object) -> int:
         calls.report.append(deps)
         return 0
@@ -182,7 +199,7 @@ def _modules(  # noqa: C901 - one table of small fakes
         },
         "flightdeck.quota": {"SqliteQuotaLedger": ledger},
         "flightdeck.proxy": {"run_proxy": run_proxy},
-        "flightdeck.gate.cli_entry": {"run_gate": run_gate},
+        "flightdeck.gate.cli_entry": {"run_gate": run_gate, "run_mutants": run_mutants},
         "flightdeck.stats.agreement": {"cohen_kappa": kappa},
         "flightdeck.report.cli_entry": {"run_report": run_report},
     }

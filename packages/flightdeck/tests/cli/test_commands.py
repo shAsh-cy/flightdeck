@@ -157,12 +157,41 @@ def test_gate_and_report_delegate_with_their_deps(project: Project, capsys: Capt
     assert (deps.config.seed, deps.simulated) == (20261219, True)
     deps.output("decision line")
     assert capsys.readouterr().out == "decision line\n"
-    code, out = run_json(project, capsys, "gate", "--baseline", "a", "--candidate", "b", "--mutants")
-    assert (code, out["error"]) == (ExitCode.ERROR, "not_implemented")
+    code, out = run_json(project, capsys, "gate", "--strategy", "fixed-n")
+    assert (code, out["error"]) == (ExitCode.ERROR, "ConfigError")
     assert main(project.argv("report", "--readme")) == ExitCode.OK
     [report_deps] = project.calls.report
     assert isinstance(report_deps, compose.ReportDeps)
-    assert report_deps.paths.site_data == project.root / "site" / "data"
+    assert report_deps.site_data_dir == project.root / "site" / "data"
+    assert report_deps.results.label == "results"
+
+
+def test_gate_mutants_calibrates_then_delegates_and_summarises(project: Project, capsys: Capture) -> None:
+    code = main(project.argv("gate", "--mutants", "--tier", "1", "--json"))
+    captured = capsys.readouterr()
+    assert code == ExitCode.OK
+    summary = json.loads(captured.out)
+    assert (summary["results"], summary["rows"], summary["tier"]) == ("results/mutants.json", 0, 1)
+    assert "calibrating" in captured.err
+    assert "progress line" in captured.err
+    [(argv, deps)] = project.calls.mutants
+    assert argv[:6] == ["--mutants", "--tier", "1", "--out", "results/mutants.json", "--seconds-per-trial"]
+    assert isinstance(deps, compose.MutantDeps)
+    assert deps.worker_factory == compose.MUTANT_WORKER_FACTORY
+    assert deps.repo_root == project.root
+    assert deps.simulated
+    assert deps.scenarios["M05"] == "pagination-stopped-early"
+    assert deps.launcher.extra_env[compose.CONFIG_ENV] == str(project.config.resolve())  # type: ignore[attr-defined]
+    calibration = json.loads((project.root / ".local" / "calibration.json").read_text())
+    assert calibration["seconds_per_trial"]["simulated"] >= 0
+    # A second run reads the saved calibration instead of measuring again.
+    assert main(project.argv("gate", "--mutants", "--json")) == ExitCode.OK
+    assert "calibrating" not in capsys.readouterr().err
+    assert main(project.argv("gate", "--mutants", "--tier", "2")) == ExitCode.OK
+    assert project.calls.mutants[-1][0][4] == "results/mutants-tier2.json"
+    project.calls.mutants_code = 3
+    code, out = run_json(project, capsys, "gate", "--mutants")
+    assert (code, out["error"]) == (ExitCode.ERROR, "mutants_failed")
 
 
 async def test_gate_deps_bind_agents_by_name_to_their_code(project: Project) -> None:

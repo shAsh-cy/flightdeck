@@ -14,10 +14,11 @@ import pytest
 from mcp import Client
 
 from flightdeck.contracts.results import PerfReport
-from flightdeck.report import perf
+from flightdeck.report import perf, perf_through
+from flightdeck.report.errors import ReportError
 from flightdeck.report.machine import cpu_model, describe_machine, memory, read_text
 from flightdeck.report.perf import DOC_BEGIN, DOC_END, Harness, Plan, current_commit, parse_args, publish
-from flightdeck.report.perf_model import distribution, p50_met, p99_met, percentile
+from flightdeck.report.perf_model import STAGES, distribution, p50_met, p99_met, percentile
 from flightdeck.report.perf_probes import HttpFloor, McpStdioFloor
 from flightdeck.report.perf_registry import stage_probes, through_flightdeck_probes
 from flightdeck.report.perf_report import Measurements, RunStats, build_perf_report, render_perf_table
@@ -170,9 +171,37 @@ def test_report_with_floors_only() -> None:
     )
 
 
-def test_registration_points_are_empty_until_integration() -> None:
-    assert through_flightdeck_probes(sys.executable) == {}
-    assert stage_probes() == {}
+def test_every_channel_and_stage_has_a_probe() -> None:
+    assert set(through_flightdeck_probes(sys.executable)) == {"tool", "model"}
+    assert tuple(stage_probes()) == STAGES
+
+
+async def test_each_stage_probe_runs_its_stage() -> None:
+    harness = Harness(Plan(runs=1, warmup=1, iterations=3), time.perf_counter_ns)
+    for name, probe in stage_probes().items():
+        assert await harness.stage_once(probe) >= 0, name
+
+
+def test_the_perf_project_names_the_stub_and_a_salt_outside_it(tmp_path: Path) -> None:
+    config = perf_through.make_project(tmp_path, 4321)
+    text = config.read_text()
+    assert 'base_url = "http://127.0.0.1:4321/v1"' in text
+    assert f'salt_file = "{tmp_path / "salt"}"' in text
+    assert (config.parent / "faultplans" / "clean.toml").is_file()
+
+
+async def test_a_gateway_that_prints_no_document_is_a_report_error() -> None:
+    async with perf_through._process(sys.executable, "-c", "print('not json')") as process:
+        with pytest.raises(ReportError, match="start-up document"):
+            await perf_through._document(process)
+
+
+@pytest.mark.slow
+async def test_round_trips_through_flightdeck_reach_the_floor_servers() -> None:
+    for channel, probe in through_flightdeck_probes(sys.executable).items():
+        async with probe.session() as round_trip:
+            assert await round_trip() is not None, channel
+            await round_trip()
 
 
 def test_machine_description() -> None:

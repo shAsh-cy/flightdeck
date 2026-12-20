@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from gate_fakes import FakeExecutor, by_agent, fail, ok
@@ -29,7 +30,8 @@ def make(spec: WorkerSpec) -> Deps:
     import flightdeck_subjects
 
     marker = getattr(flightdeck_subjects, "MARKER", "installed")
-    candidate = fail if marker == "broken" or spec.overrides.get("competence", 1.0) < 0.5 else ok
+    told = os.environ.get("FAKE_CANDIDATE") == "fail"
+    candidate = fail if told or marker == "broken" or spec.overrides.get("competence", 1.0) < 0.5 else ok
     return Deps(
         executor=FakeExecutor(live=by_agent(ok, candidate), tokens=3),
         settings=GateSettings(mode=Mode.REPLAY, simulated=True),

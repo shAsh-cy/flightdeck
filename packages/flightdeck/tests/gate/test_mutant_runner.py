@@ -123,7 +123,8 @@ def test_runs_every_tier_one_change_and_strategy_and_writes_a_gate_report(tmp_pa
     assert impact.inconclusive == 0
     assert impact.median_tokens_per_decision == 100.0  # 10 candidate trials of 10 tokens per run
     assert all(not path.parent.exists() for path in created)
-    assert lines[0].startswith("M01 fixed-n: regression")
+    assert lines[0].startswith("estimated duration: at most")
+    assert lines[1].startswith("M01 fixed-n: regression")
 
 
 def test_rerun_resumes_without_repeating_finished_runs(tmp_path: Path) -> None:
@@ -196,6 +197,21 @@ def test_row_fields_for_detected_missed_and_null_changes() -> None:
     assert (false_alarm.detected, false_alarm.miss_decision) == (True, MissDecision.PENDING)
 
 
+def test_rows_carry_the_driving_trajectories_and_the_scenario() -> None:
+    regression = gate_result(Strategy.SEQUENTIAL, candidate_fails=True)
+    row = row_for(change("M05"), Strategy.SEQUENTIAL, regression, "pagination-stopped-early")
+    assert row.scenario == "pagination-stopped-early"
+    assert row.driving_trajectories == regression.driving_trajectories
+    assert row.driving_trajectories
+    assert row_for(change("M06"), Strategy.SEQUENTIAL, regression).scenario is None
+
+
+def test_the_runner_names_the_scenario_of_each_change(tmp_path: Path) -> None:
+    named = dataclasses.replace(runner(tmp_path, FakeLauncher(), []), scenarios={"M01": "duplicate-refund"})
+    report = named.run(CHANGES[:2], [Strategy.FIXED_N])
+    assert [(r.id, r.scenario) for r in report.rows] == [("M01", "duplicate-refund"), ("M02", None)]
+
+
 PATCH = """\
 diff --git a/subjects/src/flightdeck_subjects/__init__.py b/subjects/src/flightdeck_subjects/__init__.py
 --- a/subjects/src/flightdeck_subjects/__init__.py
@@ -229,6 +245,10 @@ def test_subprocess_worker_imports_the_patched_subjects(tmp_path: Path, monkeypa
         WorkerRequest(change("N1", MutantKind.NULL), Strategy.FIXED_N, unpatched, "fake_worker_factory:make")
     )
     assert plain.decision is Decision.PASS
+    told = SubprocessWorker(extra_env={"FAKE_CANDIDATE": "fail"}).run(
+        WorkerRequest(change("N1", MutantKind.NULL), Strategy.FIXED_N, unpatched, "fake_worker_factory:make")
+    )
+    assert told.decision is Decision.REGRESSION
 
 
 @pytest.mark.slow

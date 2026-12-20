@@ -99,10 +99,11 @@ class ProxyLoop(Protocol):
 
 class ProxySessionFactory(Protocol):
     """flightdeck_core.ProxySession: reads frames from the agent's side of a transport,
-    exchanges each through ``exchanger`` and writes the responses back."""
+    exchanges each through ``exchanger`` and writes the responses back. Positional, as
+    the runner calls it, so the adapter's own parameter names do not matter."""
 
     def __call__(
-        self, client_transport: Transport, exchanger: Exchanger, context_for: ContextFactory
+        self, client_transport: Transport, exchanger: Exchanger, context_for: ContextFactory, /
     ) -> ProxyLoop: ...
 
 

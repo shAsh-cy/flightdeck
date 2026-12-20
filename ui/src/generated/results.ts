@@ -118,6 +118,7 @@ export interface MutantRow {
   decision: Decision;
   description: string;
   detected: boolean;
+  driving_trajectories?: string[];
   expected_failure: string;
   id: string;
   kind: MutantKind;

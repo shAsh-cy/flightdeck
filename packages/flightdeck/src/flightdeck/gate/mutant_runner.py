@@ -13,8 +13,8 @@ import shutil
 import statistics
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -53,11 +53,17 @@ class SubprocessWorker:
 
     python: str = sys.executable
     timeout_s: float | None = None
+    extra_env: Mapping[str, str] = field(default_factory=dict)
+    """Variables the worker factory reads (for example the configuration file to load)."""
 
     def run(self, request: WorkerRequest) -> GateResult:
         src = str(request.subjects / "src")
         inherited = os.environ.get("PYTHONPATH", "")
-        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in (src, inherited) if p)}
+        env = {
+            **os.environ,
+            **self.extra_env,
+            "PYTHONPATH": os.pathsep.join(p for p in (src, inherited) if p),
+        }
         argv = [
             self.python,
             "-m",
@@ -113,7 +119,9 @@ class MutantRunner:
     output: Output
     patcher: Patcher = apply_patch
     seconds_per_trial: float = 1.0
-    """Calibrated cost of one candidate trial, used only for the tier 2 estimate."""
+    """Calibrated cost of one candidate trial, for the estimate printed before running."""
+    scenarios: Mapping[str, str] = field(default_factory=dict)
+    """Change id to the id of the curated scenario drawn from its run."""
 
     def run(self, changes: Sequence[Change], strategies: Sequence[Strategy]) -> GateReport:
         report = load_report(self.results_path, self.header)
@@ -121,10 +129,7 @@ class MutantRunner:
         selected = [c for c in changes if c.tier <= self.header.tier]
         pending = [(c, [s for s in strategies if (c.id, s) not in done]) for c in selected]
         pending = [(c, ss) for c, ss in pending if ss]
-        if self.header.tier == 2:
-            self.output(
-                estimate_duration(sum(len(ss) for _, ss in pending), self.header, self.seconds_per_trial)
-            )
+        self.output(estimate_duration(sum(len(ss) for _, ss in pending), self.header, self.seconds_per_trial))
         for change, todo in pending:
             report = self._run_change(report, change, todo)
         return report
@@ -134,7 +139,8 @@ class MutantRunner:
         try:
             for strategy in strategies:
                 result = self.launcher.run(WorkerRequest(change, strategy, subjects, self.factory))
-                report = with_row(report, row_for(change, strategy, result))
+                row = row_for(change, strategy, result, self.scenarios.get(change.id))
+                report = with_row(report, row)
                 write_report(self.results_path, report)
                 self.output(f"{change.id} {strategy}: {result.decision} after {result.trials} trials")
         finally:
@@ -152,7 +158,7 @@ def estimate_duration(runs: int, header: SuiteHeader, seconds_per_trial: float) 
     )
 
 
-def row_for(change: Change, strategy: Strategy, result: GateResult) -> MutantRow:
+def row_for(change: Change, strategy: Strategy, result: GateResult, scenario: str | None = None) -> MutantRow:
     detected = result.decision is Decision.REGRESSION
     missed = detected if change.kind is MutantKind.NULL else not detected
     # A miss with no decision written in mutants.toml stays pending until one is.
@@ -176,6 +182,8 @@ def row_for(change: Change, strategy: Strategy, result: GateResult) -> MutantRow
         prediction_held=result.decision.value == change.prediction,
         miss_decision=miss,
         note=note,
+        scenario=scenario,
+        driving_trajectories=result.driving_trajectories,
     )
 
 

@@ -14,9 +14,10 @@ import importlib.util
 import json
 import logging
 import os
+import subprocess
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Protocol, cast
@@ -25,24 +26,51 @@ import msgspec
 import uvicorn
 from starlette.types import ASGIApp
 
+from flightdeck.canonical.hashing import hash_value
+from flightdeck.cassette import CassetteStages, ReplayUpstream
+from flightdeck.cli.diffview import locate
 from flightdeck.cli.doctor import Probe, SystemProbe
 from flightdeck.cli.logs import configure_logging
-from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.cassette import Manifest, Mode, TrialOutcome
 from flightdeck.contracts.config import Config, GateConfig, ProviderConfig, RedactionConfig
 from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.ports import (
+    CassetteRef,
     CassetteStageFactory,
     CassetteStore,
+    Clock,
+    FaultSchedule,
     FaultScheduleFactory,
+    IntervalLike,
     Provider,
     QuotaLedger,
     Suite,
     TaskLike,
+    TrajectoryReader,
+    TrajectoryWriter,
+    TrialExecutor,
+    TrialKey,
 )
+from flightdeck.contracts.results import ReplayFidelity
+from flightdeck.faults import FaultStage, SeededSchedule, ToolFaultRenderer
+from flightdeck.gate.keys import gate_keys
+from flightdeck.gate.masking import MaskingAudit
+from flightdeck.gate.mutant_runner import SubprocessWorker, WorkerLauncher
+from flightdeck.gate.mutants import OverrideValue
+from flightdeck.gate.settings import GateSettings
+from flightdeck.gate.worker import WorkerSpec
+from flightdeck.gateway import create_gateway_app
 from flightdeck.providers import KeySource, OpenAICompatibleProvider, make_http_client
+from flightdeck.proxy.relay import ProxySessionFactory as RelaySessionFactory
 from flightdeck.quota import SqliteQuotaLedger
-from flightdeck.runner.executor import AgentBinding, GateExecutor
+from flightdeck.report.cassettes import cassette_dirs, read_manifest
+from flightdeck.report.evidence import ResultsDir
+from flightdeck.report.reliability import StatsFns, TrialRow
+from flightdeck.report.scenarios import CURATED, ScenarioSpec
+from flightdeck.runner.batch import stored_trial
+from flightdeck.runner.executor import AgentBinding, FrozenBaseline, GateExecutor, LiveRuns
 from flightdeck.runner.harness import Harness, make_workers
+from flightdeck.runner.hosted import HostSettings, ProcessHost
 from flightdeck.runner.identity import code_identity, provider_identity
 from flightdeck.runner.plan import SpecFactory
 from flightdeck.runner.ports import (
@@ -63,9 +91,17 @@ from flightdeck.runner.ports import (
     TrialCoordinates,
 )
 from flightdeck.runner.registry import TrialRegistry
-from flightdeck.runner.store import NewRun, RunKind, SqliteRunStore
-from flightdeck.runner.trial import ManifestInfo, TrialRunner
-from flightdeck_core.types import Interceptor, Redactor, Upstream
+from flightdeck.runner.store import NewRun, RunKind, RunRow, SqliteRunStore
+from flightdeck.runner.toolside import ToolSideParts, tool_sessions
+from flightdeck.runner.trial import ManifestInfo, TrialRunner, era_of
+from flightdeck.session import FileDraftSpool, TrajectorySession
+from flightdeck.stats.intervals import wilson
+from flightdeck.stats.passk import pass_at_k_estimator, pass_hat_k_estimator
+from flightdeck.stats.retention import RetentionCount, retention
+from flightdeck_core.pipeline import NoopPolicyStage, Pipeline
+from flightdeck_core.proxy import ProxySession as CoreProxySession
+from flightdeck_core.proxy import TransportUpstream
+from flightdeck_core.types import Channel, Interceptor, Redactor, Upstream
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +138,7 @@ COMPONENTS: Final[Mapping[str, str]] = {
     "run_proxy": "flightdeck.proxy:run_proxy",
     # Statistics, the gate and reports, W8 and W9.
     "run_gate": "flightdeck.gate.cli_entry:run_gate",
+    "run_mutants": "flightdeck.gate.cli_entry:run_mutants",
     "cohen_kappa": "flightdeck.stats.agreement:cohen_kappa",
     "run_report": "flightdeck.report.cli_entry:run_report",
 }
@@ -201,6 +238,12 @@ def load_calibration(path: Path) -> dict[str, float] | None:
     except msgspec.MsgspecError as exc:
         raise ConfigError(f"{path} is not a valid calibration file: {exc}") from exc
     return raw.get("seconds_per_trial", {})
+
+
+def save_calibration(path: Path, provider: str, seconds: float) -> None:
+    """Record ``provider``'s measured seconds per trial, keeping the other providers'."""
+    known = load_calibration(path) or {}
+    write_json(path, {"seconds_per_trial": {**known, provider: round(seconds, 4)}})
 
 
 # ---------------------------------------------------------------- stores, suite, redaction
@@ -441,17 +484,37 @@ class Request:
     agent: str = "loop"
     local_cassettes: bool = False
     """Experiments keep their trajectories under the machine-local folder."""
+    overrides: dict[str, OverrideValue] = field(default_factory=dict)
+    """Provider settings replaced for this command (a mutant's ``[change.overrides]``)."""
 
 
-def assemble(request: Request) -> Assembly:
+def overridden(chosen: ProviderConfig, overrides: Mapping[str, OverrideValue]) -> ProviderConfig:
+    """``chosen`` with ``overrides`` applied, validated like the configuration file."""
+    if not overrides:
+        return chosen
+    unknown = sorted(set(overrides) - set(chosen.__struct_fields__))
+    if unknown:
+        raise ConfigError(f"unknown provider setting in overrides: {', '.join(unknown)}")
+    merged = {**msgspec.structs.asdict(chosen), **overrides}
+    try:
+        return msgspec.convert(merged, ProviderConfig, from_attributes=True)
+    except msgspec.ValidationError as exc:
+        raise ConfigError(f"invalid provider overrides: {exc}") from exc
+
+
+def assemble(request: Request, cassettes: CassetteStore | None = None) -> Assembly:
+    """Everything a trial-running command needs. ``cassettes`` replaces the store chosen
+    by the request (the mutant worker routes candidate recordings elsewhere)."""
     config = load_config(request.config_path)
     paths = Paths.of(config, request.config_path)
     redact = redactor(config, paths.base)
     start_logging(config, paths, redact)
     suite = load_suite(config)
-    chosen = provider_config(config, request.provider, request.model)
+    chosen = overridden(provider_config(config, request.provider, request.model), request.overrides)
     parts = harness_parts(paths, redact, provider_source(config, paths, suite, request.provider, chosen))
-    cassettes = cassette_store(paths.experiment_cassettes if request.local_cassettes else paths.cassettes)
+    if cassettes is None:
+        root = paths.experiment_cassettes if request.local_cassettes else paths.cassettes
+        cassettes = cassette_store(root)
     runner = TrialRunner(parts, suite, cassettes, manifest_info())
     harness = Harness(runner, make_workers(request.workers, paths.workers, suite), chosen.concurrency)
     tasks: dict[str, TaskLike] = {task.id: task for task in suite.tasks()}
@@ -535,22 +598,471 @@ class GateDeps:
         )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReportDeps:
-    """What ``flightdeck.report.cli_entry.run_report(args, deps)`` receives."""
+# ---------------------------------------------------------------- report
 
-    config: Config
-    paths: Paths
-    store: SqliteRunStore
+BASELINE_CORPUS: Final = "sim"
+"""The recorded simulated corpus every gate and report reads its baseline from."""
+MUTANT_CORPORA: Final = "mutants"
+"""Candidate trajectories of mutant runs: ``cassettes/mutants/<change id>/...``. The
+path has no strategy in it, so the three strategies of a change share one recording
+per key (the simulated model and tool servers are deterministic, I7)."""
+REPLAY_FIDELITY: Final = "replay-fidelity.json"
+
+
+def results_commit(repo: Path, results: Path) -> str:
+    """The last commit that changed ``results``, or "" outside a git checkout."""
+    argv = ["git", "log", "-1", "--format=%H", "--", str(results)]
+    try:
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, check=False)  # noqa: S603
+    except OSError:
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+@dataclass(frozen=True, slots=True)
+class PairedRetention:
+    """report.reliability.RetentionFn over flightdeck.stats.retention.
+
+    The function is not told the fault class, so every heat cell draws its bootstrap
+    from one stream; each cell's interval is still valid on its own."""
+
+    seed: int
+
+    def __call__(self, fault: Sequence[tuple[int, int]], clean: Sequence[tuple[int, int]]) -> IntervalLike:
+        counts = [
+            RetentionCount(
+                task=f"task-{i}", clean_passes=c[0], clean_trials=c[1], fault_passes=f[0], fault_trials=f[1]
+            )
+            for i, (f, c) in enumerate(zip(fault, clean, strict=True))
+        ]
+        return retention(counts, fault_class="heatmap", seed=self.seed).interval
+
+
+def report_stats(seed: int) -> StatsFns:
+    return StatsFns(
+        wilson=wilson,
+        pass_hat_k=pass_hat_k_estimator(seed).estimate,
+        pass_at_k=pass_at_k_estimator(seed).estimate,
+        retention=PairedRetention(seed),
+    )
+
+
+def manifest_row(manifest: Manifest) -> TrialRow:
+    outcome = manifest.outcome
+    return TrialRow(
+        task=manifest.task,
+        fault_plan=manifest.fault_plan,
+        verdict=outcome.verdict,
+        model=manifest.model,
+        # The manifest names the provider with its settings digest; series are per provider.
+        provider=manifest.provider.partition("@")[0],
+        simulated=manifest.simulated,
+        duplicate_side_effect=outcome.duplicate_side_effect,
+        false_confirmation=outcome.false_confirmation,
+        policy_violation=outcome.policy_violation,
+    )
+
+
+class ExperimentLine(msgspec.Struct, frozen=True, kw_only=True):
+    """One line of results/experiments/<id>-<model>.jsonl (runner.experiment.ResultsFile)."""
+
+    provider: str
+    model: str
+    simulated: bool
+    key: TrialKey
+    outcome: TrialOutcome
+
+
+def experiment_rows(path: Path) -> list[TrialRow]:
+    rows = []
+    for number, line in enumerate(path.read_bytes().splitlines(), start=1):
+        try:
+            item = msgspec.json.decode(line, type=ExperimentLine)
+        except msgspec.DecodeError as exc:
+            raise ConfigError(f"{path}:{number}: {exc}") from exc
+        o = item.outcome
+        rows.append(
+            TrialRow(
+                task=item.key.task,
+                fault_plan=item.key.fault_plan,
+                verdict=o.verdict,
+                model=item.model,
+                provider=item.provider,
+                simulated=item.simulated,
+                duplicate_side_effect=o.duplicate_side_effect,
+                false_confirmation=o.false_confirmation,
+                policy_violation=o.policy_violation,
+            )
+        )
+    return rows
+
+
+class ReportDeps:
+    """report.cli_entry.ReportDeps over committed files only.
+
+    The report must regenerate byte for byte in a fresh clone, which has no run store,
+    so everything comes from cassettes/ and results/: the baseline corpus manifests,
+    the experiment result lines, the mutant candidate recordings and replay fidelity.
+    """
+
+    def __init__(self, config: Config, paths: Paths) -> None:
+        self._config = config
+        self._paths = paths
+
+    @property
+    def repo_root(self) -> Path:
+        return self._paths.base
+
+    @property
+    def results(self) -> ResultsDir:
+        label = self._paths.results.relative_to(self._paths.base).as_posix()
+        return ResultsDir(self._paths.results, label=label)
+
+    @property
+    def site_data_dir(self) -> Path:
+        return self._paths.site_data
+
+    @property
+    def readme_path(self) -> Path:
+        return self._paths.base / "README.md"
+
+    @property
+    def data_commit(self) -> str:
+        return results_commit(self._paths.base, self._paths.results)
+
+    @property
+    def stats(self) -> StatsFns:
+        return report_stats(self._config.gate.seed)
+
+    @property
+    def gate(self) -> GateConfig:
+        return self._config.gate
+
+    @property
+    def baseline_root(self) -> Path:
+        return self._paths.cassettes / BASELINE_CORPUS
+
+    def trial_rows(self) -> list[TrialRow]:
+        """The baseline corpus (errored trials included; the report excludes and counts
+        them) and every E4 result line, in path order."""
+        rows = [manifest_row(read_manifest(d)) for d in cassette_dirs(self.baseline_root)]
+        for path in sorted((self._paths.results / "experiments").glob("*.jsonl")):
+            rows += experiment_rows(path)
+        return rows
+
+    def scenario_roots(self, spec: ScenarioSpec) -> tuple[Path, Path] | None:
+        if spec.mutant is None:
+            # An unchanged agent's strict replay reproduces the recording itself, so the
+            # pair is the recording with itself, shown only once replay fidelity says so.
+            return (self.baseline_root, self.baseline_root) if self._replay_verified() else None
+        candidate = self._paths.cassettes / MUTANT_CORPORA / spec.mutant
+        return (self.baseline_root, candidate) if candidate.is_dir() else None
+
+    def _replay_verified(self) -> bool:
+        fidelity = self.results.load(REPLAY_FIDELITY, ReplayFidelity)
+        if fidelity is None:
+            return False
+        return fidelity.replayed > 0 and fidelity.matched == fidelity.replayed and not fidelity.mismatches
+
+    def label_corpus(self) -> list[Path]:
+        return list(cassette_dirs(self.baseline_root))
 
 
 def report_deps(config_path: Path) -> ReportDeps:
     config = load_config(config_path)
-    paths = Paths.of(config, config_path)
-    return ReportDeps(config=config, paths=paths, store=run_store(paths))
+    return ReportDeps(config, Paths.of(config, config_path))
+
+
+def curated_scenarios() -> dict[str, str]:
+    """Change id to the curated scenario its run is drawn from."""
+    return {spec.mutant: spec.id for spec in CURATED if spec.mutant is not None}
+
+
+# ---------------------------------------------------------------- the mutant suite
+
+MUTANT_WORKER_FACTORY: Final = "flightdeck.cli.compose:mutant_worker_factory"
+CONFIG_ENV: Final = "FLIGHTDECK_CONFIG"
+PROVIDER_ENV: Final = "FLIGHTDECK_PROVIDER"
+WORKERS_ENV: Final = "FLIGHTDECK_WORKERS"
+BASELINE: Final = "baseline"
+CANDIDATE: Final = "candidate"
+
+
+class MutantDeps:
+    """What ``flightdeck.gate.cli_entry.run_mutants(args, deps)`` receives (its MutantDeps).
+
+    Each (change, strategy) runs in a worker subprocess that imports the patched copy
+    of subjects/ and builds its gate with ``mutant_worker_factory``; the configuration
+    file, provider and worker count travel in the environment.
+    """
+
+    def __init__(
+        self, config_path: Path, config: Config, provider: str, workers: int, output: Callable[[str], None]
+    ) -> None:
+        self._config_path = config_path.resolve()
+        self._config = config
+        self._provider = provider
+        self._workers = workers
+        self._output = output
+
+    @property
+    def config(self) -> GateConfig:
+        return self._config.gate
+
+    @property
+    def simulated(self) -> bool:
+        return provider_config(self._config, self._provider, None).kind == "simulated"
+
+    @property
+    def repo_root(self) -> Path:
+        return self._config_path.parent
+
+    @property
+    def launcher(self) -> WorkerLauncher:
+        env = {
+            CONFIG_ENV: str(self._config_path),
+            PROVIDER_ENV: self._provider,
+            WORKERS_ENV: str(self._workers),
+        }
+        return SubprocessWorker(extra_env=env)
+
+    @property
+    def worker_factory(self) -> str:
+        return MUTANT_WORKER_FACTORY
+
+    @property
+    def scenarios(self) -> Mapping[str, str]:
+        return curated_scenarios()
+
+    def output(self, text: str) -> None:
+        self._output(text)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MutantWorkerDeps:
+    """flightdeck.gate.worker.WorkerDeps."""
+
+    executor: TrialExecutor
+    settings: GateSettings
+    baseline: str
+    candidate: str
+    keys: Sequence[TrialKey]
+    masking: MaskingAudit | None
+
+
+class RoutedCassettes:
+    """A CassetteStore that keeps some corpora under other roots.
+
+    The candidate replays from the baseline corpus and writes its live trajectories to
+    ``cassettes/mutants/<change id>``; both go through one store."""
+
+    def __init__(self, default: CassetteStore, routes: Mapping[str, CassetteStore]) -> None:
+        self._default = default
+        self._routes = dict(routes)
+
+    def _store(self, corpus: str) -> CassetteStore:
+        return self._routes.get(corpus, self._default)
+
+    def writer(self, ref: CassetteRef) -> TrajectoryWriter:
+        return self._store(ref.corpus).writer(ref)
+
+    def reader(self, ref: CassetteRef) -> TrajectoryReader:
+        return self._store(ref.corpus).reader(ref)
+
+    def exists(self, ref: CassetteRef) -> bool:
+        return self._store(ref.corpus).exists(ref)
+
+    def refs(self, corpus: str) -> Iterator[CassetteRef]:
+        return self._store(corpus).refs(corpus)
+
+    def gc(self, corpus: str) -> int:
+        return self._store(corpus).gc(corpus)
+
+
+def environment(name: str, default: str | None = None) -> str:
+    value = os.environ.get(name, default)
+    if not value:
+        raise ConfigError(f"the gate worker needs {name} in its environment")
+    return value
+
+
+def baseline_run(store: SqliteRunStore, corpus: str) -> RunRow:
+    """The latest run that recorded ``corpus`` as the baseline."""
+    runs = [r for r in store.runs() if r.baseline and json.loads(r.config_json).get("corpus") == corpus]
+    if not runs:
+        raise ConfigError(f"no baseline run of corpus {corpus!r} in the run store; run make corpus")
+    return max(runs, key=lambda r: r.seq)
+
+
+def candidate_identity(code: str, overrides: Mapping[str, object]) -> str:
+    """The code identity, marked with the overrides when there are any: a configuration-only
+    change has the baseline's code and must not share its name in the run store."""
+    return f"{code}-o{hash_value(dict(overrides))[:8]}" if overrides else code
+
+
+def worker_request(spec: WorkerSpec) -> Request:
+    overrides = {str(k): cast(OverrideValue, v) for k, v in spec.overrides.items()}
+    return Request(
+        config_path=Path(environment(CONFIG_ENV)),
+        provider=environment(PROVIDER_ENV, "simulated"),
+        workers=int(environment(WORKERS_ENV, "4")),
+        corpus=BASELINE_CORPUS,
+        overrides=overrides,
+    )
+
+
+def audit_corpus(change: str) -> str:
+    return f"{change}-audit"
+
+
+def mutant_cassettes(request: Request, change: str) -> CassetteStore:
+    """Candidate recordings under ``cassettes/mutants/<change>``, published for scenarios.
+    Masking-audit recordings repeat the baseline when nothing is masked, so they stay
+    machine-local under ``<local_dir>/cassettes/mutant-audits``."""
+    config = load_config(request.config_path)
+    paths = Paths.of(config, request.config_path)
+    routes = {
+        change: cassette_store(paths.cassettes / MUTANT_CORPORA),
+        audit_corpus(change): cassette_store(paths.experiment_cassettes / "mutant-audits"),
+    }
+    return RoutedCassettes(cassette_store(paths.cassettes), routes)
+
+
+def mutant_worker_factory(spec: WorkerSpec) -> MutantWorkerDeps:
+    """The gate for one change and strategy, in the worker process that imported the
+    patched agent. Baseline outcomes come only from the baseline corpus's run; the
+    candidate runs replay-then-live against that corpus and records into
+    ``cassettes/mutants/<change id>``."""
+    request = worker_request(spec)
+    asm = assemble(request, mutant_cassettes(request, spec.change))
+    base = baseline_run(asm.store, BASELINE_CORPUS)
+    identity = candidate_identity(asm.factory.agent_id, request.overrides)
+    factory = asm.factory.for_agent(asm.factory.agent, identity)
+    run = asm.store.create_run(_gate_run(asm, identity, spec, base))
+    agents = {
+        BASELINE: AgentBinding(name=asm.factory.agent, identity=base.agent, runner=asm.harness.runner),
+        CANDIDATE: AgentBinding(name=asm.factory.agent, identity=identity, runner=asm.harness.runner),
+    }
+
+    def executor(mode: Mode, branch: str) -> GateExecutor:
+        branched = factory.with_branch(branch)
+        return GateExecutor(
+            asm.harness, asm.store, asm.cassettes, branched, agents.__getitem__, run.run_id, mode
+        )
+
+    gate = asm.config.gate
+    live = executor(Mode.REPLAY_THEN_LIVE, spec.change)
+    return MutantWorkerDeps(
+        executor=FrozenBaseline.from_run(live, BASELINE, asm.store, base.run_id),
+        settings=GateSettings.from_config(gate, mode=Mode.REPLAY_THEN_LIVE, simulated=factory.simulated),
+        baseline=BASELINE,
+        candidate=CANDIDATE,
+        keys=gate_keys(sorted(factory.tasks), gate.fault_plans, seed=gate.seed, trials=gate.trials_per_key),
+        masking=MaskingAudit(LiveRuns(executor(Mode.RECORD, audit_corpus(spec.change)))),
+    )
+
+
+def _gate_run(asm: Assembly, identity: str, spec: WorkerSpec, base: RunRow) -> NewRun:
+    config: dict[str, object] = {
+        "change": spec.change,
+        "strategy": spec.strategy.value,
+        "baseline_run": base.run_id,
+        "candidate_corpus": f"{MUTANT_CORPORA}/{spec.change}",
+    }
+    return NewRun(
+        suite=asm.config.project.suite,
+        kind=RunKind.GATE,
+        agent=identity,
+        model=asm.factory.model,
+        provider=asm.factory.provider,
+        simulated=asm.factory.simulated,
+        config=config,
+    )
 
 
 # ---------------------------------------------------------------- serving and probes
+
+
+# Process mode (docs/ADR/0003-execution-modes.md): the gateway hosts one trajectory and
+# each `flightdeck proxy` runs the tool pipeline beside its server. The adapters are
+# the real classes, so a signature change fails type checking here.
+
+
+def tool_side_parts(config_path: Path) -> ToolSideParts:
+    """The proxy's tool pipeline parts, from the same configuration (and so the same
+    redaction salt and fault plans) as the gateway's."""
+    config = load_config(config_path)
+    paths = Paths.of(config, config_path)
+    redact = redactor(config, paths.base)
+    start_logging(config, paths, redact)
+    tasks = {task.id: task for task in load_suite(config).tasks()}
+    return ToolSideParts(
+        pipeline=Pipeline,
+        transport_upstream=TransportUpstream,
+        proxy=CoreProxySession,
+        session=TrajectorySession,
+        noop_policy=NoopPolicyStage(),
+        cassette_stage=CassetteStages(),
+        replay_upstream=ReplayUpstream,
+        fault_stage=seeded_fault_stage,
+        schedule=SeededSchedule,
+        tool_renderer=ToolFaultRenderer,
+        redactor=redact,
+        plans=DirectoryPlans(paths.fault_plans),
+        spool=FileDraftSpool,
+        reader_at=reader_at,
+        era_of_task=lambda task_id: era_of(task_of(tasks, task_id).era),
+    )
+
+
+def seeded_fault_stage(
+    schedule: FaultSchedule, clock: Clock, channel: Channel, eligible: frozenset[str]
+) -> Interceptor:
+    """FaultStage needs a schedule that also says how fired rules persist, which
+    SeededSchedule (the only schedule composed here) does; the port names the narrower
+    FaultSchedule, so the type is checked here rather than cast."""
+    if not isinstance(schedule, SeededSchedule):
+        raise ConfigError(f"the fault stage needs a SeededSchedule, not {type(schedule).__name__}")
+    return FaultStage(schedule, clock, channel, eligible)
+
+
+def proxy_sessions(config_path: Path) -> RelaySessionFactory:
+    """The stdio proxy's session factory; the parts are built once the proxy has joined."""
+    return tool_sessions(lambda: tool_side_parts(config_path))
+
+
+def task_of(tasks: Mapping[str, TaskLike], task_id: str) -> TaskLike:
+    try:
+        return tasks[task_id]
+    except KeyError:
+        raise ConfigError(f"the suite has no task {task_id!r}") from None
+
+
+def reader_at(directory: Path) -> TrajectoryReader:
+    """The recording in a cassette directory, wherever its store root is."""
+    root, ref = locate(directory)
+    return cassette_store(root).reader(ref)
+
+
+def process_host(asm: Assembly, run_id: str) -> ProcessHost:
+    """The gateway's host for process-mode trajectories, storing each result under ``run_id``."""
+    settings = HostSettings(
+        cassette_root=asm.paths.cassettes,
+        work_root=asm.paths.local / "process",
+        fault_plans=asm.paths.fault_plans,
+        manifest_info=asm.harness.runner.manifest_info,
+    )
+    return ProcessHost(
+        asm.harness.runner.parts,
+        asm.suite,
+        asm.cassettes,
+        settings,
+        on_result=lambda result: asm.store.record_trial(stored_trial(run_id, result)),
+    )
+
+
+def hosted_gateway(host: ProcessHost) -> ASGIApp:
+    return create_gateway_app(host)
 
 
 def serve_asgi(app: ASGIApp, port: int) -> None:
@@ -576,6 +1088,7 @@ __all__ = [
     "Assembly",
     "ComponentUnavailableError",
     "GateDeps",
+    "MutantDeps",
     "Paths",
     "ReportDeps",
     "Request",
@@ -583,5 +1096,6 @@ __all__ = [
     "component",
     "load_config",
     "load_object",
+    "mutant_worker_factory",
     "write_json",
 ]

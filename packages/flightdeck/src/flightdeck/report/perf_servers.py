@@ -19,6 +19,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from starlette.types import ASGIApp
 
 LOOPBACK: Final[str] = "127.0.0.1"
 CHAT_PATH: Final[str] = "/v1/chat/completions"
@@ -51,7 +52,11 @@ def chat_app() -> Starlette:
 
 
 def serve_http() -> None:
-    """Bind an ephemeral loopback port, announce it, then serve until stdin closes or killed."""
+    serve_announced(chat_app())
+
+
+def serve_announced(app: ASGIApp) -> None:
+    """Bind an ephemeral loopback port, announce it, then serve ``app`` until killed."""
     # proto must be IPPROTO_TCP: asyncio sets TCP_NODELAY on accepted connections only
     # then, and without it Nagle and delayed ACKs add about 40 ms to every response.
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
@@ -62,7 +67,7 @@ def serve_http() -> None:
     sock.listen(128)
     sys.stdout.write(f"{sock.getsockname()[1]}\n")
     sys.stdout.flush()
-    config = uvicorn.Config(chat_app(), log_level="warning", lifespan="off", access_log=False)
+    config = uvicorn.Config(app, log_level="warning", lifespan="off", access_log=False)
     uvicorn.Server(config).run(sockets=[sock])
 
 

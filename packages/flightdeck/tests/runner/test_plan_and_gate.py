@@ -48,6 +48,7 @@ class Task:
         self.subject = task_id.split("-", maxsplit=1)[0]
         self.fault_eligible = ()
         self.era = "2026-07-28"
+        self.expected_status = "done"
 
 
 def test_e1_corpus_has_744_trajectories_in_two_parts() -> None:

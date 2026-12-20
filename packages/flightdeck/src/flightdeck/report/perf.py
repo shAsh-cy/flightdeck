@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import inspect
 import statistics
 import subprocess
 import sys
@@ -69,14 +70,15 @@ class Harness:
                 samples.append((self._timer() - start) / NS_PER_US)
         return RunStats(p50_us=percentile(samples, 0.50), p99_us=percentile(samples, 0.99))
 
-    def stage_once(self, stage: StageProbe) -> float:
-        """Median microseconds per call of one stage in one run."""
+    async def stage_once(self, stage: StageProbe) -> float:
+        """Median microseconds per call of one stage in one run. A stage that is a
+        coroutine in the pipeline returns an awaitable, which is awaited inside the timing."""
         for _ in range(self._plan.warmup):
-            stage()
+            await _settled(stage())
         samples = []
         for _ in range(self._plan.iterations):
             start = self._timer()
-            stage()
+            await _settled(stage())
             samples.append((self._timer() - start) / NS_PER_US)
         return statistics.median(samples)
 
@@ -94,8 +96,12 @@ class Harness:
                 if channel in through_runs:
                     through_runs[channel].append(await self.run_once(through[channel]))
             for name, stage in stages.items():
-                stage_runs[name].append(self.stage_once(stage))
+                stage_runs[name].append(await self.stage_once(stage))
         return Measurements(floors=floor_runs, through=through_runs, stages=stage_runs)
+
+
+async def _settled(value: object) -> object:
+    return await value if inspect.isawaitable(value) else value
 
 
 def floors(python: str) -> dict[str, Probe]:

@@ -482,6 +482,13 @@
         "detected": {
           "type": "boolean"
         },
+        "driving_trajectories": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "expected_failure": {
           "type": "string"
         },

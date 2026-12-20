@@ -111,6 +111,7 @@ class MutantDepsFake:
     simulated: bool = True
     lines: list[str] = field(default_factory=list)
     requests: list[WorkerRequest] = field(default_factory=list)
+    scenarios: dict[str, str] = field(default_factory=lambda: {"M16": "weaker-model"})
 
     @property
     def launcher(self) -> MutantDepsFake:
@@ -162,6 +163,8 @@ def test_run_mutants_writes_the_report_and_prints_json(tmp_path: Path) -> None:
     report = msgspec.json.decode(deps.lines[-1], type=GateReport)
     assert len(report.rows) == 3
     assert all(row.detected for row in report.rows)
+    assert {row.scenario for row in report.rows} == {"weaker-model"}
+    assert all(row.driving_trajectories for row in report.rows)
     assert report.command == "flightdeck gate --mutants --tier 1"
     assert (tmp_path / "results" / "mutants.json").exists()
     assert next(r.change.overrides for r in deps.requests) == (("competence", 0.6),)

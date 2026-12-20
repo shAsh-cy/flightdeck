@@ -90,6 +90,8 @@ class SpecFactory:
     simulated: bool
     provider_id: str = ""
     """See TrialSpec.provider_id."""
+    branch: str = ""
+    """See TrialSpec.branch."""
 
     def for_agent(self, agent: str, agent_id: str) -> SpecFactory:
         return dataclasses.replace(self, agent=agent, agent_id=agent_id)
@@ -101,6 +103,10 @@ class SpecFactory:
 
     def in_corpus(self, corpus: str) -> SpecFactory:
         return dataclasses.replace(self, corpus=corpus)
+
+    def with_branch(self, corpus: str) -> SpecFactory:
+        """Write the agent's live trajectories to ``corpus`` instead of the default branch."""
+        return dataclasses.replace(self, branch=corpus)
 
     def task(self, task_id: str) -> TaskLike:
         try:
@@ -137,6 +143,7 @@ class SpecFactory:
             seed=key.seed,
             trial=key.trial,
             mode=mode,
+            branch=self.branch,
         )
 
 
