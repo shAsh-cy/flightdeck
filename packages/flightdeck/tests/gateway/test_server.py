@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 from typing import Any
 
@@ -11,6 +12,7 @@ import uvicorn
 
 from flightdeck.contracts.errors import ConfigError, InfrastructureError
 from flightdeck.gateway import create_gateway_app, serve_gateway
+from flightdeck.providers.http import response_frame
 
 type Fake = Any
 
@@ -35,6 +37,26 @@ async def test_serves_on_loopback_with_a_free_port(registry: Fake, session: Fake
     assert "server" not in chat.headers
     assert session.exchanges[0][2].headers == (("content-type", "application/json"),)
     assert running.task.done()
+
+
+async def test_a_stream_is_sent_over_loopback_as_chunked_events(registry: Fake, session: Fake) -> None:
+    events = [b'data: {"choices":[{"index":0,"delta":{"content":"%d"}}]}\n\n' % i for i in range(5)]
+    stream = b"".join(events) + b"data: [DONE]\n\n"
+    session.response = response_frame(200, stream, (("content-type", "text/event-stream"),))
+    running = await serve_gateway(create_gateway_app(registry), 0)
+    try:
+        async with (
+            httpx.AsyncClient(base_url=running.url) as http,
+            http.stream("POST", "/t/tok/v1/chat/completions", content=b'{"stream":true}') as response,
+        ):
+            lines = [line async for line in response.aiter_lines()]
+    finally:
+        await running.aclose()
+    assert response.headers["transfer-encoding"] == "chunked"
+    assert response.headers["content-type"].startswith("text/event-stream")
+    data = [line.removeprefix("data: ") for line in lines if line]
+    assert data[-1] == "[DONE]"
+    assert [json.loads(item)["choices"][0]["delta"]["content"] for item in data[:-1]] == list("01234")
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "localhost", "192.168.1.10"])

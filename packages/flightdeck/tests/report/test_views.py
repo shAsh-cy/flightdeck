@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
+import json
 
 import pytest
 
@@ -11,6 +13,7 @@ from flightdeck.contracts.results import FaultMark, StepKind, StepStatus
 from flightdeck.report.cassettes import CassetteReadError, body_text, read_cassette, read_manifest, read_steps
 from flightdeck.report.text import escape, shorten
 from flightdeck.report.views import trajectory
+from flightdeck_core.chatstream import completion_stream
 from flightdeck_core.types import Channel, FrameKind
 
 
@@ -95,6 +98,21 @@ def test_model_http_error_and_invalid_bodies(fx) -> None:
     assert views[1].response_text == "invalid JSON: {not json"
     assert views[2].response_text.startswith("issue_refund(invalid arguments:")
     assert views[2].status is StepStatus.ERROR
+
+
+def test_a_streamed_model_call_is_read_from_its_chunks(fx) -> None:
+    plain = fx.model("go", [fx.call("issue_refund", {"order_id": "A-1"})], usage=(100, 20))
+    completion = json.loads(plain.response)
+    stream = completion_stream(completion, include_usage=True, piece_chars=4).decode()
+    streamed = dataclasses.replace(plain, response=stream, headers=(("content-type", "text/event-stream"),))
+    cut = dataclasses.replace(streamed, response=stream.split("\n\n")[0] + "\n\n")
+    traj = _load(fx, [streamed, cut])
+    first, second = (s.view for s in traj.steps)
+    assert first.kind is StepKind.MODEL_CALL
+    assert first.response_text == "issue_refund(order_id=A-1) (streamed)"
+    assert first.status is StepStatus.OK
+    assert traj.tokens() == 120
+    assert second.response_text == " (streamed)"
 
 
 def test_tokens_fall_back_to_the_outcome_when_no_usage(fx) -> None:

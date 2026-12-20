@@ -4,7 +4,9 @@ Placeholder: ``<redacted:`` + the first 8 hex digits of HMAC-SHA256(salt, secret
 + ``>``. JSON bodies are decoded once, string values and object keys are
 redacted, and the body is re-encoded with msgspec (which keeps key order and
 compact separators) only if something changed. Other bodies are redacted as
-text. A frame in which nothing matched is returned as the same object.
+text. A response that is an event stream (a streamed chat completion) is redacted
+event by event and across events (flightdeck.redaction.stream). A frame in which
+nothing matched is returned as the same object.
 """
 
 from __future__ import annotations
@@ -19,7 +21,9 @@ from flightdeck.redaction.errors import RedactionError
 from flightdeck.redaction.matcher import SecretMatcher, decode_text
 from flightdeck.redaction.rules import HEADER_DENY_LIST
 from flightdeck.redaction.salt import MIN_SALT_BYTES
-from flightdeck_core.types import Frame, Header
+from flightdeck.redaction.stream import StreamRedaction
+from flightdeck_core.chatstream import is_event_stream
+from flightdeck_core.types import Frame, FrameKind, Header
 
 __all__ = ["Redactor"]
 
@@ -31,13 +35,16 @@ _PLACEHOLDER_HEX: Final[int] = 8
 class Redactor:
     """Implements flightdeck_core.types.Redactor with the redact-v1 rules."""
 
-    __slots__ = ("_matcher", "_salt")
+    __slots__ = ("_matcher", "_salt", "_stream")
 
     def __init__(self, salt: bytes, matcher: SecretMatcher) -> None:
         if len(salt) < MIN_SALT_BYTES:
             raise RedactionError(f"redaction salt must have at least {MIN_SALT_BYTES} bytes")
         self._salt = salt
         self._matcher = matcher
+        self._stream = StreamRedaction(
+            matcher.find, self.placeholder, self.redact_text, self._redact_in_place
+        )
 
     @classmethod
     def from_config(cls, config: RedactionConfig, salt: bytes) -> Redactor:
@@ -52,7 +59,12 @@ class Redactor:
         return self._matcher.replace(text, self.placeholder)
 
     def redact_frame(self, frame: Frame) -> Frame:
-        body = self.redact_body(frame.body)
+        # Only responses are read as streams: a request is always redacted as a body,
+        # so a client cannot opt out of JSON decoding by declaring a content type.
+        if frame.kind is FrameKind.RESPONSE and is_event_stream(frame.headers):
+            body = self._stream.redact(frame.body)
+        else:
+            body = self.redact_body(frame.body)
         headers = self._redact_headers(frame.headers)
         if body is frame.body and headers is frame.headers:
             return frame

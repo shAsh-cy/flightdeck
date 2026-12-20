@@ -106,13 +106,45 @@ async def test_streamed_body_over_the_limit_is_refused(client: httpx.AsyncClient
     assert session.exchanges == []
 
 
-async def test_a_streaming_request_is_refused_before_the_pipeline(
+STREAM = (
+    b'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"he"}}]}\n\n'
+    b'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"llo"}}]}\n\n'
+    b"data: [DONE]\n\n"
+)
+
+
+async def test_a_streaming_request_goes_through_the_pipeline_unchanged(
     client: httpx.AsyncClient, session: Fake
 ) -> None:
+    session.response = response_frame(200, STREAM, (("content-type", "text/event-stream"),))
+    body = BODY[:-1] + b',"stream":true,"stream_options":{"include_usage":true}}'
+    async with client.stream("POST", CHAT, content=body) as response:
+        received = [chunk async for chunk in response.aiter_raw()]
+    [(_, _, frame)] = session.exchanges
+    assert frame.body == body
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert b"".join(received) == STREAM
+
+
+async def test_an_error_for_a_streaming_request_is_plain_json(
+    client: httpx.AsyncClient, session: Fake
+) -> None:
+    session.response = response_frame(429, b'{"error":{"type":"rate_limit_error"}}', (("retry-after", "2"),))
     response = await client.post(CHAT, content=BODY[:-1] + b',"stream":true}')
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "stream_not_supported"
-    assert session.exchanges == []
+    assert response.status_code == 429
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"error": {"type": "rate_limit_error"}}
+
+
+async def test_an_event_stream_with_an_error_status_is_sent_whole(
+    client: httpx.AsyncClient, session: Fake
+) -> None:
+    session.response = response_frame(500, b"data: oops\n\n", (("content-type", "text/event-stream"),))
+    response = await client.post(CHAT, content=BODY[:-1] + b',"stream":true}')
+    assert (response.status_code, response.content) == (500, b"data: oops\n\n")
+    assert "cache-control" not in response.headers
 
 
 @pytest.mark.parametrize("stream", [b"false", b"null", b'"yes"'])

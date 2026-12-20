@@ -2,7 +2,9 @@
 
 Routes, all under a per-trajectory token:
 
-- ``POST /t/{token}/v1/chat/completions``: the agent's model calls.
+- ``POST /t/{token}/v1/chat/completions``: the agent's model calls. A request with
+  ``"stream": true`` is answered with the recorded or forwarded event stream
+  (docs/ADR/0015-streamed-model-responses.md).
 - ``GET /t/{token}/v1/models``: a one-entry model list, for clients that probe it.
 - ``POST /hub/{token}/begin``: step ticket for a stdio proxy's tool exchange.
 - ``GET /hub/{token}/info``: what the stdio proxy needs to join the trajectory.
@@ -19,6 +21,7 @@ that turns unexpected exceptions into responses.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from typing import Final
 
 import msgspec
@@ -26,7 +29,7 @@ from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.middleware import Middleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import Response, StreamingResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -40,6 +43,7 @@ from flightdeck.gateway.ports import (
     TrajectoryFinisher,
 )
 from flightdeck.providers.http import error_body, filter_headers
+from flightdeck_core.chatstream import is_event_stream, split_events
 from flightdeck_core.types import Channel, Direction, Era, Frame, FrameKind
 
 __all__ = ["MAX_BODY_BYTES", "MAX_HUB_BODY_BYTES", "create_gateway_app"]
@@ -58,22 +62,6 @@ _ENCODER: Final = msgspec.json.Encoder()
 _BEGIN: Final = msgspec.json.Decoder(BeginRequest)
 _INCIDENT: Final = msgspec.json.Decoder(IncidentRequest)
 _FINAL: Final = msgspec.json.Decoder(FinalStatusBody)
-
-
-class _StreamFlag(msgspec.Struct):
-    stream: object = False
-
-
-_STREAM: Final = msgspec.json.Decoder(_StreamFlag)
-
-
-def _asks_to_stream(body: bytes) -> bool:
-    """True when the request sets ``"stream": true``. Streaming (SSE) is not built (P1);
-    a body that is not a JSON object is left to the pipeline, which records it as sent."""
-    try:
-        return _STREAM.decode(body).stream is True
-    except msgspec.DecodeError:
-        return False
 
 
 def _error(status: int, message: str, error_type: str, code: str) -> Response:
@@ -97,10 +85,21 @@ async def _read_body(request: Request, limit: int) -> bytes:
     return bytes(body)
 
 
+async def _events(body: bytes) -> AsyncIterator[bytes]:
+    for event in split_events(body):
+        yield event
+
+
 def _to_response(frame: Frame) -> Response:
+    """The frame as an HTTP response. A successful event stream is written one event per
+    body chunk, so the agent's client sees the chunk boundaries that were recorded."""
     headers = dict(filter_headers(frame.headers))
+    status = frame.status or 200
+    if status == 200 and is_event_stream(frame.headers):
+        headers["cache-control"] = "no-cache"
+        return StreamingResponse(_events(frame.body), status_code=status, headers=headers)
     headers.setdefault("content-type", JSON)
-    return Response(frame.body, status_code=frame.status or 200, headers=headers)
+    return Response(frame.body, status_code=status, headers=headers)
 
 
 class _Gateway:
@@ -121,13 +120,6 @@ class _Gateway:
             body = await _read_body(request, MAX_BODY_BYTES)
         except InputLimitError as exc:
             return _error(413, str(exc), "invalid_request_error", "request_too_large")
-        if _asks_to_stream(body):
-            return _error(
-                400,
-                "streaming responses are not supported; send the request with stream false",
-                "invalid_request_error",
-                "stream_not_supported",
-            )
         frame = Frame(
             channel=Channel.MODEL,
             direction=Direction.TO_UPSTREAM,

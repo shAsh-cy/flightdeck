@@ -4,6 +4,11 @@ Every attempt is reserved in the quota ledger before it is sent, so retries
 count against provider limits (I8). Only upstream failures Flightdeck did not
 inject end up here; they raise ProviderError, and the trial is marked
 ``errored`` rather than failed (I5).
+
+A streamed request (``"stream": true``) is sent as it is and its event stream is read
+to the end before the response is returned: the pipeline redacts, records and faults
+whole responses (docs/ADR/0015-streamed-model-responses.md). Its tokens are read from
+the usage chunk when the stream has one, and settled at the estimate otherwise.
 """
 
 from __future__ import annotations
@@ -21,6 +26,13 @@ from flightdeck.contracts.errors import ConfigError, ProviderError
 from flightdeck.contracts.ports import QuotaLedger, Usage
 from flightdeck.providers.http import decode_object, filter_headers, response_frame
 from flightdeck.providers.keys import ApiKey
+from flightdeck_core.chatstream import (
+    EVENT_STREAM,
+    asks_to_stream,
+    is_event_stream,
+    parse_stream,
+    stream_usage,
+)
 from flightdeck_core.types import Context, Frame
 
 __all__ = ["KeyLoader", "OpenAICompatibleProvider", "make_http_client"]
@@ -87,6 +99,10 @@ def _prepare(body: bytes, extra_body: Mapping[str, object]) -> tuple[bytes, int]
 
 
 def _used_tokens(response: httpx.Response, estimate: int) -> int:
+    """Tokens the provider reported, or ``estimate`` when the response reports none."""
+    if is_event_stream(response.headers.items()):
+        streamed = stream_usage(parse_stream(response.content))
+        return estimate if streamed is None else sum(streamed)
     try:
         usage = msgspec.json.decode(response.content, type=_UsageEnvelope).usage
     except msgspec.DecodeError:
@@ -152,8 +168,9 @@ class OpenAICompatibleProvider:
 
     async def complete(self, ctx: Context, request: Frame) -> Frame:  # noqa: ARG002 - port signature
         body, estimate = _prepare(request.body, self._config.extra_body)
+        headers = self._headers(EVENT_STREAM if asks_to_stream(body) else "application/json")
         for attempt in range(MAX_ATTEMPTS):
-            response = await self._attempt(body, estimate)
+            response = await self._attempt(body, headers, estimate)
             delay = self._retry_delay(response, attempt)
             if delay is None:
                 return response_frame(
@@ -165,16 +182,16 @@ class OpenAICompatibleProvider:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    def _headers(self) -> dict[str, str]:
-        headers = {"content-type": "application/json", "accept": "application/json"}
+    def _headers(self, accept: str) -> dict[str, str]:
+        headers = {"content-type": "application/json", "accept": accept}
         if self._key is not None:
             headers["authorization"] = f"Bearer {self._key.reveal()}"
         return headers
 
-    async def _attempt(self, body: bytes, estimate: int) -> httpx.Response:
+    async def _attempt(self, body: bytes, headers: dict[str, str], estimate: int) -> httpx.Response:
         reservation = self._quota.reserve(self._name, self._config.model, estimate)
         try:
-            response = await self._client.post(self._url, content=body, headers=self._headers())
+            response = await self._client.post(self._url, content=body, headers=headers)
         except httpx.HTTPError as exc:
             self._quota.settle(reservation, estimate, succeeded=False)
             raise ProviderError(f"{self._name}: {type(exc).__name__} while calling the provider") from exc

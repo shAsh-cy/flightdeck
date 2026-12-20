@@ -17,6 +17,10 @@ What is scanned:
   holds, and a ``{"size", "b64"}`` body is base64-decoded and scanned, so
   encoded bytes never hide a secret and never produce noise.
 - Anything else is scanned as text (UTF-8, or Latin-1 when not valid UTF-8).
+- A payload that is an event stream (a streamed chat completion) is also scanned
+  run by run: the text each delta field makes up across events, joined, so a secret
+  split between two chunks is reported (pointer ``<body>/stream/<run>``) even though
+  no line holds it whole.
 
 Findings report the rule, the file, the line (None for a whole JSON document)
 and a JSON pointer to the string, never the secret itself.
@@ -35,6 +39,7 @@ import msgspec
 from flightdeck.contracts.config import RedactionConfig
 from flightdeck.contracts.errors import InputLimitError
 from flightdeck.redaction.matcher import SecretMatcher, decode_text
+from flightdeck_core.chatstream import parse_stream, text_runs
 
 __all__ = ["MAX_SCAN_BYTES", "SCANNED_SUFFIXES", "Finding", "Scanner", "scan_paths"]
 
@@ -43,6 +48,7 @@ SCANNED_SUFFIXES: Final[frozenset[str]] = frozenset(
     {"", ".json", ".jsonl", ".txt", ".md", ".log", ".csv", ".toml", ".yaml", ".yml", ".html"}
 )
 _DECODER: Final = msgspec.json.Decoder()
+_STREAM_STARTS: Final = (b"data:", b":")
 
 
 class Finding(msgspec.Struct, frozen=True, kw_only=True):
@@ -86,13 +92,29 @@ class Scanner:
         try:
             value = _DECODER.decode(data)
         except (msgspec.DecodeError, RecursionError):
-            return self._text(path, decode_text(data)[0], line, pointer)
+            text = decode_text(data)[0]
+            return self._text(path, text, line, pointer) + self._runs(path, data, text, line, pointer)
         findings: list[Finding] = []
         for at, item in _strings(value, pointer):
             if isinstance(item, bytes):
                 findings.extend(self._payload(path, item, line, at))
             else:
                 findings.extend(self._text(path, item, line, at))
+        return findings
+
+    def _runs(self, path: str, data: bytes, text: str, line: int | None, pointer: str) -> list[Finding]:
+        """Secrets in the joined runs of an event stream that the text scan cannot see."""
+        if not data.lstrip().startswith(_STREAM_STARTS):
+            return []
+        findings: list[Finding] = []
+        for key, fragments in text_runs(parse_stream(data)).items():
+            joined = "".join(fragment.text for fragment in fragments)
+            at = f"{pointer}/stream/" + "/".join(str(part) for part in key)
+            findings.extend(
+                Finding(path=path, rule=m.rule, line=line, pointer=at)
+                for m in self._matcher.find(joined)
+                if joined[m.start : m.end] not in text
+            )
         return findings
 
     def _text(self, path: str, text: str, line: int | None, pointer: str) -> list[Finding]:

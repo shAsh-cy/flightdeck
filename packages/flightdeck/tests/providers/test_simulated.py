@@ -9,6 +9,7 @@ import msgspec
 
 from flightdeck.canonical.seeds import uniform
 from flightdeck.providers import SimulatedProvider
+from flightdeck_core.chatstream import assemble, parse_stream, stream_usage
 from flightdeck_core.types import Channel, Context, Direction, Era, Frame, FrameKind
 
 COORDS = {"plan_hash": "ph", "seed": 7, "subject": "refunds", "task": "refunds-01", "trial": 2}
@@ -113,3 +114,48 @@ async def test_name_and_close() -> None:
     sim = provider(RecordingPolicy())
     assert sim.name == "simulated"
     await sim.aclose()
+
+
+class CompletionPolicy:
+    def respond(
+        self, task_id: str, request: Mapping[str, object], draw: Callable[[str], float], competence: float
+    ) -> dict[str, object]:
+        message = {"role": "assistant", "content": "the refund is done", "tool_calls": None}
+        return {
+            "id": "chatcmpl-2",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "simulated-v1",
+            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
+        }
+
+
+def simulated() -> SimulatedProvider:
+    return SimulatedProvider(CompletionPolicy(), competence=0.8, task_id="refunds-01", **COORDS)
+
+
+async def test_a_streaming_request_gets_the_completion_as_an_event_stream() -> None:
+    body = {
+        "model": "simulated-v1",
+        "messages": [],
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    response = await simulated().complete(ctx(), request(body))
+    assert response.status == 200
+    assert response.headers == (("content-type", "text/event-stream"),)
+    assert response.body.endswith(b"data: [DONE]\n\n")
+    events = parse_stream(response.body)
+    assembled = assemble(events)
+    assert assembled["choices"][0]["message"]["content"] == "the refund is done"  # type: ignore[index]
+    assert stream_usage(events) == (3, 2)
+    again = await simulated().complete(ctx(), request(body))
+    assert again.body == response.body
+
+
+async def test_a_stream_without_include_usage_has_no_usage_chunk() -> None:
+    response = await simulated().complete(ctx(), request({"messages": [], "stream": True}))
+    assert stream_usage(parse_stream(response.body)) is None
+    plain = await simulated().complete(ctx(), request({"messages": [], "stream": "yes"}))
+    assert plain.headers == (("content-type", "application/json"),)

@@ -19,6 +19,7 @@ from flightdeck.contracts.errors import (
     QuotaExhaustedError,
     ReplayDivergenceError,
 )
+from flightdeck_core.chatstream import is_event_stream, parse_stream, stream_usage
 from flightdeck_core.types import (
     Channel,
     Context,
@@ -51,9 +52,12 @@ _USAGE: Final = msgspec.json.Decoder(_UsageBody)
 
 
 def usage_of(response: Frame | None) -> tuple[int, int]:
-    """(prompt, completion) tokens a chat completion response reports; zeros if none."""
+    """(prompt, completion) tokens a chat completion response reports; zeros if none.
+    A streamed response reports them in its usage chunk (stream_options.include_usage)."""
     if response is None:
         return (0, 0)
+    if is_event_stream(response.headers):
+        return stream_usage(parse_stream(response.body)) or (0, 0)
     try:
         usage = _USAGE.decode(response.body).usage
     except (msgspec.DecodeError, msgspec.ValidationError):

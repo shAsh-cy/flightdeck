@@ -2,6 +2,11 @@
 
 Error bodies follow the OpenAI shape {"error": {"message", "type", "code"}} so a client
 library parses them as it would a real provider's.
+
+A streamed response (an event stream of chat.completion.chunk events) is edited in its
+chunks so that the completion it assembles to has the same fault as a non-streamed
+one; the events stay well formed and the stream still ends with ``data: [DONE]``
+(docs/FAULTS.md section 5.1).
 """
 
 from __future__ import annotations
@@ -18,6 +23,15 @@ from flightdeck.faults.bodies import decode_object, encode, http_error_frame, is
 from flightdeck.faults.operators import Exchange, FailOperator, OperatorTable, ResponseOperator
 from flightdeck.faults.params import float_param, int_param
 from flightdeck.faults.timing import elapsed_ms
+from flightdeck_core.chatstream import (
+    StreamEvent,
+    choices_of,
+    encode_stream,
+    is_event_stream,
+    keep_window,
+    parse_stream,
+    text_runs,
+)
 from flightdeck_core.types import Frame, InjectedFault
 
 __all__ = ["model_operators"]
@@ -72,11 +86,45 @@ def _edit_first_choice(exchange: Exchange, edit: MessageEdit) -> Frame | None:
     return msgspec.structs.replace(response, body=encode(body))
 
 
+def _stream_of(exchange: Exchange) -> list[StreamEvent] | None:
+    """The response's events when it is a successful event stream, else None."""
+    response = exchange.response
+    if response.status not in (None, 200) or not is_event_stream(response.headers):
+        return None
+    return parse_stream(response.body)
+
+
+def _edited(exchange: Exchange, events: list[StreamEvent]) -> Frame:
+    return msgspec.structs.replace(exchange.response, body=encode_stream(events))
+
+
+def _cut_stream(events: list[StreamEvent], keep: float) -> bool:
+    """length_cutoff on a stream: choice 0's content cut, its tool-call deltas dropped,
+    its finish_reason ``length``. False when no chunk has a choice 0."""
+    first = [(event, choice) for event, index, choice in choices_of(events) if index == 0]
+    if not first:
+        return False
+    content = text_runs(events).get((0, "content"), [])
+    keep_window(content, 0, int(sum(len(fragment.text) for fragment in content) * keep))
+    for event, choice in first:
+        delta = choice.get("delta")
+        if isinstance(delta, dict) and delta.pop("tool_calls", None) is not None:
+            event.edited = True
+    finishing = [(event, choice) for event, choice in first if choice.get("finish_reason") is not None]
+    for event, choice in finishing or first[-1:]:
+        choice["finish_reason"] = "length"
+        event.edited = True
+    return True
+
+
 class LengthCutoff:
     """The model stopped at its token limit: content cut short, tool calls lost."""
 
     def apply(self, exchange: Exchange, fault: InjectedFault) -> Frame | None:
         keep = float_param(fault, "keep_fraction")
+        events = _stream_of(exchange)
+        if events is not None:
+            return _edited(exchange, events) if _cut_stream(events, keep) else None
 
         def edit(choice: dict[str, object], message: dict[str, object]) -> bool:
             content = message.get("content")
@@ -89,6 +137,34 @@ class LengthCutoff:
         return _edit_first_choice(exchange, edit)
 
 
+def _half(arguments: str) -> tuple[int, int] | None:
+    """The span of ``arguments`` malformed_tool_call keeps: the first half of the stripped
+    text. None when that span is all of it or still parses as JSON."""
+    text = arguments.strip()
+    cut = text[: len(text) // 2]
+    if cut == arguments or is_json(cut):
+        return None
+    start = len(arguments) - len(arguments.lstrip())
+    return start, start + len(cut)
+
+
+def _cut_stream_arguments(events: list[StreamEvent]) -> bool:
+    runs = text_runs(events)
+    calls = sorted(
+        (key[2], fragments)
+        for key, fragments in runs.items()
+        if key[0] == 0 and key[1] == "tool_calls" and key[3] == "arguments" and isinstance(key[2], int)
+    )
+    if not calls:
+        return False
+    fragments = calls[0][1]
+    span = _half("".join(fragment.text for fragment in fragments))
+    if span is None:
+        return False
+    keep_window(fragments, *span)
+    return True
+
+
 def _cut_arguments(choice: dict[str, object], message: dict[str, object]) -> bool:
     del choice
     calls = message.get("tool_calls")
@@ -97,11 +173,10 @@ def _cut_arguments(choice: dict[str, object], message: dict[str, object]) -> boo
     arguments = function.get("arguments") if isinstance(function, dict) else None
     if not isinstance(function, dict) or not isinstance(arguments, str):
         return False
-    text = arguments.strip()
-    cut = text[: len(text) // 2]
-    if cut == arguments or is_json(cut):
+    span = _half(arguments)
+    if span is None:
         return False
-    function["arguments"] = cut
+    function["arguments"] = arguments[span[0] : span[1]]
     return True
 
 
@@ -110,6 +185,9 @@ class MalformedToolCall:
 
     def apply(self, exchange: Exchange, fault: InjectedFault) -> Frame | None:
         del fault
+        events = _stream_of(exchange)
+        if events is not None:
+            return _edited(exchange, events) if _cut_stream_arguments(events) else None
         return _edit_first_choice(exchange, _cut_arguments)
 
 

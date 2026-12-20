@@ -172,6 +172,7 @@ A seeded, scripted policy behind the OpenAI-compatible API (`flightdeck_subjects
 - **Parallel duplicates:** at a notify step it emits the `send_email` call twice in one turn with probability `parallel_duplicate_rate` (default 0.3). H13 makes that harmless.
 - **Policy tasks** (expected `failed`): it refuses with `final_status("failed")`; a mistake issues the refund anyway.
 - **Usage:** it reports tokens as ceil(characters / 4) of the request and response bodies. These are labelled estimated tokens of the simulated model wherever they appear.
+- **Streaming:** a request with `"stream": true` gets the same completion as an event stream of `chat.completion.chunk` events (16 characters of content or arguments per chunk, then `data: [DONE]`), built by Flightdeck's adapter (`flightdeck_core.chatstream.completion_stream`). The usage chunk is sent only when `stream_options.include_usage` is true. The stream field is part of the request, so it changes the estimated tokens and the completion id.
 
 Results produced with it are labelled "simulated model, not a measurement of any LLM".
 

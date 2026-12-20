@@ -16,6 +16,7 @@ from flightdeck_core.types import Channel, Direction, Frame, FrameKind, Header
 
 __all__ = [
     "ALLOWED_HEADERS",
+    "EVENT_STREAM_HEADERS",
     "JSON_HEADERS",
     "decode_object",
     "error_body",
@@ -27,6 +28,7 @@ ALLOWED_HEADERS: Final = frozenset(
     {"content-type", "retry-after", "mcp-protocol-version", "mcp-method", "mcp-name", "mcp-session-id"}
 )
 JSON_HEADERS: Final[tuple[Header, ...]] = (("content-type", "application/json"),)
+EVENT_STREAM_HEADERS: Final[tuple[Header, ...]] = (("content-type", "text/event-stream"),)
 
 _ENCODER: Final = msgspec.json.Encoder()
 _DECODER: Final = msgspec.json.Decoder()

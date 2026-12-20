@@ -43,6 +43,7 @@ class Step:
     kind: FrameKind = FrameKind.REQUEST
     key: str | None = None
     blob: bytes | None = None
+    headers: tuple[tuple[str, str], ...] = ()
 
 
 def fault(operator: str, target: str, channel: Channel = Channel.TOOL, **params: object) -> InjectedFault:
@@ -195,7 +196,10 @@ class Corpus:
             response = None
             if step.response is not None:
                 response = Message(
-                    kind=FrameKind.RESPONSE, body=_body(step.response, None, blobs), status=step.status
+                    kind=FrameKind.RESPONSE,
+                    body=_body(step.response, None, blobs),
+                    status=step.status,
+                    headers=step.headers,
                 )
             request = Message(kind=step.kind, body=_body(step.request, step.blob, blobs), method=step.method)
             draft = StepRecord(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import httpx
@@ -347,3 +347,62 @@ def test_http_client_is_pooled_http2_for_https_and_ignores_the_environment() -> 
     assert pool._max_connections == 3
     plain = make_http_client(ProviderConfig(kind="openai", model="m", base_url="http://127.0.0.1:1/v1"))
     assert plain._transport._pool._http2 is False  # type: ignore[attr-defined]
+
+
+STREAM_BODY = AGENT_BODY[:-1] + b',"stream":true,"stream_options":{"include_usage":true}}'
+CHUNK = b'data: {"choices":[{"index":0,"delta":{"content":"ok"}}],"usage":null}\n\n'
+USAGE_CHUNK = b'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":4}}\n\n'
+DONE = b"data: [DONE]\n\n"
+
+
+def sse(*events: bytes) -> httpx.Response:
+    async def body() -> AsyncIterator[bytes]:
+        for event in events:
+            yield event
+
+    return httpx.Response(200, content=body(), headers={"content-type": "text/event-stream"})
+
+
+async def test_a_stream_is_read_to_the_end_and_returned_as_its_bytes() -> None:
+    script, quota = Script(sse(CHUNK, USAGE_CHUNK, DONE)), FakeQuota()
+    response = await build(script, quota).complete(ctx(), request(STREAM_BODY))
+    sent = script.requests[0]
+    assert sent.content == STREAM_BODY
+    assert sent.headers["accept"] == "text/event-stream"
+    assert response.status == 200
+    assert response.body == CHUNK + USAGE_CHUNK + DONE
+    assert response.headers == (("content-type", "text/event-stream"),)
+    # Tokens come from the usage chunk.
+    assert quota.settled == [(1, 13, True)]
+
+
+async def test_a_stream_without_a_usage_chunk_settles_with_the_estimate() -> None:
+    quota = FakeQuota()
+    await build(Script(sse(CHUNK, DONE)), quota).complete(ctx(), request(STREAM_BODY))
+    assert quota.settled == [(1, estimate(STREAM_BODY, 100), True)]
+
+
+async def test_a_request_that_does_not_stream_accepts_json() -> None:
+    script = Script(ok())
+    await build(script).complete(ctx(), request())
+    assert script.requests[0].headers["accept"] == "application/json"
+
+
+async def test_a_stream_cut_by_the_upstream_is_a_provider_error_and_still_charged() -> None:
+    async def body() -> AsyncIterator[bytes]:
+        yield CHUNK
+        raise httpx.RemoteProtocolError("peer closed connection without sending complete message body")
+
+    quota = FakeQuota()
+    cut = httpx.Response(200, content=body(), headers={"content-type": "text/event-stream"})
+    with pytest.raises(ProviderError, match="RemoteProtocolError"):
+        await build(Script(cut), quota).complete(ctx(), request(STREAM_BODY))
+    assert quota.settled == [(1, estimate(STREAM_BODY, 100), False)]
+
+
+async def test_a_rate_limited_stream_request_is_retried_like_any_other() -> None:
+    sleeps = Sleeps()
+    script = Script(httpx.Response(429, headers={"retry-after": "2"}), sse(CHUNK, DONE))
+    response = await build(script, sleep=sleeps).complete(ctx(), request(STREAM_BODY))
+    assert sleeps.calls == [2.0]
+    assert response.body == CHUNK + DONE

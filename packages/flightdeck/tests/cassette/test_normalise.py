@@ -168,6 +168,7 @@ def test_tool_rules_keep_method_name_arguments_and_other_meta(path: tuple[str, .
         (("tools", 0, "function", "parameters", "type"), "array"),
         (("tools", 0, "function", "name"), "lookup"),
         (("stream",), True),
+        (("stream_options",), {"include_usage": True}),
     ],
 )
 def test_model_rules_keep_content_model_temperature_seed_and_tools(

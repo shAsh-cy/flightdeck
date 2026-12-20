@@ -43,6 +43,7 @@ A cassette is a directory with `manifest.json` and `frames.jsonl` (one canonical
 - **Occurrence index**: identical requests in one trajectory are matched by `(key, occurrence)`, so a retried request replays the second recorded response.
 - **Hash chain**: each record stores `prev`; the trajectory hash is the last record's hash. Replay recomputes the chain.
 - **Bodies are stored as exact text** inside the canonical record, not as parsed JSON, so replay serves the bytes the agent saw when recording. Agents that serialise tool results into the next prompt would otherwise see reordered keys and diverge.
+- **Streamed model responses** (`"stream": true`) are one response frame holding the whole event stream: the provider reads it to the end, redaction joins the text the chunks spread over several events, faults edit chunks, and the cassette stores the exact bytes with their `text/event-stream` content type. The gateway writes the stream one event per body chunk in record and in replay; `stream` is part of the request key; virtual time does not advance between chunks. Readers that need structure assemble the chunks with `flightdeck_core.chatstream.assemble` (ADR 0015).
 
 ## 3. Faults
 

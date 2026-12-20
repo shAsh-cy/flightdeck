@@ -17,6 +17,7 @@ from flightdeck.contracts.cassette import Manifest, Message, StepRecord
 from flightdeck.contracts.results import FaultMark, StepKind, StepStatus, StepView, TrajectoryView
 from flightdeck.report.cassettes import BlobLoader, Cassette, body_bytes, body_text
 from flightdeck.report.text import as_list, as_mapping, compact, decode_json, format_arguments, shorten
+from flightdeck_core.chatstream import assemble, is_event_stream, parse_stream
 from flightdeck_core.types import Channel, FrameKind, InjectedFault
 
 KEY_CHARS: Final[int] = 12
@@ -234,8 +235,14 @@ def _model_parts(record: StepRecord, raw: _Raw) -> _Parts:
     messages = as_list(raw.request.get("messages"))
     last = as_mapping(messages[-1]) if messages else {}
     request_summary = f"{len(messages)} messages; last {compact(last.get('role'))}: {_content(last)}"
-    parsed = as_mapping(decode_json(raw.response_text))
+    streamed = record.response is not None and is_event_stream(record.response.headers)
+    if streamed:
+        parsed: Mapping[str, object] = assemble(parse_stream(raw.response_text.encode("utf-8")))
+    else:
+        parsed = as_mapping(decode_json(raw.response_text))
     summary, final = _model_response(record, parsed, raw.response_text)
+    if streamed:
+        summary = Summary(f"{summary.text} (streamed)", error=summary.error)
     usage = as_mapping(parsed.get("usage"))
     tokens = _usage_tokens(usage)
     return _Parts(

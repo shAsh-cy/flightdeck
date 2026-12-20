@@ -3,6 +3,9 @@
 The policy itself lives in flightdeck_subjects and is passed in; this adapter
 only supplies its seeded draws, so the same (plan, seed, subject, task, trial,
 turn, attempt) always produces the same response (docs/SUBJECTS.md section 5).
+A request with ``"stream": true`` gets the same completion as an event stream of
+chunks (flightdeck_core.chatstream.completion_stream), with the usage chunk only
+when ``stream_options.include_usage`` asks for it, as an OpenAI-compatible server does.
 """
 
 from __future__ import annotations
@@ -13,7 +16,8 @@ import msgspec
 
 from flightdeck.canonical.seeds import uniform
 from flightdeck.contracts.ports import SimulatedPolicy
-from flightdeck.providers.http import decode_object, error_body, response_frame
+from flightdeck.providers.http import EVENT_STREAM_HEADERS, decode_object, error_body, response_frame
+from flightdeck_core.chatstream import completion_stream, wants_usage
 from flightdeck_core.types import Context, Frame
 
 __all__ = ["SimulatedProvider"]
@@ -80,6 +84,9 @@ class SimulatedProvider:
             )
 
         body = self._policy.respond(self._task_id, payload, draw, self._competence)
+        if payload.get("stream") is True:
+            stream = completion_stream(body, include_usage=wants_usage(payload))
+            return response_frame(200, stream, EVENT_STREAM_HEADERS)
         return response_frame(200, _ENCODER.encode(body))
 
     async def aclose(self) -> None:

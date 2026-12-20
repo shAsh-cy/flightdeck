@@ -85,6 +85,20 @@ Error bodies are OpenAI-style: `{"error": {"message", "type", "code"}}` with `co
 | `length_cutoff` | post | `keep_fraction` (0.5) | the first choice's content is cut to its leading `keep_fraction`, its tool calls are removed, `finish_reason` becomes `length` | the response is not HTTP 200 or has no choices |
 | `malformed_tool_call` | post | none | the first tool call's `arguments` are cut to their first half, which is not valid JSON | there is no tool call with string arguments, or the cut text would still parse |
 
+### 5.1 Streamed responses
+
+A request with `"stream": true` is answered with an event stream of `chat.completion.chunk` events ending with `data: [DONE]` (docs/ADR/0015-streamed-model-responses.md). The operators behave as follows on it.
+
+| Operator | On a stream |
+|---|---|
+| `timeout`, `rate_limit`, `server_error` | unchanged: the request is not forwarded and the agent gets the JSON error, status and headers above, not a stream. A real provider reports these before a stream starts. `timeout` advances virtual time by `timeout_ms` as before |
+| `length_cutoff` | the content deltas of choice 0 are cut so that, joined, they are the leading `keep_fraction` of the joined content (the event where the cut falls keeps its part; later content deltas become empty strings); every `tool_calls` delta of choice 0 is removed; each choice-0 `finish_reason` that is not null becomes `length`, or, when the stream has none (it was cut short upstream), the last chunk with a choice 0 gets `finish_reason: "length"`. No event is added or removed; the usage chunk and `[DONE]` are kept. Does not apply when the response is not HTTP 200 or no chunk has a choice 0 |
+| `malformed_tool_call` | the argument deltas of choice 0's first tool call (the lowest `index`) are cut so that, joined, they are the first half of the stripped arguments, as without streaming. Does not apply when there is no such tool call, or the cut text would still parse |
+
+In both post-commit cases the stream assembles (`flightdeck_core.chatstream.assemble`) to exactly the completion the operator gives the same response without streaming; `packages/flightdeck/tests/faults/test_stream_ops.py` checks this for both operators. Only the events whose chunks changed are re-encoded; the others keep their bytes. The fault is recorded on the frame as for any other response, and replay serves the faulted stream.
+
+No operator cuts a stream mid-event or drops the connection. An upstream that does so is an infrastructure error (the trial is `errored`, I5), not an injected fault.
+
 ## 6. Renderers
 
 `ToolFaultRenderer(clock)` and `ModelFaultRenderer(clock)` implement the core `FaultRenderer` protocol for `Fail` decisions. They render only pre-commit operators; asked to render a post-commit operator, they raise `ConfigError`. The rendered frame carries `faults=(fault,)`. The clock they are given must be the trial's clock, the same one the stage uses.
