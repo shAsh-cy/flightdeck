@@ -163,8 +163,9 @@ def test_process_mode_and_in_process_mode_record_the_same_trajectory(
     process_manifest = json.loads((recording.cassette / "manifest.json").read_text())
     in_process_manifest = json.loads((in_process / "manifest.json").read_text())
     assert in_process_manifest["trajectory_hash"] == recording.result["trajectory_hash"]
-    assert {k: v for k, v in in_process_manifest.items() if k != "corpus"} == {
-        k: v for k, v in process_manifest.items() if k != "corpus"
+    # The corpus differs by design, and the seal covers the corpus.
+    assert {k: v for k, v in in_process_manifest.items() if k not in {"corpus", "seal"}} == {
+        k: v for k, v in process_manifest.items() if k not in {"corpus", "seal"}
     }
 
 

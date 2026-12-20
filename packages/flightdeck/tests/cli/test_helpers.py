@@ -315,6 +315,12 @@ def test_config_errors_name_the_file(tmp_path: Path) -> None:
     path.write_text('[gateway]\nhost = "0.0.0.0"\n')
     with pytest.raises(ConfigError, match=r"flightdeck\.toml"):
         compose.load_config(path)
+    path.write_bytes(b'[project]\nname = "\xff"\n')
+    with pytest.raises(ConfigError, match="not valid TOML"):
+        compose.load_config(path)
+    path.write_text("x = " + "[" * 5000 + "]" * 5000 + "\n")
+    with pytest.raises(ConfigError, match="nests too deeply"):
+        compose.load_config(path)
 
 
 def test_the_repository_configuration_loads() -> None:

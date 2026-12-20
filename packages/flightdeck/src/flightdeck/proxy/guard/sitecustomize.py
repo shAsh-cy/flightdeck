@@ -2,9 +2,10 @@
 
 The proxy puts this directory first on the child's PYTHONPATH, so Python's
 ``site`` module imports this file at start-up. It installs an audit hook that
-refuses to create AF_INET and AF_INET6 sockets, and refuses to connect, bind
+refuses to create AF_INET and AF_INET6 sockets, refuses to connect, bind
 or send on one that already exists (for example a socket built from an
-inherited file descriptor).
+inherited file descriptor), and refuses name lookups, which would otherwise
+carry data out through the resolver.
 
 This is not an OS sandbox. Native extensions, non-Python servers, and Python
 started with ``-S`` or ``-I`` (which skip sitecustomize) are not covered. It
@@ -21,6 +22,9 @@ import sys
 
 _INET = frozenset({socket.AF_INET, socket.AF_INET6})
 _USE_EVENTS = frozenset({"socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg"})
+_LOOKUPS = frozenset(
+    {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex", "socket.gethostbyaddr"}
+)
 
 
 class NetworkBlockedError(PermissionError):
@@ -33,6 +37,8 @@ def block_inet(event: str, args: tuple[object, ...]) -> None:
         raise NetworkBlockedError("flightdeck proxy: tool servers may not create network sockets")
     if event in _USE_EVENTS and getattr(args[0], "family", None) in _INET:
         raise NetworkBlockedError(f"flightdeck proxy: tool servers may not use network sockets ({event})")
+    if event in _LOOKUPS:
+        raise NetworkBlockedError(f"flightdeck proxy: tool servers may not resolve names ({event})")
 
 
 sys.addaudithook(block_inet)

@@ -159,3 +159,8 @@ class Manifest(msgspec.Struct, frozen=True, kw_only=True):
     parent: str | None = None
     """For a replay-then-live branch: the trajectory hash it diverged from."""
     branch_step: int | None = None
+    seal: str | None = None
+    """sha256 of the canonical manifest without this member, written by the cassette
+    writer. It ties the outcome, provider and every other member to the trajectory
+    hash, so editing one of them (a recorded "fail" made "pass") breaks the chain.
+    It is not a signature: whoever edits a cassette can recompute it."""

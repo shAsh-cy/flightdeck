@@ -51,6 +51,8 @@ def parse_plan(data: bytes, source: str = "<plan>") -> LoadedPlan:
         raw = tomllib.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"fault plan {source} is not valid TOML: {exc}") from exc
+    except RecursionError:
+        raise InputLimitError(f"fault plan {source} nests too deeply") from None
     try:
         plan = msgspec.convert(raw, FaultPlan)
     except msgspec.ValidationError as exc:

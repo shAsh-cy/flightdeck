@@ -23,9 +23,12 @@ from typing import Final
 
 import msgspec
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from flightdeck.contracts.errors import FlightdeckError, InfrastructureError, InputLimitError, ToolServerError
 from flightdeck.gateway.ports import (
@@ -44,6 +47,10 @@ __all__ = ["MAX_BODY_BYTES", "MAX_HUB_BODY_BYTES", "create_gateway_app"]
 MAX_BODY_BYTES: Final = 8 * 1024 * 1024
 MAX_HUB_BODY_BYTES: Final = 64 * 1024
 CHAT_METHOD: Final = "POST /v1/chat/completions"
+ALLOWED_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "[::1]", "flightdeck.local"})
+"""Host header names the gateway answers. Loopback names, and the name the in-process
+harness uses over ASGI (runner.trial.GATEWAY_ORIGIN). Any other name means a browser
+reached loopback through a rebound DNS name, which is refused."""
 JSON: Final = "application/json"
 
 _log = logging.getLogger(__name__)
@@ -51,6 +58,22 @@ _ENCODER: Final = msgspec.json.Encoder()
 _BEGIN: Final = msgspec.json.Decoder(BeginRequest)
 _INCIDENT: Final = msgspec.json.Decoder(IncidentRequest)
 _FINAL: Final = msgspec.json.Decoder(FinalStatusBody)
+
+
+class _StreamFlag(msgspec.Struct):
+    stream: object = False
+
+
+_STREAM: Final = msgspec.json.Decoder(_StreamFlag)
+
+
+def _asks_to_stream(body: bytes) -> bool:
+    """True when the request sets ``"stream": true``. Streaming (SSE) is not built (P1);
+    a body that is not a JSON object is left to the pipeline, which records it as sent."""
+    try:
+        return _STREAM.decode(body).stream is True
+    except msgspec.DecodeError:
+        return False
 
 
 def _error(status: int, message: str, error_type: str, code: str) -> Response:
@@ -98,6 +121,13 @@ class _Gateway:
             body = await _read_body(request, MAX_BODY_BYTES)
         except InputLimitError as exc:
             return _error(413, str(exc), "invalid_request_error", "request_too_large")
+        if _asks_to_stream(body):
+            return _error(
+                400,
+                "streaming responses are not supported; send the request with stream false",
+                "invalid_request_error",
+                "stream_not_supported",
+            )
         frame = Frame(
             channel=Channel.MODEL,
             direction=Direction.TO_UPSTREAM,
@@ -176,11 +206,41 @@ class _Gateway:
         return Response(result, media_type=JSON)
 
 
+def _host_name(header: str) -> str:
+    """The name in a Host header without its port: ``[::1]:80`` -> ``[::1]``."""
+    if header.startswith("["):
+        return header.split("]", 1)[0] + "]"
+    return header.rsplit(":", 1)[0]
+
+
+class _LocalCallersOnly:
+    """Refuses requests a web page could send to loopback: a Host header that is not a
+    loopback name (DNS rebinding), or any Origin header (agents, the SDK and the proxy
+    send none; a browser sends one with every cross-origin POST)."""
+
+    __slots__ = ("_app",)
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            if _host_name(headers.get("host", "")) not in ALLOWED_HOSTS or "origin" in headers:
+                refused = _error(
+                    403, "requests from web pages are refused", "invalid_request_error", "forbidden"
+                )
+                await refused(scope, receive, send)
+                return
+        await self._app(scope, receive, send)
+
+
 def create_gateway_app(registry: SessionRegistry) -> Starlette:
     """Build the gateway app. Serve it with serve_gateway (loopback only) or mount it
     in an httpx.ASGITransport for the in-process harness."""
     gateway = _Gateway(registry)
     return Starlette(
+        middleware=[Middleware(_LocalCallersOnly)],
         routes=[
             Route("/t/{token}/v1/chat/completions", gateway.chat_completions, methods=["POST"]),
             Route("/t/{token}/v1/models", gateway.models, methods=["GET"]),
@@ -188,5 +248,5 @@ def create_gateway_app(registry: SessionRegistry) -> Starlette:
             Route("/hub/{token}/info", gateway.hub_info, methods=["GET"]),
             Route("/hub/{token}/incident", gateway.hub_incident, methods=["POST"]),
             Route("/hub/{token}/finish", gateway.hub_finish, methods=["POST"]),
-        ]
+        ],
     )

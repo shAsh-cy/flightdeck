@@ -34,7 +34,11 @@ MAX_LINE_BYTES: Final[int] = 16 * 1024 * 1024
 MAX_JSON_DEPTH: Final[int] = 64
 
 _FILE_MODE: Final[int] = 0o644
-_JSON_STRING: Final[re.Pattern[bytes]] = re.compile(rb'"[^"\\]*(?:\\.[^"\\]*)*"', re.DOTALL)
+_JSON_STRING: Final[re.Pattern[bytes]] = re.compile(rb'"[^"]*(?:"|\Z)')
+"""A JSON string once escapes are removed, or an unterminated one up to the end of the
+input. Matching the unterminated case keeps the scan linear; without it every later
+quote starts a new attempt that runs to the end. An unterminated string is invalid
+JSON and the decoder rejects it afterwards."""
 _OPENERS: Final[frozenset[int]] = frozenset(b"[{")
 _NOT_BRACKETS: Final[bytes] = bytes(b for b in range(256) if b not in b"[]{}")
 _COMPONENT: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@+=-]*")
@@ -83,7 +87,10 @@ def check_depth(data: bytes, limit: int = MAX_JSON_DEPTH) -> None:
     Runs before decoding so a hostile file cannot exhaust the decoder's stack.
     """
     depth = 0
-    for byte in _JSON_STRING.sub(b"", data).translate(None, _NOT_BRACKETS):
+    # Escapes first, left to right as JSON reads them: an escaped backslash, then an
+    # escaped quote. What is left of a string has no quote inside it.
+    unescaped = data.replace(b"\\\\", b"").replace(b'\\"', b"")
+    for byte in _JSON_STRING.sub(b"", unescaped).translate(None, _NOT_BRACKETS):
         if byte in _OPENERS:
             depth += 1
             if depth > limit:

@@ -26,6 +26,7 @@ commit_msg = _load("commit_msg_check")
 check_text = _load("check_text")
 status_gate = _load("status_gate")
 coverage_gate = _load("coverage_gate")
+precommit = _load("precommit")
 
 
 def test_good_commit_message_passes() -> None:
@@ -78,3 +79,21 @@ def test_coverage_gate_computes_per_package_totals() -> None:
     }
     assert coverage_gate.package_totals(files, "packages/core/src/") == (10, 9, 4, 3)
     assert coverage_gate.pct(0, 0) == 100.0
+
+
+def test_precommit_checks_the_staged_content_not_the_working_file() -> None:
+    """The hook is given staged bytes; what the working tree holds does not matter."""
+    staged = {"docs/NOTE.md": "a staged em dash \u2014 here".encode()}
+    assert precommit.text_problems(list(staged), staged) == ["docs/NOTE.md:1: em dash"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("folder", ["cassettes/sim/x", "results", "site/data"])
+def test_precommit_scans_staged_results_and_site_data_for_secrets(folder: str) -> None:
+    from flightdeck.redaction.fixtures import KNOWN_SECRETS
+
+    rel = f"{folder}/leak.json"
+    staged = {rel: ('{"note": "' + KNOWN_SECRETS[0].secret + '"}').encode()}
+    assert precommit.scan(list(staged), staged) != 0
+    clean = {rel: b'{"note": "nothing to see"}'}
+    assert precommit.scan(list(clean), clean) == 0

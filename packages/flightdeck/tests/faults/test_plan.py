@@ -156,3 +156,9 @@ def test_every_repository_plan_loads() -> None:
         loaded = load_plan(PLANS / f"{name}.toml")
         assert loaded.plan.id == name
     assert load_plan(PLANS / "clean.toml").plan.rules == ()
+
+
+def test_a_deeply_nested_plan_is_an_input_limit_not_a_crash() -> None:
+    plan = ("x = " + "[" * 5000 + "]" * 5000 + "\n").encode()
+    with pytest.raises(InputLimitError, match="nests too deeply"):
+        parse_plan(plan)

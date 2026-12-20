@@ -31,7 +31,15 @@ from flightdeck.cassette.files import (
     safe_component,
 )
 from flightdeck.cassette.keys import key_for
-from flightdeck.cassette.records import BlobSaver, frame_from_message, message_from_frame, record_hash, seal
+from flightdeck.cassette.records import (
+    BlobSaver,
+    frame_from_message,
+    manifest_seal,
+    message_from_frame,
+    record_hash,
+    seal,
+    sealed_manifest,
+)
 from flightdeck.cassette.spool import read_spool
 from flightdeck.contracts.cassette import GENESIS_HASH, Manifest, StepRecord
 from flightdeck.contracts.errors import CassetteError, InputLimitError
@@ -139,8 +147,12 @@ class FilesystemTrajectoryWriter:
             raise CassetteError(f"{FRAMES_FILE} would be larger than {MAX_FRAMES_BYTES} bytes")
         self._directory.mkdir(parents=True, exist_ok=True)
         confine(self._root, self._directory)
+        # A cassette with a manifest is complete. When one is rewritten, the old manifest
+        # goes first, so a crash between the two writes leaves an incomplete cassette
+        # (ignored) rather than new frames under the old manifest.
+        (self._directory / MANIFEST_FILE).unlink(missing_ok=True)
         atomic_write(self._directory / FRAMES_FILE, frames)
-        atomic_write(self._directory / MANIFEST_FILE, canonical(manifest))
+        atomic_write(self._directory / MANIFEST_FILE, canonical(sealed_manifest(manifest)))
         self._finished = True
         return self._directory
 
@@ -344,7 +356,11 @@ def _chain_intact(lines: Sequence[bytes], records: Sequence[StepRecord], manifes
         if not intact:
             return False
         prev = record.hash
-    return manifest.trajectory_hash == prev and manifest.steps == len(records)
+    return (
+        manifest.trajectory_hash == prev
+        and manifest.steps == len(records)
+        and manifest.seal == manifest_seal(manifest)
+    )
 
 
 def _index(records: Sequence[StepRecord]) -> dict[IndexKey, StepRecord]:

@@ -9,7 +9,7 @@ from collections.abc import Callable
 import msgspec
 
 from flightdeck.canonical.hashing import hash_value, sha256_hex
-from flightdeck.contracts.cassette import BLOB_THRESHOLD, Body, Message, StepRecord
+from flightdeck.contracts.cassette import BLOB_THRESHOLD, Body, Manifest, Message, StepRecord
 from flightdeck.contracts.errors import CassetteError
 from flightdeck_core.types import Channel, Direction, Frame, InjectedFault
 
@@ -20,9 +20,11 @@ __all__ = [
     "body_matches",
     "encode_body",
     "frame_from_message",
+    "manifest_seal",
     "message_from_frame",
     "record_hash",
     "seal",
+    "sealed_manifest",
 ]
 
 type BlobSaver = Callable[[bytes], str]
@@ -108,6 +110,17 @@ def record_hash(record: StepRecord) -> str:
 def seal(record: StepRecord) -> StepRecord:
     """``record`` with ``hash`` set from its other fields (``prev`` included)."""
     return msgspec.structs.replace(record, hash=record_hash(record))
+
+
+def manifest_seal(manifest: Manifest) -> str:
+    """sha256 of canonical JSON of the manifest without its ``seal`` member."""
+    fields = msgspec.to_builtins(manifest)
+    fields.pop("seal", None)
+    return hash_value(fields)
+
+
+def sealed_manifest(manifest: Manifest) -> Manifest:
+    return msgspec.structs.replace(manifest, seal=manifest_seal(manifest))
 
 
 def _no_blobs(digest: str) -> bytes:  # pragma: no cover - callers check blob first

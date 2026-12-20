@@ -164,3 +164,21 @@ async def test_a_python_server_started_by_the_proxy_has_no_network_and_no_keys()
     assert report["nofile"] == [256, 256]
     assert report["cpu"] == [600, 600]
     assert report["as"] == [4 * 1024**3, 4 * 1024**3]
+
+
+@pytest.mark.parametrize(
+    ("event", "args"),
+    [
+        ("socket.getaddrinfo", ("example.com", 443, 0, 0, 0)),
+        ("socket.gethostbyname", ("example.com",)),
+        ("socket.gethostbyname_ex", ("example.com",)),
+        ("socket.gethostbyaddr", ("192.0.2.1",)),
+    ],
+)
+def test_guard_blocks_name_lookups(
+    monkeypatch: pytest.MonkeyPatch, event: str, args: tuple[object, ...]
+) -> None:
+    """A lookup carries data out through the resolver even with no socket of the server's own."""
+    guard = load_guard(monkeypatch)
+    with pytest.raises(PermissionError, match="may not resolve names"):
+        guard.block_inet(event, args)

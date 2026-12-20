@@ -89,7 +89,7 @@ def registry(session: FakeSession) -> FakeRegistry:
 @pytest.fixture
 async def client(registry: FakeRegistry) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=create_gateway_app(registry))
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as http:
         yield http
 
 

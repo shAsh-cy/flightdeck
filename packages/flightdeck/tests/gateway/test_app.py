@@ -106,6 +106,24 @@ async def test_streamed_body_over_the_limit_is_refused(client: httpx.AsyncClient
     assert session.exchanges == []
 
 
+async def test_a_streaming_request_is_refused_before_the_pipeline(
+    client: httpx.AsyncClient, session: Fake
+) -> None:
+    response = await client.post(CHAT, content=BODY[:-1] + b',"stream":true}')
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "stream_not_supported"
+    assert session.exchanges == []
+
+
+@pytest.mark.parametrize("stream", [b"false", b"null", b'"yes"'])
+async def test_a_request_that_does_not_stream_goes_through(
+    client: httpx.AsyncClient, session: Fake, stream: bytes
+) -> None:
+    response = await client.post(CHAT, content=BODY[:-1] + b',"stream":' + stream + b"}")
+    assert response.status_code == 200
+    assert len(session.exchanges) == 1
+
+
 async def test_body_at_the_limit_is_accepted(client: httpx.AsyncClient, session: Fake) -> None:
     response = await client.post(CHAT, content=b"x" * MAX_BODY_BYTES)
     assert response.status_code == 200
@@ -284,7 +302,7 @@ class Finisher:
 async def finisher_client() -> AsyncIterator[tuple[httpx.AsyncClient, Finisher]]:
     finisher = Finisher()
     transport = httpx.ASGITransport(app=create_gateway_app(finisher))
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as http:
         yield http, finisher
 
 
@@ -303,3 +321,30 @@ async def test_hub_finish_hands_the_final_status_to_the_host(
         ("tok", None),
         ("other", None),
     ]
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:8765", "localhost", "[::1]:9000", "flightdeck.local"])
+async def test_loopback_host_names_are_answered(registry: Fake, host: str) -> None:
+    transport = httpx.ASGITransport(app=create_gateway_app(registry))
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as http:
+        response = await http.get("/t/tok/v1/models", headers={"host": host})
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"host": "attacker.example:8765"},  # DNS rebinding: the page's own name
+        {"host": "127.0.0.1.attacker.example"},
+        {"host": "127.0.0.1:8765", "origin": "https://attacker.example"},  # cross-origin POST
+        {"host": "127.0.0.1:8765", "origin": "null"},
+    ],
+)
+async def test_requests_a_web_page_could_send_are_refused(
+    registry: Fake, session: Fake, headers: dict[str, str]
+) -> None:
+    transport = httpx.ASGITransport(app=create_gateway_app(registry))
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as http:
+        response = await http.post(CHAT, content=BODY, headers=headers)
+    assert response.status_code == 403
+    assert session.exchanges == []

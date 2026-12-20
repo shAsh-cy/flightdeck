@@ -32,6 +32,8 @@ None measured yet; `make perf` has not run on this commit.
 
 - P1: the MCP Streamable HTTP transport for the proxy is not built; only stdio is proxied.
 - P1: the LangGraph subject is not built.
+- P1: streaming (SSE) on the model channel is not built. The gateway answers a request with `"stream": true` with HTTP 400, code `stream_not_supported`.
+- P1: the LLM judge labeller is not built. `flightdeck judge-agreement` (Cohen's kappa against at least 30 owner labels) and the labelling view are built; a command that produces the judge's labels with the local model is not.
 - P2: forking a trajectory at a step from the UI is not built.
 
 ## Known issues

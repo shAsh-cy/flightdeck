@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import secrets
+from typing import Final
+
 import msgspec
 
-from flightdeck.canonical.hashing import hash_value
+from flightdeck.canonical.hashing import hmac_sha256_hex
+from flightdeck.canonical.json import canonical
 from flightdeck.contracts.cassette import Mode, TrialOutcome
 from flightdeck.contracts.ports import CassetteRef, TrialKey
+
+_TOKEN_KEY: Final = secrets.token_bytes(32)
+"""Never written anywhere; a token is only meaningful to the process that issued it."""
 
 
 class TrialSpec(msgspec.Struct, frozen=True, kw_only=True):
@@ -54,10 +61,13 @@ class TrialSpec(msgspec.Struct, frozen=True, kw_only=True):
         )
 
     def token(self) -> str:
-        """Gateway route token. Derived from the coordinates, so it needs no randomness and
-        two concurrent trials never share one."""
+        """Gateway route token: an HMAC of the coordinates under a key drawn once per
+        process. The same spec gets the same token within a process and two concurrent
+        trials never share one, while another local user cannot compute it from the
+        public run id and task. The token never reaches a cassette."""
         coordinates = [self.run_id, self.agent_id, self.subject, self.task, self.fault_plan]
-        return hash_value([*coordinates, self.seed, self.trial, self.mode.value])[:24]
+        message = canonical([*coordinates, self.seed, self.trial, self.mode.value])
+        return hmac_sha256_hex(_TOKEN_KEY, message)[:32]
 
 
 class TrialResult(msgspec.Struct, frozen=True, kw_only=True):

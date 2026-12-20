@@ -83,6 +83,17 @@
         "redaction_rules": {
           "type": "string"
         },
+        "seal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "seed": {
           "type": "integer"
         },

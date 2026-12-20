@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 import msgspec
@@ -12,6 +13,9 @@ import pytest
 from flightdeck.canonical.hashing import hash_value, sha256_hex
 from flightdeck.canonical.json import canonical
 from flightdeck.cassette import FilesystemCassetteStore, key_for
+from flightdeck.cassette import store as store_module
+from flightdeck.cassette.files import check_depth
+from flightdeck.cassette.records import sealed_manifest
 from flightdeck.cassette.spool import encode_draft, read_spool
 from flightdeck.cassette.store import BlobStore, FilesystemTrajectoryReader
 from flightdeck.contracts.cassette import (
@@ -378,6 +382,46 @@ def test_manifest_naming_another_trajectory_breaks_the_chain(
     assert not store.reader(REF).verify_chain()
 
 
+def test_an_edited_outcome_breaks_the_chain(store: FilesystemCassetteStore, tmp_path: Path) -> None:
+    """A pull request that turns a recorded fail into a pass is caught (manifest seal)."""
+    record(store, [draft(0)])
+    path = tmp_path / "cassettes" / "sim" / REF.path() / "manifest.json"
+    assert store.reader(REF).verify_chain()
+    value = json.loads(path.read_bytes())
+    value["outcome"]["verdict"] = "fail" if value["outcome"]["verdict"] == "pass" else "pass"
+    path.write_bytes(canonical(value))
+    assert not store.reader(REF).verify_chain()
+
+
+def test_a_manifest_without_a_seal_breaks_the_chain(store: FilesystemCassetteStore, tmp_path: Path) -> None:
+    record(store, [draft(0)])
+    path = tmp_path / "cassettes" / "sim" / REF.path() / "manifest.json"
+    value = json.loads(path.read_bytes())
+    del value["seal"]
+    path.write_bytes(canonical(value))
+    assert not store.reader(REF).verify_chain()
+
+
+def test_a_rewrite_removes_the_old_manifest_before_the_frames(
+    store: FilesystemCassetteStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A crash after the frames are replaced leaves no manifest, never a stale one."""
+    record(store, [draft(0)])
+    directory = tmp_path / "cassettes" / "sim" / REF.path()
+    real = store_module.atomic_write
+
+    def crash_after_frames(path: Path, data: bytes) -> None:
+        real(path, data)
+        if path.name == "frames.jsonl":
+            raise OSError("crash")
+
+    monkeypatch.setattr(store_module, "atomic_write", crash_after_frames)
+    with pytest.raises(OSError, match="crash"):
+        record(store, [draft(0), draft(1)])
+    assert not (directory / "manifest.json").exists()
+    assert list(store.refs("sim")) == []
+
+
 def test_consistent_forgery_is_caught_at_lookup(store: FilesystemCassetteStore, tmp_path: Path) -> None:
     """A record whose request was swapped and whose chain was recomputed still
     cannot be served: its request does not produce its key (I1)."""
@@ -389,7 +433,8 @@ def test_consistent_forgery_is_caught_at_lookup(store: FilesystemCassetteStore, 
     del value["hash"]
     value["hash"] = hash_value(value)
     path.write_bytes(canonical(value) + b"\n")
-    (path.parent / "manifest.json").write_bytes(canonical(manifest(value["hash"], 1)))
+    # A consistent forger recomputes the manifest's seal too.
+    (path.parent / "manifest.json").write_bytes(canonical(sealed_manifest(manifest(value["hash"], 1))))
     reader = store.reader(REF)
     assert reader.verify_chain()
     with pytest.raises(CassetteError, match="does not match its key"):
@@ -526,6 +571,34 @@ def test_brackets_inside_strings_do_not_count_as_depth(store: FilesystemCassette
     nested = json.dumps({"text": "[" * 500 + '\\"{' * 100}).encode()
     record(store, [draft(0, resp=response(0, nested))])
     assert store.reader(REF).verify_chain()
+
+
+@pytest.mark.parametrize(
+    ("data", "deepest"),
+    [
+        (b'["\\\\", ["x"]]', 2),  # an escaped backslash does not escape the closing quote
+        (b'{"a": "\\"[[[["}', 1),  # an escaped quote does not end the string
+        (b'[["\\\\\\"]"]]', 2),  # backslash pair, then an escaped quote
+    ],
+)
+def test_depth_reads_escapes_as_json_does(data: bytes, deepest: int) -> None:
+    check_depth(data, limit=deepest)
+    with pytest.raises(InputLimitError):
+        check_depth(data, limit=deepest - 1)
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        b'"' + b'\\"' * 500_000,  # escaped quotes with no closing quote
+        b'"' + b'\\"' * 500_000 + b"\\",  # the same, ending in a lone backslash
+    ],
+)
+def test_depth_check_is_linear_on_unterminated_strings(hostile: bytes) -> None:
+    """Before the fix 80 KB of this took minutes; 1 MB must now take well under a second."""
+    started = time.monotonic()
+    check_depth(hostile)
+    assert time.monotonic() - started < 2.0
 
 
 def test_writer_refuses_records_the_reader_would_refuse(

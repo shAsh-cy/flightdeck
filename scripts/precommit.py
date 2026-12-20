@@ -1,52 +1,83 @@
 """pre-commit hook body. Standard library only.
 
-Blocks local-only files, files over 1 MB outside cassette blobs, banned text in
-staged public files, and (once the scanner exists) unredacted secrets in staged
-cassettes.
+Checks what is staged, not the working tree: a file staged and then cleaned in the
+working tree is still checked as it will be committed. Blocks local-only files,
+files over 1 MB outside cassette blobs, banned text in staged public files, and
+unredacted secrets in staged cassettes, results and site data.
 """
 
 from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import check_text  # noqa: E402 - the scripts folder is put on the path just above
+
 LOCAL_ONLY = ("OWNER_GUIDE.md", ".flightdeck-local/")
+SCANNED = ("cassettes/", "results/", "site/data/")
 MAX_BYTES = 1024 * 1024
 
 
+def git(*args: str) -> bytes:
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True).stdout
+
+
 def staged() -> list[str]:
-    out = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    return [line for line in out.splitlines() if line]
+    out = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").decode()
+    return [name for name in out.split("\0") if name]
+
+
+def staged_bytes(rel: str) -> bytes:
+    return git("show", f":{rel}")
+
+
+def text_problems(files: list[str], blobs: dict[str, bytes]) -> list[str]:
+    found: list[str] = []
+    for rel in files:
+        if rel.startswith(check_text.EXCLUDED_PREFIXES) or rel in check_text.EXCLUDED_FILES:
+            continue
+        if Path(rel).suffix in check_text.TEXT_SUFFIXES:
+            found.extend(check_text.problems_in(rel, blobs[rel].decode("utf-8", errors="replace")))
+    return found
+
+
+def scan(files: list[str], blobs: dict[str, bytes]) -> int:
+    """Run the secret scanner over a copy of the staged files. No scanner, no commit."""
+    targets = [rel for rel in files if rel.startswith(SCANNED)]
+    if not targets:
+        return 0
+    scanner = ROOT / ".venv/bin/flightdeck"
+    if not scanner.exists():
+        sys.stderr.write("pre-commit: cassettes, results or site data are staged but .venv/bin/flightdeck\n")
+        sys.stderr.write("pre-commit: is missing, so they cannot be scanned; run make setup\n")
+        return 1
+    with tempfile.TemporaryDirectory(prefix="flightdeck-precommit-") as tmp:
+        for rel in targets:
+            copy = Path(tmp) / rel
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes(blobs[rel])
+        return subprocess.run(
+            [str(scanner), "--config", str(ROOT / "flightdeck.toml"), "scan", "--paths", *targets],
+            cwd=tmp,
+            check=False,
+        ).returncode
 
 
 def main() -> int:
     files = staged()
+    blobs = {rel: staged_bytes(rel) for rel in files}
     problems = [f"local-only file staged: {f}" for f in files if f.startswith(LOCAL_ONLY)]
-    for rel in files:
-        path = ROOT / rel
-        if path.is_file() and path.stat().st_size > MAX_BYTES and "/blobs/" not in rel:
-            problems.append(f"{rel} is over 1 MB")
+    problems += [f"{f} is over 1 MB" for f in files if len(blobs[f]) > MAX_BYTES and "/blobs/" not in f]
+    problems += text_problems(files, blobs)
     for problem in problems:
         sys.stderr.write(f"pre-commit: {problem}\n")
-    text_rc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/check_text.py"), *files], cwd=ROOT, check=False
-    ).returncode
-    scan_rc = 0
-    cassettes = [f for f in files if f.startswith("cassettes/")]
-    scanner = ROOT / ".venv/bin/flightdeck"
-    if cassettes and scanner.exists():
-        scan_rc = subprocess.run(
-            [str(scanner), "scan", "--paths", *cassettes], cwd=ROOT, check=False
-        ).returncode
-    return 1 if problems or text_rc or scan_rc else 0
+    scan_rc = scan(files, blobs)
+    return 1 if problems or scan_rc else 0
 
 
 if __name__ == "__main__":
