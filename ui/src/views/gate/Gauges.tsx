@@ -1,7 +1,7 @@
-import type { Strategy, StrategySummary } from "../../generated/results";
+import type { MutantRow, Strategy, StrategySummary } from "../../generated/results";
 import { integer, strategyName } from "../../lib/format";
 import { fullScale, needleAngle } from "./gauge";
-import { auditsMasking } from "./rows";
+import { maskedSummary } from "./rows";
 
 interface DialProps {
   label: string;
@@ -35,13 +35,20 @@ function Dial({ label, value, full }: DialProps) {
   );
 }
 
-function Facts({ summary, simulated }: { summary: StrategySummary; simulated: boolean }) {
+/** What each strategy does, in one sentence. */
+const HOW: Record<Strategy, string> = {
+  "fixed-n": "Runs every planned trial. It stops early only at a new safety failure, such as a second refund.",
+  sequential: "Compares the old and new agent after every pair of trials, and stops once the answer is clear.",
+  "sequential-impact": "Replays the recordings first, skips the tasks that replay unchanged, and tests the rest as Sequential does.",
+};
+
+function Facts({ summary, rows, simulated }: { summary: StrategySummary; rows: readonly MutantRow[]; simulated: boolean }) {
   const facts: [string, string][] = [
     ["Mutants caught", `${String(summary.mutants_detected)} of ${String(summary.mutants_total)}`],
     ["False alarms", `${String(summary.false_alarms)} of ${String(summary.nulls_total)}`],
     ["Inconclusive", String(summary.inconclusive)],
     [simulated ? "All tokens (estimated)" : "All tokens", integer(summary.tokens)],
-    ["Masked changes", auditsMasking(summary.strategy) ? String(summary.masked_changes) : "not audited"],
+    ["Masked changes", maskedSummary(summary.strategy, rows)],
   ];
   return (
     <dl className="facts">
@@ -57,12 +64,13 @@ function Facts({ summary, simulated }: { summary: StrategySummary; simulated: bo
 
 interface GaugesProps {
   strategies: readonly StrategySummary[];
+  rows: readonly MutantRow[];
   simulated: boolean;
   shown: Strategy;
 }
 
 /** The three strategies side by side: what each decision cost and what it found. */
-export function Gauges({ strategies, simulated, shown }: GaugesProps) {
+export function Gauges({ strategies, rows, simulated, shown }: GaugesProps) {
   const trials = fullScale(Math.max(0, ...strategies.map((s) => s.trials)));
   const tokens = fullScale(Math.max(0, ...strategies.map((s) => s.median_tokens_per_decision)));
   return (
@@ -70,12 +78,13 @@ export function Gauges({ strategies, simulated, shown }: GaugesProps) {
       {strategies.map((s) => (
         <li key={s.strategy} className={`instrument gauge${s.strategy === shown ? " gauge--shown" : ""}`}>
           <h3 className="gauge__name">{strategyName(s.strategy)}</h3>
+          <p className="gauge__how">{HOW[s.strategy]}</p>
           <p className="gauge__shown">{s.strategy === shown ? "Shown on the board" : ""}</p>
           <div className="gauge__dials">
             <Dial label="candidate trials, all changes" value={s.trials} full={trials} />
             <Dial label="median tokens per decision" value={s.median_tokens_per_decision} full={tokens} />
           </div>
-          <Facts summary={s} simulated={simulated} />
+          <Facts summary={s} rows={rows} simulated={simulated} />
         </li>
       ))}
     </ul>

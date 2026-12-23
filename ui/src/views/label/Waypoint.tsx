@@ -4,7 +4,7 @@ import { KindLabel } from "../../components/StepCard";
 
 function Fault({ fault }: { fault: FaultMark }) {
   return (
-    <p className="waypoint__fault">
+    <p className="track-step__fault">
       <Badge tone="fault" icon="fault">Injected fault</Badge>{" "}
       <span>
         <span className="mono">{fault.operator}</span> on {fault.channel} target <span className="mono">{fault.target}</span>
@@ -17,7 +17,7 @@ function Fault({ fault }: { fault: FaultMark }) {
 function Recorded({ name, text }: { name: string; text: string }) {
   if (text === "") return null;
   return (
-    <div className="waypoint__part">
+    <div className="track-step__part">
       <dt>{name}</dt>
       <dd>{text}</dd>
     </div>
@@ -28,16 +28,16 @@ function Recorded({ name, text }: { name: string; text: string }) {
 export function Waypoint({ step }: { step: StepView }) {
   const faults = step.faults ?? [];
   return (
-    <li className={`waypoint waypoint--${step.status}`}>
-      <p className="waypoint__head">
-        <span className="waypoint__number">{step.index + 1}</span>
-        <span className="waypoint__title mono">{step.title}</span>
+    <li className={`track-step track-step--${step.status}`}>
+      <p className="track-step__head">
+        <span className="track-step__number">{step.index + 1}</span>
+        <span className="track-step__title mono">{step.title}</span>
         <KindLabel kind={step.kind} />
         {step.status === "error" && <Badge tone="bad" icon="cross">Error</Badge>}
         {step.status === "fault" && faults.length === 0 && <Badge tone="fault" icon="fault">Fault</Badge>}
       </p>
       {faults.map((fault, i) => <Fault key={`${fault.operator}-${String(i)}`} fault={fault} />)}
-      <dl className="waypoint__detail">
+      <dl className="track-step__detail">
         <Recorded name="Request" text={step.request_text} />
         <Recorded name="Response" text={step.response_text} />
       </dl>

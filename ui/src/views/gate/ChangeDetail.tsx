@@ -2,22 +2,21 @@ import type { Strategy } from "../../generated/results";
 import { DataTable } from "../../components/DataTable";
 import { integer, strategyName } from "../../lib/format";
 import { StatusWord } from "./Flap";
-import { auditsMasking, statusOf, type ChangeGroup } from "./rows";
+import { auditsMasking, maskedText, statusOf, type ChangeGroup } from "./rows";
 
 const HEADERS = ["Strategy", "Status", "Trials", "Tokens", "Prediction held", "Tasks passed on replay alone", "Masked change"];
 
 function cells(group: ChangeGroup, strategy: Strategy) {
   const row = group.byStrategy[strategy];
   if (row === undefined) return [strategyName(strategy), "not run", "", "", "", "", ""];
-  const audited = auditsMasking(strategy);
   return [
     strategyName(strategy),
     <StatusWord key="status" status={statusOf(row)} />,
     integer(row.trials),
     integer(row.tokens),
     row.prediction_held ? "yes" : "no",
-    audited ? row.tasks_replayed_clean : "not used",
-    audited ? (row.masked ? "yes" : "no") : "not audited",
+    auditsMasking(strategy) ? row.tasks_replayed_clean : "not used",
+    maskedText(row),
   ];
 }
 

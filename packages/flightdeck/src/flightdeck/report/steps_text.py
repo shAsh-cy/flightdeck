@@ -34,13 +34,32 @@ def faults_clause(faults: Sequence[FaultMark]) -> str:
     return " and ".join(f"the fault plan {fault_action(mark)}" for mark in faults)
 
 
-def previous_attempt(trajectory: Trajectory, index: int) -> StepFacts | None:
-    """The latest earlier call to the same tool, if it did not succeed: this step retries it."""
-    step = trajectory.steps[index]
+def _failed_before(trajectory: Trajectory, index: int) -> StepFacts | None:
+    """The latest earlier step of the same kind and title, if it did not succeed."""
+    view = trajectory.steps[index].view
     for earlier in reversed(trajectory.steps[:index]):
-        if earlier.view.kind is StepKind.TOOL_CALL and earlier.view.title == step.view.title:
+        if (earlier.view.kind, earlier.view.title) == (view.kind, view.title):
             return earlier if earlier.view.status is not StepStatus.OK else None
     return None
+
+
+def previous_attempt(trajectory: Trajectory, index: int) -> StepFacts | None:
+    """The latest earlier call to the same tool, if it did not succeed: this step retries it."""
+    is_tool = trajectory.steps[index].view.kind is StepKind.TOOL_CALL
+    return _failed_before(trajectory, index) if is_tool else None
+
+
+def wait_before(trajectory: Trajectory, index: int) -> int:
+    """Virtual milliseconds between the step before this one and this one."""
+    sent = trajectory.steps[index].view.vt_ms
+    return sent - (trajectory.steps[index - 1].view.vt_ms if index else 0)
+
+
+def sent_phrase(trajectory: Trajectory, index: int) -> str:
+    step = trajectory.steps[index]
+    failed = _failed_before(trajectory, index)
+    waited = "" if failed is None else wait_phrase(step, failed)
+    return f"at {step.view.vt_ms} ms virtual time{waited}"
 
 
 def key_phrase(step: StepFacts, prev: StepFacts) -> str:

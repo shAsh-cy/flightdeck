@@ -63,17 +63,17 @@ export function VerdictPanel({ scenario, gate, delay }: { scenario: Scenario; ga
   const verdict = verdictOf(scenario, gate.status === "ready" ? gate.data : null);
   const words = verdictWords(verdict);
   return (
-    <section className={`verdict verdict--${waiting ? "neutral" : words.tone}`} aria-labelledby="verdict-title">
-      <p className="verdict__plate">{decided(scenario)}</p>
-      <div className="verdict__body" style={{ animationDelay: `${String(Math.round(delay))}ms` }}>
-        <h2 id="verdict-title" className="verdict__title">
+    <section className={`ending ending--${waiting ? "neutral" : words.tone}`} aria-labelledby="verdict-title">
+      <p className="ending__plate">{decided(scenario)}</p>
+      <div className="ending__body" style={{ animationDelay: `${String(Math.round(delay))}ms` }}>
+        <h2 id="verdict-title" className="ending__title">
           {waiting ? "Loading the gate decision" : <><strong>{words.lead}</strong> {words.rest}</>}
         </h2>
-        <p className="verdict__text">{scenario.conclusion}</p>
+        <p className="ending__text">{scenario.conclusion}</p>
         <Badge tone={outcome.tone} icon={toneIcon(outcome.tone)}>Candidate: {outcome.text}</Badge>
         {verdict.trials.length > 0 && <TrialBars trials={verdict.trials} harmless={verdict.kind === "cleared" || verdict.kind === "false-alarm"} />}
         {scenario.mutant === null && <TokenBars scenario={scenario} />}
-        {verdict.kind === "missed" && <a className="verdict__link" href={hrefFor("gate")}>Read the recorded decision on this miss</a>}
+        {verdict.kind === "missed" && <a className="ending__link" href={hrefFor("gate")}>Read the recorded decision on this miss</a>}
       </div>
     </section>
   );

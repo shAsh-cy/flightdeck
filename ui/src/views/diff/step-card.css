@@ -1,5 +1,5 @@
-/* Step card */
-.step {
+/* Step card on the tape. The kind of a step is also shown by the labelling view. */
+.lanes .step {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -9,19 +9,19 @@
   background: var(--surface);
 }
 
-.step--fault {
+.lanes .step--fault {
   border-color: var(--fault);
 }
 
-.step--error {
+.lanes .step--error {
   border-color: var(--bad);
 }
 
-.step--selected {
+.lanes .step--selected {
   box-shadow: 0 0 0 2px var(--select);
 }
 
-.step__lane {
+.lanes .step__lane {
   display: none;
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -30,37 +30,38 @@
   letter-spacing: 0.04em;
 }
 
-.step__head {
+.lanes .step__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
 
-.step__name {
+.lanes .step__name {
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
 }
 
-.step__select {
+.lanes .step__select {
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent);
+  min-height: 24px;
   text-align: left;
   cursor: pointer;
 }
 
-.step__select:hover {
+.lanes .step__select:hover {
   text-decoration: underline;
 }
 
-.step__index {
+.lanes .step__index {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.step__title {
+.lanes .step__title {
   color: inherit;
 }
 
@@ -72,7 +73,7 @@
   font-size: var(--text-xs);
 }
 
-.step__summary {
+.lanes .step__summary {
   overflow: hidden;
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -80,30 +81,30 @@
   white-space: nowrap;
 }
 
-.step__detail {
+.lanes .step__detail {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
 }
 
-.step__detail dt {
+.lanes .step__detail dt {
   color: var(--text-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
   line-height: 1.9;
 }
 
-.step__fault {
+.lanes .step__fault {
   display: contents;
 }
 
-.step__text {
+.lanes .step__text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.slot {
+.lanes .slot {
   display: grid;
   place-content: center;
   min-height: 56px;

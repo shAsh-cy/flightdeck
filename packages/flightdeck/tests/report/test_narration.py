@@ -113,15 +113,19 @@ def test_rate_limit_storm_is_merged(fx) -> None:
     texts = _texts(fx, base, cand, subject="catalog", task="catalog-01")
     assert texts[0] == "Step 1: the fault plan rate-limits the call to search_products for 2 s (rate_limit)."
     assert texts[1] == (
+        "Step 2: the baseline sends this at 3000 ms virtual time after waiting 2 s, "
+        "the candidate at 1000 ms virtual time without waiting the 2 s it was told to."
+    )
+    assert texts[2] == (
         'Step 2: both send the same request to search_products; the baseline gets {"items":[]}; for the '
         "candidate the fault plan rate-limits the call to search_products for 2 s (rate_limit)."
     )
-    assert texts[2] == (
+    assert texts[3] == (
         "Candidate steps 3 to 5, 3 times: retries search_products without waiting "
         "the 2 s it was told to, "
         "and the fault plan rate-limits the call to search_products for 2 s (rate_limit)."
     )
-    assert texts[3].startswith(
+    assert texts[4].startswith(
         "Baseline step 3, candidate step 6: the model requests differ; "
         "the baseline's model answers final_status(done)"
     )
@@ -335,7 +339,8 @@ def test_equal_text_from_different_bytes_is_not_quoted_twice(fx) -> None:
     texts = _texts(fx, [fx.model("a", content="hi")], [fx.model("a", content="hi", usage=(1, 1))])
     assert texts == [
         "Step 1: both send the same request to the model and get the same answer; "
-        "the messages differ only outside it."
+        "the messages differ only outside it: usage.completion_tokens is 5 in the baseline and 1 in the "
+        "candidate; usage.prompt_tokens is 10 in the baseline and 1 in the candidate."
     ]
 
 

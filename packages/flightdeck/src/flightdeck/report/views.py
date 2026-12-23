@@ -1,8 +1,8 @@
 """Trajectory views: recorded step records turned into what the UI and narration show.
 
 A view is a summary. Each StepFacts keeps, next to the StepView, what narration needs
-from the record (arguments, the response digest, the request and response text before
-they were cut), so two sides are compared in full and not by their excerpts.
+from the record (arguments, the response digest, the request and response before they
+were cut), so two sides are compared in full and not by their excerpts.
 """
 
 from __future__ import annotations
@@ -57,6 +57,10 @@ class StepFacts:
     """The request text of the view, uncut."""
     response: str
     """The response text of the view, uncut."""
+    sent: Mapping[str, object]
+    """The parsed request body; empty when it is not a JSON object."""
+    received: Mapping[str, object]
+    """The parsed response body; empty when it is not a JSON object (a stream, a cut body)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +159,8 @@ def step_facts(index: int, record: StepRecord, blobs: BlobLoader) -> StepFacts:
         tokens=parts.tokens,
         request=parts.request.text,
         response=parts.response.text,
+        sent=request,
+        received=as_mapping(decode_json(response_text)),
     )
 
 

@@ -18,12 +18,17 @@
   border-color: var(--select);
 }
 
+.gauge__how {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .gauge__name {
   font-size: var(--text-md);
   line-height: var(--leading-tight);
 }
 
-/* The line is there on every card, so the dials of the three stay level. */
+/* The line is there on every card, so the text of the three stays level. */
 .gauge__shown {
   min-height: 1.5em;
   margin-top: calc(-1 * var(--space-2));
@@ -64,7 +69,7 @@
 
 .dial__face text {
   fill: var(--text-muted);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9px;
 }
 
@@ -73,7 +78,7 @@
 }
 
 .dial__number {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xl);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
@@ -96,7 +101,7 @@
 .facts dt { color: var(--text-muted); }
 
 .facts dd {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--weight-strong);
   text-align: right;
 }
@@ -275,70 +280,54 @@
   max-width: 96ch;
 }
 
-/* Flap: one tile split by a hinge line. */
-.flap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 32px;
-  padding: 0 var(--space-3);
+/* Flap: a slot with a hinge, and the leaf that swings into it. The hinge shows as a notch
+   cut into each edge: a line would strike the text through, a dash would read as a minus. */
+.flap,
+.flap__leaf {
   border-radius: 4px;
-  background: linear-gradient(var(--surface-2) calc(50% - 1px), var(--grid-line) calc(50% - 1px) 50%, var(--surface-2) 50%);
+  background:
+    linear-gradient(var(--surface), var(--surface)) 0 50% / 4px 4px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 100% 50% / 4px 4px no-repeat,
+    var(--surface-2);
+}
+
+.flap {
+  display: inline-grid;
   font-family: var(--font-mono);
   font-weight: var(--weight-strong);
   white-space: nowrap;
 }
 
-.board__subject .flap { font-weight: var(--weight-regular); }
-.board__status .flap { min-width: 148px; justify-content: flex-start; }
-.board__subject .flap { min-width: 100px; justify-content: flex-start; }
-.board__num .flap { min-width: 84px; justify-content: flex-end; }
+.flap__leaf {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+}
 
-/* The leaves: two blank halves over the finished text. The upper one falls about the hinge,
-   twice, then both are gone. Without motion there are no leaves at all. */
+.board__subject .flap { min-width: 100px; font-weight: var(--weight-regular); }
+.board__status .flap { min-width: 148px; }
+
+/* Digits in B612, not its mono companion, whose comma is as wide as a digit. */
+.board__num .flap {
+  min-width: 84px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.board__num .flap__leaf { justify-content: flex-end; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .flap::before,
-  .flap::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: calc(50% - 1px);
-    background: var(--surface-2);
-    backface-visibility: hidden;
-  }
+  [data-flaps="wait"] .flap__leaf--moving { transform: perspective(240px) rotateX(-90deg); }
 
-  .flap::before {
-    top: 0;
-    border-radius: 4px 4px 0 0;
-    transform-origin: 50% 100%;
-  }
-
-  .flap::after {
-    bottom: 0;
-    border-radius: 0 0 4px 4px;
-    transform-origin: 50% 0;
-  }
-
-  [data-flaps="run"] .flap::before {
-    animation: flap-fall var(--dur-base) var(--ease-flap) calc(var(--flap-order) * var(--stagger)) 2 both;
-  }
-
-  [data-flaps="run"] .flap::after {
-    animation: flap-land var(--dur-quick) var(--ease-out) calc(var(--flap-order) * var(--stagger) + 2 * var(--dur-base)) both;
+  [data-flaps="run"] .flap__leaf--moving {
+    animation: flap-fall var(--dur-slow) var(--ease-flap) calc(var(--flap-order) * var(--stagger)) backwards;
   }
 }
 
 @keyframes flap-fall {
-  from { transform: perspective(240px) rotateX(0deg); }
-  to { transform: perspective(240px) rotateX(-90deg); }
-}
-
-@keyframes flap-land {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  from { transform: perspective(240px) rotateX(-90deg); }
 }
 
 @media (max-width: 1099px) {

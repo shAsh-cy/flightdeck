@@ -109,9 +109,9 @@ export function Heatmap({ cells, title }: { cells: readonly FaultCell[]; title: 
 
 export function HeatLegend() {
   return (
-    <ul className="legend heat-legend" aria-label="Colour scale: success rate under the fault">
+    <ul className="chart-legend heat-legend" aria-label="Colour scale: success rate under the fault">
       {[0, 1, 2, 3, 4, 5].map((bin) => (
-        <li key={bin} className="legend__item">
+        <li key={bin} className="chart-legend__item">
           <span className={`heat-legend__swatch heat--${String(bin)}`} aria-hidden="true" />
           {binLabel(bin)}
         </li>

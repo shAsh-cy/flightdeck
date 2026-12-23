@@ -11,6 +11,9 @@ the step kind, the faults recorded on it and whether the two sides agree:
 - inside a run of differences, the two sides are aligned again by step kind and
   title, so a call both sides made is described once with what differs, and a
   step only one side made is told as that side's action and what came back;
+- where only one side waited before a step, both virtual send times are told first;
+- two model requests that read the same are told apart by what differs in them
+  (request_notes.py): the tools offered, an earlier message, a setting;
 - consecutive events with the same wording are merged into one, with the range
   of steps and a count, so a storm of identical retries is one sentence.
 
@@ -27,16 +30,20 @@ from typing import Final
 
 from flightdeck.contracts.results import AlignedRow, AlignOp, FaultMark, NarrationStep, StepKind
 from flightdeck.report.alignment import Alignment
-from flightdeck.report.differences import ABSENT, FieldDifference, fields_clause, json_differences, regroup
+from flightdeck.report.differences import json_differences, regroup
 from flightdeck.report.fault_text import fault_action
+from flightdeck.report.fields import ABSENT, FieldDifference, fields_clause
+from flightdeck.report.request_notes import answer_note, request_note
 from flightdeck.report.steps_text import (
     REPLY_LIMIT,
     attempt_sentence,
     faults_clause,
     previous_attempt,
     reply,
+    sent_phrase,
     step_sentence,
     tool_sentence,
+    wait_before,
 )
 from flightdeck.report.text import ELLIPSIS, compact, windows
 from flightdeck.report.views import StepFacts, Trajectory
@@ -140,36 +147,6 @@ def _fault_events(row: int, at: At, faults: Sequence[FaultMark]) -> list[Event]:
     return [Event(row, at, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
 
 
-def _match_events(row: int, at: At, base: StepFacts, cand: StepFacts) -> list[Event]:
-    shared = base.view.faults if base.view.faults == cand.view.faults else ()
-    if base.response_digest == cand.response_digest and base.view.faults == cand.view.faults:
-        return _fault_events(row, at, shared) or [Event(row, at, "", "match")]
-    head = f"both send the same request to {_target(base)}"
-    fields = json_differences(base, cand)
-    if shared and fields:
-        body = f"{head}; the responses differ: {fields_clause(fields)}"
-    elif base.response == cand.response:
-        body = f"{head} and get the same answer; the messages differ only outside it"
-    elif shared:
-        body = f"{head} and the recorded responses differ"
-    else:
-        body = f"{head}; {_answers(base, cand)}"
-    return [Event(row, at, body, "numbered"), *_fault_events(row, at, shared)]
-
-
-def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> str:
-    keys = [*base, *(key for key in cand if key not in base)]
-    changed = [key for key in keys if base.get(key, _ABSENT) != cand.get(key, _ABSENT)]
-    if not changed:
-        return "the arguments are the same and the requests differ elsewhere"
-    fields = [FieldDifference(key, *windows(_shown(base, key), _shown(cand, key))) for key in changed]
-    return fields_clause(fields, MAX_ARGUMENT_DIFFS)
-
-
-def _shown(arguments: Mapping[str, object], key: str) -> str:
-    return compact(arguments[key]) if key in arguments else ABSENT
-
-
 @dataclass(frozen=True, slots=True)
 class _Pair:
     row: int
@@ -194,6 +171,57 @@ class _Pair:
         return bool(previous_attempt(self.base, self.bi) or previous_attempt(self.cand, self.ci))
 
 
+def _time_events(pair: _Pair) -> list[Event]:
+    """When each side sent the step, told where one side waited and the other did not. Later
+    steps keep the offset, which is that same wait and is not told again."""
+    base, cand = pair.steps()
+    same_wait = wait_before(pair.base, pair.bi) == wait_before(pair.cand, pair.ci)
+    if same_wait or base.view.vt_ms == cand.view.vt_ms:
+        return []
+    body = (
+        f"the {BASELINE} sends this {sent_phrase(pair.base, pair.bi)}, "
+        f"the {CANDIDATE} {sent_phrase(pair.cand, pair.ci)}"
+    )
+    return [Event(pair.row, pair.at, body, "numbered")]
+
+
+def _same_answer(base: StepFacts, cand: StepFacts) -> str:
+    note = answer_note(base, cand)
+    return f"get the same answer; {'the messages differ only outside it' if note is None else note.clause}"
+
+
+def _match_events(pair: _Pair) -> list[Event]:
+    base, cand = pair.steps()
+    timing, shared = _time_events(pair), pair.shared()
+    if base.response_digest == cand.response_digest and base.view.faults == cand.view.faults:
+        alike = _fault_events(pair.row, pair.at, shared) or [Event(pair.row, pair.at, "", "match")]
+        return [*timing, *alike]
+    head = f"both send the same request to {_target(base)}"
+    fields = json_differences(base, cand)
+    if shared and fields:
+        body = f"{head}; the responses differ: {fields_clause(fields)}"
+    elif base.response == cand.response:
+        body = f"{head} and {_same_answer(base, cand)}"
+    elif shared:
+        body = f"{head} and the recorded responses differ"
+    else:
+        body = f"{head}; {_answers(base, cand)}"
+    return [*timing, Event(pair.row, pair.at, body, "numbered"), *_fault_events(pair.row, pair.at, shared)]
+
+
+def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> str:
+    keys = [*base, *(key for key in cand if key not in base)]
+    changed = [key for key in keys if base.get(key, _ABSENT) != cand.get(key, _ABSENT)]
+    if not changed:
+        return "the arguments are the same and the requests differ elsewhere"
+    fields = [FieldDifference(key, *windows(_shown(base, key), _shown(cand, key))) for key in changed]
+    return fields_clause(fields, MAX_ARGUMENT_DIFFS)
+
+
+def _shown(arguments: Mapping[str, object], key: str) -> str:
+    return compact(arguments[key]) if key in arguments else ABSENT
+
+
 def _retry_events(pair: _Pair) -> list[Event]:
     shared = pair.shared()
     sentence = attempt_sentence if shared else tool_sentence
@@ -209,7 +237,7 @@ def _tool_pair(pair: _Pair) -> list[Event]:
         return _retry_events(pair)
     b, c = pair.steps()
     head = f"both call {b.view.title} with different arguments: {arguments_diff(b.arguments, c.arguments)}"
-    events = [Event(pair.row, pair.at, head, "numbered")]
+    events = [*_time_events(pair), Event(pair.row, pair.at, head, "numbered")]
     if pair.shared():
         return [*events, *_fault_events(pair.row, pair.at, pair.shared())]
     if b.response != c.response or b.view.faults != c.view.faults:
@@ -219,14 +247,16 @@ def _tool_pair(pair: _Pair) -> list[Event]:
 
 def _model_pair(pair: _Pair) -> list[Event]:
     b, c = pair.steps()
+    note = request_note(b, c)
+    head = "the model requests differ" + ("" if note is None else f" ({note.clause})")
     if pair.shared():
         # The answer is the fault's, so it is never quoted as something a model said.
-        body = f"the model requests differ, and {faults_clause(pair.shared())} on both sides"
+        body = f"{head}, and {faults_clause(pair.shared())} on both sides"
     elif b.view.faults == c.view.faults and b.response == c.response:
-        body = f"the model requests differ, and both models answer {reply(b)}"
+        body = f"{head}, and both models answer {reply(b)}"
     else:
-        body = f"the model requests differ; {_answers(b, c)}"
-    return [Event(pair.row, pair.at, body, "numbered")]
+        body = f"{head}; {_answers(b, c)}"
+    return [*_time_events(pair), Event(pair.row, pair.at, body, "numbered")]
 
 
 def _other_pair(pair: _Pair) -> list[Event]:
@@ -282,11 +312,7 @@ def narrate(base: Trajectory, cand: Trajectory, alignment: Alignment) -> tuple[N
         if matched:
             for row, aligned in rows:
                 assert aligned.base is not None and aligned.cand is not None  # noqa: PT018 - match rows have both
-                events.extend(
-                    _match_events(
-                        row, (aligned.base, aligned.cand), base.steps[aligned.base], cand.steps[aligned.cand]
-                    )
-                )
+                events.extend(_match_events(_Pair(row, base, cand, aligned.base, aligned.cand)))
         else:
             events.extend(_divergent_events(rows, base, cand))
     return merge(events)

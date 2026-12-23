@@ -93,3 +93,27 @@ Screenshots at commit 4964d84. A new reviewer found 12 problems: 3 high, 4 mediu
 | R3-10 | low | At 390 wide stacked-table captions wrapped one word per line | Fixed: the captions fit one line |
 | R3-11 | low | "fixed-n" had spaced hyphens and "x86_64" a multiplication sign, from a font feature | Fixed with the change of typeface |
 | R3-12 | low | An empty Request row in the label view, a disclosure without a marker, and fixture evidence that did not match the page | Fixed: no empty row, and the disclosure has a marker |
+
+## Round 4
+
+The rebuilt UI on 2026-12-23, with the real site data, at the three sizes in both themes. A new reviewer found 15 problems: 2 high, 8 medium and 5 low. R3-01 to R3-06 and R3-08 to R3-12 were fixed, and R3-07 in part.
+
+| Id | Severity | Finding | Resolution |
+|---|---|---|---|
+| R4-01 | high | The link preview image still said that a replay reproduces the final state and verdict, which it does not compare | Retaken from the current data |
+| R4-02 | high | In the label view the step number covered the first letter of every step name | The two views shared a class name. Each view's names are now its own, and a test fails if two views style one name |
+| R4-03 | medium | The reliability chart keys showed an extra cyan dash before every entry | Same cause and same test |
+| R4-04 | medium | "=" looked like "-" in 12 px B612 Mono at pixel ratio 1, so commands read wrong | Commands and card text are 14 px |
+| R4-05 | medium | Some steps marked as different showed the same text on both sides; for M12 this was the first divergence | Cards and narration name what differs in the request, for example the tools offered |
+| R4-06 | medium | The rate limit scenario asked about waiting but never showed the wait | Cards show the virtual send time when it differs, and the narration says who waited |
+| R4-07 | medium | "Masked change: no" was shown for runs that replayed no task cleanly, so nothing was audited | "nothing to audit" in the row, and "0 in 16 audited runs" on the gauge, counted from the rows |
+| R4-08 | medium | The three strategies and masked changes were never explained | One plain sentence each |
+| R4-09 | medium | Large numbers looked broken at the comma in B612 Mono | Numbers are set in B612 with tabular figures |
+| R4-10 | medium | E5 read "4 of the targets missed" when there are only four | "0 of 4 targets met", from the results file |
+| R4-11 | low | The hinge line of a flap ran behind its text | A notch at each tile edge |
+| R4-12 | low | The evidence section lost the shared left edge when it failed to load | Fixed |
+| R4-13 | low | 6924 in one place and 6,924 in another | Digits are grouped in both |
+| R4-14 | low | The change id was shown twice in diffs opened from the gate | Fixed |
+| R4-15 | low | Step buttons in the tape were 21 px high on touch screens | At least 24 px |
+
+Found while fixing these: the stale-data banner squeezed the hero's map. It now moves the hero down.

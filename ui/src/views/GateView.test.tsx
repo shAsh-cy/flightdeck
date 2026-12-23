@@ -5,7 +5,7 @@ import type { MutantRow } from "../generated/results";
 import { FIXTURES, fixtures, stubFetch } from "../test-utils";
 import { MUTANTS_DOC } from "./gate/Board";
 import { fullScale, needleAngle } from "./gate/gauge";
-import { defaultStrategy, groupChanges, missText, noDiffReason, scenarioOf, statusOf, strategiesIn, zeroText, type ChangeGroup } from "./gate/rows";
+import { defaultStrategy, groupChanges, maskedSummary, maskedText, missText, noDiffReason, scenarioOf, statusOf, strategiesIn, zeroText, type ChangeGroup } from "./gate/rows";
 import { GateView } from "./GateView";
 
 const NOTICE = "simulated model, not a measurement of any LLM";
@@ -35,8 +35,10 @@ describe("GateView", () => {
     expect([...(cards[0]?.querySelectorAll(".dial__number") ?? [])].map((n) => n.textContent)).toEqual(["7,680", "491,520"]);
     expect(cards.map((c) => fact(c, "Mutants caught"))).toEqual(["14 of 15", "14 of 15", "14 of 15"]);
     expect(cards.map((c) => fact(c, "False alarms"))).toEqual(["0 of 5", "0 of 5", "0 of 5"]);
-    expect(cards.map((c) => fact(c, "Masked changes"))).toEqual(["not audited", "not audited", "0"]);
+    expect(cards.map((c) => fact(c, "Masked changes"))).toEqual(["not audited", "not audited", "0 in 19 audited runs"]);
     expect(fact(cards[2], "All tokens (estimated)")).toBe("1,824,700");
+    expect(cards.every((c) => (c.querySelector(".gauge__how")?.textContent ?? "").endsWith("."))).toBe(true);
+    expect(screen.getByText(/^A masked change is one that replay hides/)).toBeDefined();
     expect(screen.getByText(NOTICE)).toBeDefined();
   });
 
@@ -140,16 +142,14 @@ describe("GateView", () => {
 
 describe("the flaps", () => {
   it("wait for the board to enter the viewport, with the final text already in the page", async () => {
-    vi.resetModules();
     const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
     vi.stubGlobal("IntersectionObserver", class {
       constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { seen.push(callback); }
       observe() { /* the test decides when */ }
       disconnect() { /* nothing to release */ }
     });
-    const { GateView: Observed } = await import("./GateView");
     stubFetch();
-    const { container } = render(<Observed notice={NOTICE} regenerate="flightdeck report" />);
+    const { container } = renderView();
     await screen.findByRole("table", { name: BOARD });
     const states = () => [...container.querySelectorAll("tbody[data-flaps]")].map((b) => b.getAttribute("data-flaps"));
     expect(states()).toEqual(["wait", "wait"]);
@@ -158,6 +158,18 @@ describe("the flaps", () => {
     expect(states()).toEqual(["wait", "wait"]);
     act(() => { seen[0]?.([{ isIntersecting: true }]); });
     expect(states()).toEqual(["run", "wait"]);
+  });
+
+  it("move only the results, and only in the first rows of a group", async () => {
+    stubFetch();
+    const { container } = renderView();
+    await screen.findByRole("table", { name: BOARD });
+    const moving = [...container.querySelectorAll(".board__row")].map((r) => r.querySelectorAll(".flap__leaf--moving").length);
+    expect(moving.slice(0, 15)).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0]);
+    expect(moving.slice(15)).toEqual([3, 3, 3, 3, 3]);
+    expect(rowOf("M01").querySelector(".board__id .flap__leaf--moving")).toBeNull();
+    // Without an observer the group settles at once instead of waiting for ever.
+    expect(container.querySelectorAll('tbody[data-flaps="wait"]')).toHaveLength(0);
   });
 });
 
@@ -213,11 +225,25 @@ describe("gate rows", () => {
 
   it("explains zero trials and zero tokens, and says nothing about other numbers", () => {
     const text = (patch: Partial<MutantRow>) => zeroText({ ...row, decision: "pass", ...patch });
-    expect(text({ trials: 0, tokens: 0, tasks_replayed_clean: 24 })).toBe("0 trials: all 24 tasks replayed without divergence, so nothing had to run live.");
+    expect(text({ trials: 0, tokens: 0, tasks_replayed_clean: 24 })).toBe("0 trials: all 24 tasks replayed without divergence, which was enough to decide.");
     expect(text({ trials: 0, tokens: 0, tasks_replayed_clean: 0 })).toContain("every task replayed");
     expect(text({ trials: 37, tokens: 0 })).toBe("0 tokens: every model response was served from the recording.");
     expect(text({ trials: 37, tokens: 12 })).toBe("");
     expect(text({ trials: 0, tokens: 0, decision: "error" })).toBe("");
+  });
+
+  it("counts a run as audited only when it skipped a task on replay", () => {
+    const impact = { ...row, strategy: "sequential-impact", masked: false } as const;
+    expect(maskedText({ ...row, strategy: "fixed-n" })).toBe("not audited");
+    expect(maskedText({ ...impact, tasks_replayed_clean: 0 })).toBe("nothing to audit");
+    expect(maskedText({ ...impact, tasks_replayed_clean: 3 })).toBe("no");
+    // The gate takes a masked task out of the clean ones, so the count can be back at 0.
+    expect(maskedText({ ...impact, tasks_replayed_clean: 0, masked: true })).toBe("yes");
+    const runs = [{ ...impact, tasks_replayed_clean: 0 }, { ...impact, tasks_replayed_clean: 3 }, { ...impact, tasks_replayed_clean: 0, masked: true }];
+    expect(maskedSummary("sequential-impact", runs)).toBe("1 in 2 audited runs");
+    expect(maskedSummary("sequential-impact", runs.slice(0, 2))).toBe("0 in 1 audited run");
+    expect(maskedSummary("sequential-impact", runs.slice(0, 1))).toBe("nothing to audit");
+    expect(maskedSummary("sequential", runs)).toBe("not audited");
   });
 
   it("picks the strategies a report has", () => {

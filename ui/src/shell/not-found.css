@@ -41,6 +41,9 @@
   overflow-wrap: anywhere;
 }
 
+/* B612, not its mono companion, whose full stop leaves a gap inside a path. */
+.lost__detail code { font-family: var(--font-sans); }
+
 @media (max-width: 800px) {
   .lost {
     grid-template-columns: minmax(0, 1fr);

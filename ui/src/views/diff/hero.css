@@ -37,21 +37,21 @@
   color: var(--warn);
 }
 
-.legend,
-.legend__list {
+.map-key,
+.map-key__list {
   display: flex;
   flex-wrap: wrap;
   gap: 2px var(--space-5);
   font-size: var(--text-sm);
 }
 
-.legend__item {
+.map-key__item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.legend__item::before {
+.map-key__item::before {
   content: "";
   flex: none;
   width: 20px;
@@ -60,11 +60,11 @@
   background: var(--track-baseline);
 }
 
-.legend__item--candidate::before {
+.map-key__item--candidate::before {
   background: var(--track-candidate);
 }
 
-.legend__item--fault::before {
+.map-key__item--fault::before {
   width: 12px;
   height: 10px;
   margin: 0 var(--space-1);
@@ -91,7 +91,7 @@
 }
 
 /* Cards of the selected waypoint */
-.waypoint {
+.hero-cards {
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-3);
@@ -101,11 +101,11 @@
   background: var(--surface);
 }
 
-.waypoint--divergence {
+.hero-cards--divergence {
   border-color: var(--bad);
 }
 
-.waypoint__state {
+.hero-cards__state {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -113,11 +113,11 @@
   font-weight: var(--weight-strong);
 }
 
-.waypoint--divergence .waypoint__state {
+.hero-cards--divergence .hero-cards__state {
   color: var(--bad);
 }
 
-.waypoint__sides {
+.hero-cards__sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
@@ -164,15 +164,17 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 2px var(--space-2);
-  font-size: var(--text-xs);
 }
 
 .side-card__text dt {
   color: var(--text-muted);
+  font-size: var(--text-xs);
 }
 
+/* At 12 px the mono face draws "=" as one stroke on a screen with one pixel per point. */
 .side-card__text dd {
-  font-size: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
@@ -245,15 +247,15 @@
 }
 
 /* The ending */
-.verdict,
-.verdict__body {
+.ending,
+.ending__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-2);
 }
 
-.verdict {
+.ending {
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid var(--neutral);
   border-top-width: 4px;
@@ -261,26 +263,26 @@
   background: var(--surface);
 }
 
-.verdict__body {
+.ending__body {
   animation: settle var(--dur-slow) var(--ease-out) both;
 }
 
-.verdict--bad { border-color: var(--bad); }
-.verdict--warn { border-color: var(--warn); }
-.verdict--good { border-color: var(--good); }
+.ending--bad { border-color: var(--bad); }
+.ending--warn { border-color: var(--warn); }
+.ending--good { border-color: var(--good); }
 
-.verdict__title {
+.ending__title {
   font-size: var(--text-xl);
   font-weight: var(--weight-regular);
   line-height: var(--leading-tight);
 }
 
-.verdict--bad .verdict__title strong { color: var(--bad); }
-.verdict--warn .verdict__title strong { color: var(--warn); }
-.verdict--good .verdict__title strong { color: var(--good); }
+.ending--bad .ending__title strong { color: var(--bad); }
+.ending--warn .ending__title strong { color: var(--warn); }
+.ending--good .ending__title strong { color: var(--good); }
 
-.verdict__text,
-.verdict__link {
+.ending__text,
+.ending__link {
   font-size: var(--text-sm);
 }
 
@@ -341,10 +343,10 @@
 }
 
 /*
- * On a desktop screen the banner (if any), the switcher and the hero fill exactly the space
- * under the site header, and the tape follows. The pseudo element spans their rows and has
- * that height; the hero adds no height of its own, so its row takes what is left and the map
- * and the walkthrough adapt.
+ * On a desktop screen the switcher and the hero fill exactly the space under the site header,
+ * and the tape follows. The pseudo element spans their rows and has that height; the hero adds
+ * no height of its own, so its row takes what is left and the map and the walkthrough adapt.
+ * A banner comes on top of that height: it moves the hero down and never makes it smaller.
  */
 @media (min-width: 1000px) and (min-height: 640px) {
   .main--diff:has(.hero) {
@@ -355,7 +357,7 @@
 
   .main--diff:has(.hero)::before {
     content: "";
-    grid-area: 1 / 1 / 4 / 2;
+    grid-area: 2 / 1 / 4 / 2;
     height: calc(100vh - var(--header-h) - var(--space-6));
     height: calc(100dvh - var(--header-h) - var(--space-6));
     pointer-events: none;
@@ -397,12 +399,12 @@
 }
 
 @media (max-width: 640px) {
-  .legend,
-  .legend__list {
+  .map-key,
+  .map-key__list {
     font-size: var(--text-xs);
   }
 
-  .waypoint__sides {
+  .hero-cards__sides {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -412,7 +414,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .verdict__body {
+  .ending__body {
     animation: none;
   }
 }

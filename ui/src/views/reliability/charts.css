@@ -98,26 +98,26 @@
   font-family: var(--font-mono);
 }
 
-.legend {
+.chart-legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
 }
 
-.legend__item {
+.chart-legend__item {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.legend__swatch {
+.chart-legend__swatch {
   flex: none;
   width: 28px;
   height: 12px;
 }
 
-.legend__band {
+.chart-legend__band {
   fill: var(--text-muted);
   opacity: 0.35;
 }

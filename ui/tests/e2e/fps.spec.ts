@@ -1,7 +1,6 @@
 // Frame rate of the four animated moments, on the data the build ships, at 1366 by 768:
-// with the processor slowed four times, and without. Every figure goes to
-// results/ui-fps.json with the load of the machine, because the figures depend on it.
-// Run alone: `npx playwright test tests/e2e/fps.spec.ts --workers 1`.
+// with the processor slowed four times, and without. The figures are written with the
+// load of the machine, because they depend on it. Run alone, with one worker: `make ui-fps`.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, loadavg } from "node:os";
@@ -11,7 +10,8 @@ import { skipLoadingScreen } from "./fixtures";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const SRC = resolve(REPO, "ui/src");
-const OUT = resolve(REPO, "results/ui-fps.json");
+// Kept as a result only by `make ui-fps`; a gate run leaves results/ alone.
+const OUT = resolve(REPO, process.env.UPDATE_FPS === "1" ? "results/ui-fps.json" : "ui/test-results/ui-fps.json");
 const THROTTLE = 4;
 const MIN_P5_THROTTLED = 24;
 const MIN_MEDIAN = 50;
@@ -124,7 +124,7 @@ function record(segment: string, mode: string, measured: Figures): void {
   const entry = { ...measured, commit, load_average: loadavg(), logical_cpus: availableParallelism() };
   const segments = { ...previous.segments, [segment]: { ...previous.segments?.[segment], [mode]: entry } };
   const report = {
-    command: "cd ui && npx playwright test tests/e2e/fps.spec.ts --workers 1",
+    command: "make ui-fps",
     viewport: "1366x768",
     cpu_throttling: THROTTLE,
     limits: { throttled_p5_fps: MIN_P5_THROTTLED, unthrottled_median_fps: MIN_MEDIAN },

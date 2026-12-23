@@ -94,7 +94,7 @@ export function zeroText(row: MutantRow): string {
   if (row.decision === "error") return "";
   if (row.trials === 0) {
     const tasks = row.tasks_replayed_clean > 0 ? `all ${String(row.tasks_replayed_clean)} tasks` : "every task";
-    return `0 trials: ${tasks} replayed without divergence, so nothing had to run live.`;
+    return `0 trials: ${tasks} replayed without divergence, which was enough to decide.`;
   }
   return row.tokens === 0 ? "0 tokens: every model response was served from the recording." : "";
 }
@@ -102,4 +102,26 @@ export function zeroText(row: MutantRow): string {
 /** Only impact selection passes tasks on replay alone, so only it audits for masked changes. */
 export function auditsMasking(strategy: Strategy): boolean {
   return strategy === "sequential-impact";
+}
+
+/** The audit runs the tasks that were skipped on replay, so a run that skipped none had nothing to audit. */
+function wasAudited(row: MutantRow): boolean {
+  // A masked task is no longer counted as replayed clean, so a masked run was audited whatever the count says.
+  return auditsMasking(row.strategy) && (row.masked || row.tasks_replayed_clean > 0);
+}
+
+/** Whether replay hid this change, in words. */
+export function maskedText(row: MutantRow): string {
+  if (!auditsMasking(row.strategy)) return "not audited";
+  if (!wasAudited(row)) return "nothing to audit";
+  return row.masked ? "yes" : "no";
+}
+
+/** The masked changes of one strategy, out of the runs that were audited. */
+export function maskedSummary(strategy: Strategy, rows: readonly MutantRow[]): string {
+  if (!auditsMasking(strategy)) return "not audited";
+  const audited = rows.filter((r) => r.strategy === strategy && wasAudited(r));
+  if (audited.length === 0) return "nothing to audit";
+  const masked = audited.filter((r) => r.masked).length;
+  return `${String(masked)} in ${String(audited.length)} audited ${audited.length === 1 ? "run" : "runs"}`;
 }

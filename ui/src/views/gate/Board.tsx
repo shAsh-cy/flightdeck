@@ -6,7 +6,7 @@ import { hrefFor } from "../../lib/routing";
 import { ChangeDetail } from "./ChangeDetail";
 import { Flap, NumberFlap, StatusFlap } from "./Flap";
 import { missText, noDiffReason, scenarioOf, statusOf, zeroText, type ChangeGroup } from "./rows";
-import { useInView } from "./useInView";
+import { useSettle } from "./useSettle";
 
 export const MUTANTS_DOC = "https://github.com/shAsh-cy/flightdeck/blob/main/docs/MUTANTS.md#misses-and-their-decisions";
 
@@ -46,9 +46,9 @@ interface GroupProps {
 }
 
 function BoardGroup({ title, empty, groups, strategy, strategies }: GroupProps) {
-  const [ref, seen] = useInView<HTMLTableSectionElement>();
+  const ref = useSettle<HTMLTableSectionElement>();
   return (
-    <tbody ref={ref} data-flaps={seen ? "run" : "wait"}>
+    <tbody ref={ref} data-flaps="wait">
       <tr className="board__group">
         <th scope="rowgroup" colSpan={COLUMNS.length}>{title}</th>
       </tr>
@@ -58,18 +58,18 @@ function BoardGroup({ title, empty, groups, strategy, strategies }: GroupProps) 
   );
 }
 
-/** Tiles between the starts of two rows; less than a row's five tiles, so rows overlap as they settle. */
-const ROW_STEP = 2;
+/** Rows whose tiles settle: about a screen of them. The rows below are settled when they are scrolled to. */
+const MOVING_ROWS = 8;
 
 function BoardRow({ group, index, strategy, strategies }: { group: ChangeGroup; index: number; strategy: Strategy; strategies: readonly Strategy[] }) {
   const [open, setOpen] = useState(false);
   const row = group.byStrategy[strategy];
-  const order = index * ROW_STEP;
+  const order = index < MOVING_ROWS ? index : null;
   const detailId = `detail-${group.id}`;
   return (
     <>
       <tr className="board__row">
-        <th scope="row" className="board__id"><Flap order={order}>{group.id}</Flap></th>
+        <th scope="row" className="board__id"><Flap>{group.id}</Flap></th>
         <td className="board__change">
           <p className="board__text">{group.first.description}</p>
           <RowNotes group={group} row={row} />
@@ -80,8 +80,8 @@ function BoardRow({ group, index, strategy, strategies }: { group: ChangeGroup; 
             <RowLinks group={group} row={row} />
           </p>
         </td>
-        <td className="board__subject" data-label="Subject"><Flap order={order + 1}>{group.first.subject}</Flap></td>
-        {row === undefined ? <td colSpan={3} className="board__none" data-label="Status">not run</td> : <ResultCells row={row} order={order + 2} />}
+        <td className="board__subject" data-label="Subject"><Flap>{group.first.subject}</Flap></td>
+        {row === undefined ? <td colSpan={3} className="board__none" data-label="Status">not run</td> : <ResultCells row={row} order={order} />}
       </tr>
       {open && (
         <tr className="board__detail" id={detailId}>
@@ -92,12 +92,14 @@ function BoardRow({ group, index, strategy, strategies }: { group: ChangeGroup; 
   );
 }
 
-function ResultCells({ row, order }: { row: MutantRow; order: number }) {
+/** Only the three results move: they are what changes with the strategy. */
+function ResultCells({ row, order }: { row: MutantRow; order: number | null }) {
+  const after = (tiles: number) => (order === null ? null : order + tiles);
   return (
     <>
-      <td className="board__status" data-label="Status"><StatusFlap status={statusOf(row)} order={order} /></td>
-      <td className="board__num" data-label="Trials"><NumberFlap value={row.trials} order={order + 1} /></td>
-      <td className="board__num" data-label="Tokens"><NumberFlap value={row.tokens} order={order + 2} /></td>
+      <td className="board__status" data-label="Status"><StatusFlap status={statusOf(row)} order={after(0)} /></td>
+      <td className="board__num" data-label="Trials"><NumberFlap value={row.trials} order={after(1)} /></td>
+      <td className="board__num" data-label="Tokens"><NumberFlap value={row.tokens} order={after(2)} /></td>
     </>
   );
 }

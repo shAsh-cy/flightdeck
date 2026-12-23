@@ -38,14 +38,14 @@
   overflow-wrap: anywhere;
 }
 
-.verdict {
+.checker-verdict {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
-.verdict .badge { white-space: normal; }
+.checker-verdict .badge { white-space: normal; }
 
 /* The track: a line through numbered waypoints. */
 .track {
@@ -66,7 +66,7 @@
   opacity: 0.5;
 }
 
-.waypoint {
+.track-step {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -74,7 +74,7 @@
   padding-left: var(--space-10);
 }
 
-.waypoint__head {
+.track-step__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -82,7 +82,7 @@
   min-height: 28px;
 }
 
-.waypoint__number {
+.track-step__number {
   position: absolute;
   top: 0;
   left: 0;
@@ -98,37 +98,37 @@
   font-weight: var(--weight-strong);
 }
 
-.waypoint--fault .waypoint__number { border-color: var(--fault); }
-.waypoint--error .waypoint__number { border-color: var(--bad); }
+.track-step--fault .track-step__number { border-color: var(--fault); }
+.track-step--error .track-step__number { border-color: var(--bad); }
 
-.waypoint__title {
+.track-step__title {
   font-weight: var(--weight-strong);
   overflow-wrap: anywhere;
 }
 
-.waypoint .kind {
+.track-step .kind {
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
 
-.waypoint__fault { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.track-step__fault { font-size: var(--text-sm); overflow-wrap: anywhere; }
 
-.waypoint__detail {
+.track-step__detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 
-.waypoint__part {
+.track-step__part {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   gap: var(--space-3);
   font-size: var(--text-sm);
 }
 
-.waypoint__part dt { color: var(--text-muted); }
+.track-step__part dt { color: var(--text-muted); }
 
-.waypoint__part dd {
+.track-step__part dd {
   font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -210,5 +210,5 @@
     gap: var(--space-4);
   }
 
-  .waypoint__part { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .track-step__part { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

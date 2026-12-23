@@ -14,7 +14,7 @@ function Verdict({ trajectory }: { trajectory: TrajectoryView }) {
   const open = shownFor === trajectory.id;
   const outcome = outcomeText(trajectory.outcome);
   return (
-    <div className="verdict">
+    <div className="checker-verdict">
       <button type="button" className="button" aria-expanded={open} onClick={() => { setShownFor(open ? null : trajectory.id); }}>
         <Icon name={open ? "chevron-down" : "chevron-right"} />
         {open ? "Hide the checker's verdict" : "Show the checker's verdict"}

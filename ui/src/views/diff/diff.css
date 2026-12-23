@@ -15,7 +15,7 @@
 
 .switcher__label,
 .hero__plate,
-.verdict__plate,
+.ending__plate,
 .tape__plate {
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -87,7 +87,7 @@
 }
 
 .lanes__head,
-.row {
+.lanes .row {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-2);
@@ -131,7 +131,7 @@
 }
 
 .lane-head .badge,
-.verdict .badge {
+.ending .badge {
   white-space: normal;
 }
 
@@ -143,27 +143,27 @@
   background: linear-gradient(var(--grid-line), var(--grid-line)) 25px 0 / 1px 100% no-repeat;
 }
 
-.row {
+.lanes .row {
   align-items: start;
   border-radius: var(--radius);
 }
 
-.row--selected {
+.lanes .row--selected {
   background: var(--select-bg);
   box-shadow: 0 0 0 4px var(--select-bg);
 }
 
-.row--divergence {
+.lanes .row--divergence {
   padding: var(--space-1);
   background: var(--bad-bg);
   box-shadow: 0 0 0 2px var(--bad);
 }
 
-.row--divergence.row--selected {
+.lanes .row--divergence.row--selected {
   box-shadow: 0 0 0 2px var(--bad), 0 0 0 6px var(--select-bg);
 }
 
-.row__flag {
+.lanes .row__flag {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -176,14 +176,14 @@
   text-transform: uppercase;
 }
 
-.gutter {
+.lanes .gutter {
   display: grid;
   place-items: center;
   min-height: 32px;
   color: var(--text-muted);
 }
 
-.row > .gutter > .icon {
+.lanes .row > .gutter > .icon {
   padding: 2px;
   width: 20px;
   height: 20px;
@@ -191,15 +191,15 @@
   background: var(--surface);
 }
 
-.gutter--diff {
+.lanes .gutter--diff {
   color: var(--bad);
 }
 
-.row--run {
+.lanes .row--run {
   display: block;
 }
 
-.run {
+.lanes .run {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -216,7 +216,7 @@
   cursor: pointer;
 }
 
-.run__hint {
+.lanes .run__hint {
   margin-left: var(--space-2);
   color: var(--accent);
   font-weight: var(--weight-regular);
@@ -247,23 +247,24 @@
     display: none;
   }
 
-  .row {
+  .lanes .row {
     grid-template-columns: 28px minmax(0, 1fr);
   }
 
-  .row > .gutter {
+  .lanes .row > .gutter {
     grid-row: span 2;
   }
 
-  .row > .row__flag ~ .gutter {
+  .lanes .row > .row__flag ~ .gutter {
     grid-row: 2 / span 2;
   }
 
-  .lanes .step__lane {
+  .lanes .step .step__lane,
+  .lanes .slot .step__lane {
     display: block;
   }
 
-  .slot {
+  .lanes .slot {
     min-height: 40px;
   }
 }

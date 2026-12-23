@@ -159,19 +159,19 @@ export function BandChart({ title, description, series, metric = "pass^k", axis 
 
 export function Legend({ series }: { series: readonly BandSeries[] }) {
   return (
-    <ul className="legend" aria-label="Legend">
+    <ul className="chart-legend" aria-label="Legend">
       {series.map((s) => (
-        <li key={s.id} className={`legend__item series--${String(s.slot)}`}>
-          <svg className="legend__swatch" viewBox="0 0 28 12" aria-hidden="true">
+        <li key={s.id} className={`chart-legend__item series--${String(s.slot)}`}>
+          <svg className="chart-legend__swatch" viewBox="0 0 28 12" aria-hidden="true">
             <line className="series__line" x1={0} x2={28} y1={6} y2={6} />
             <g className="series__marker"><Marker shape={shapeOf(s.slot)} x={14} y={6} /></g>
           </svg>
           {s.label}
         </li>
       ))}
-      <li className="legend__item">
-        <svg className="legend__swatch" viewBox="0 0 28 12" aria-hidden="true">
-          <rect className="legend__band" x={0} y={1} width={28} height={10} />
+      <li className="chart-legend__item">
+        <svg className="chart-legend__swatch" viewBox="0 0 28 12" aria-hidden="true">
+          <rect className="chart-legend__band" x={0} y={1} width={28} height={10} />
         </svg>
         95% interval (task-level bootstrap)
       </li>

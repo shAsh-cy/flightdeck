@@ -59,7 +59,11 @@ function GateBody({ report, notice }: { report: GateReport; notice: string }) {
       {report.simulated && <SimulatedNotice notice={notice} />}
       <section className="section" aria-labelledby="strategies-title">
         <h2 id="strategies-title" className="section__title">What each strategy spent and found</h2>
-        <Gauges strategies={report.strategies} simulated={report.simulated} shown={strategy} />
+        <Gauges strategies={report.strategies} rows={report.rows} simulated={report.simulated} shown={strategy} />
+        <p className="section__lede">
+          A masked change is one that replay hides: the task replays as recorded, but the new agent acts differently when it runs live. Only the
+          strategy that skips tasks can miss a change this way, so its skipped tasks are also run live to check. Those runs are not counted as trials.
+        </p>
       </section>
       <section className="section" aria-labelledby="board-title">
         <div className="section__head">

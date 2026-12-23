@@ -4,27 +4,27 @@ import { integer } from "../../lib/format";
 import type { BoardStatus } from "./rows";
 
 interface FlapProps {
-  /** Position in the settling order of its group; the delay grows with it. */
-  order: number;
+  /** Position in the settling order of its group; the delay grows with it. Without one the tile is still. */
+  order?: number | null;
   tone?: string;
   children: ReactNode;
 }
 
 /**
- * One split-flap tile. The final content is in the page from the start; two blank leaves
- * drawn by CSS cover it and fall away. A tile settles as a whole, not per character,
- * which keeps the number of animated layers small.
+ * One split-flap tile: a slot and the leaf that swings into it. The final content is in
+ * the page from the start. The leaf turns as a whole, so a tile is one animated layer
+ * whose text is painted once.
  */
-export function Flap({ order, tone, children }: FlapProps) {
-  const style: CSSProperties & Record<"--flap-order", number> = { "--flap-order": order };
+export function Flap({ order = null, tone, children }: FlapProps) {
+  const style: (CSSProperties & Record<"--flap-order", number>) | undefined = order === null ? undefined : { "--flap-order": order };
   return (
-    <span className={`flap${tone === undefined ? "" : ` flap--${tone}`}`} style={style}>
-      {children}
+    <span className={`flap${tone === undefined ? "" : ` flap--${tone}`}`}>
+      <span className={`flap__leaf${order === null ? "" : " flap__leaf--moving"}`} style={style}>{children}</span>
     </span>
   );
 }
 
-export function StatusFlap({ status, order }: { status: BoardStatus; order: number }) {
+export function StatusFlap({ status, order }: { status: BoardStatus; order: number | null }) {
   return (
     <Flap key={status.id} order={order} tone={status.id}>
       <Icon name={status.icon} />
@@ -33,7 +33,7 @@ export function StatusFlap({ status, order }: { status: BoardStatus; order: numb
   );
 }
 
-export function NumberFlap({ value, order }: { value: number; order: number }) {
+export function NumberFlap({ value, order }: { value: number; order: number | null }) {
   return <Flap key={value} order={order}>{integer(value)}</Flap>;
 }
 

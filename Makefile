@@ -35,7 +35,7 @@ MUTANTS := $(RUN) flightdeck gate --mutants --tier 1 --jobs $(JOBS)
 .PHONY: check-fast check full setup hooks lint format typecheck test-fast test-cov imports dup \
 	text funclen scan schemas schemas-check conformance ui-typecheck ui-lint ui-test-fast \
 	ui-test-cov ui-build bundle-check e2e corpus mutants mutants-full mutants-sample \
-	scenario-corpus stats-validate perf perf-smoke screenshots audit regen-check report mutants-local exp-local exp-groq clean
+	scenario-corpus stats-validate perf perf-smoke screenshots ui-fps audit regen-check report mutants-local exp-local exp-groq clean
 
 # ------------------------------------------------------------------ gates
 
@@ -133,11 +133,18 @@ ui-build:
 bundle-check:
 	$(NPM) run --silent bundle:check
 
+# Every browser test. Long tasks and frame rates are measured alone: parallel workers on
+# the same cores would be measured with them.
+PW_REST = $(filter-out tests/e2e/interaction.spec.ts tests/e2e/fps.spec.ts,$(patsubst ui/%,%,$(wildcard ui/tests/e2e/*.spec.ts)))
+
 screenshots: ui-build
-	# The long-task budget is measured alone: parallel screenshot workers on the same
-	# cores would be measured with it.
 	cd ui && $(PW_ENV) npx --no-install playwright test tests/e2e/interaction.spec.ts --workers 1
-	cd ui && $(PW_ENV) npx --no-install playwright test tests/e2e/screenshots.spec.ts tests/e2e/real.spec.ts
+	cd ui && $(PW_ENV) npx --no-install playwright test tests/e2e/fps.spec.ts --workers 1
+	cd ui && $(PW_ENV) npx --no-install playwright test $(PW_REST)
+
+# Frame rates for the record: run it on an idle machine.
+ui-fps: ui-build
+	cd ui && $(PW_ENV) UPDATE_FPS=1 npx --no-install playwright test tests/e2e/fps.spec.ts --workers 1
 
 # ------------------------------------------------------------------ evidence
 

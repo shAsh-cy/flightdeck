@@ -7,6 +7,8 @@
 }
 
 .evidence {
+  /* A column of the page's flex box shrinks to its text without a width, and leaves the left edge. */
+  width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--space-6) var(--space-6) var(--space-4);
@@ -99,7 +101,7 @@
   }
 }
 
-.step__time {
+.lanes .step__time {
   color: var(--text);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

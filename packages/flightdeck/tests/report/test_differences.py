@@ -7,7 +7,8 @@ from hypothesis import strategies as st
 
 from flightdeck.report.alignment import align
 from flightdeck.report.cassettes import read_cassette
-from flightdeck.report.differences import FieldDifference, field_differences, fields_clause, focused
+from flightdeck.report.differences import focused
+from flightdeck.report.fields import FieldDifference, field_differences, fields_clause
 from flightdeck.report.text import windows
 from flightdeck.report.views import trajectory
 

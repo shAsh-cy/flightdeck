@@ -19,7 +19,14 @@ function Excerpt({ name, text }: { name: string; text: string }) {
   );
 }
 
-function SideCard({ lane, step, number }: { lane: "Baseline" | "Candidate"; step: StepView | null; number: number }) {
+interface SideCardProps {
+  lane: "Baseline" | "Candidate";
+  step: StepView | null;
+  /** Show the virtual send time: set where the two sides sent the step at different times. */
+  showTime: boolean;
+}
+
+function SideCard({ lane, step, showTime }: SideCardProps) {
   const side = lane.toLowerCase();
   if (step === null) {
     return (
@@ -29,6 +36,7 @@ function SideCard({ lane, step, number }: { lane: "Baseline" | "Candidate"; step
       </article>
     );
   }
+  const number = step.index + 1;
   return (
     <article className={`side-card side-card--${side}`} aria-label={`${lane} at this waypoint: step ${String(number)}, ${step.title}`}>
       <p className="side-card__head">
@@ -39,6 +47,7 @@ function SideCard({ lane, step, number }: { lane: "Baseline" | "Candidate"; step
         <Faults step={step} />
       </p>
       <dl className="side-card__text">
+        {showTime && <Excerpt name="Sent at" text={`${String(step.vt_ms ?? 0)} ms virtual time`} />}
         <Excerpt name="Request" text={step.request_text} />
         <Excerpt name="Response" text={step.response_text} />
       </dl>
@@ -46,17 +55,23 @@ function SideCard({ lane, step, number }: { lane: "Baseline" | "Candidate"; step
   );
 }
 
+/** Whether the two sides sent this step at different virtual times: one of them waited. */
+function sentApart({ base, cand }: Waypoint): boolean {
+  return base !== null && cand !== null && (base.vt_ms ?? 0) !== (cand.vt_ms ?? 0);
+}
+
 /** What each side did at the selected waypoint, with the recorded text. */
 export function WaypointCards({ waypoint, number }: { waypoint: Waypoint; number: number }) {
+  const showTime = sentApart(waypoint);
   return (
-    <section className={`waypoint${waypoint.divergence ? " waypoint--divergence" : ""}`} aria-label={`Waypoint ${String(number)}`}>
-      <p className="waypoint__state">
+    <section className={`hero-cards${waypoint.divergence ? " hero-cards--divergence" : ""}`} aria-label={`Waypoint ${String(number)}`}>
+      <p className="hero-cards__state">
         <Icon name={waypoint.divergence ? "alert" : waypoint.same ? "equal" : "not-equal"} />
         {waypoint.divergence ? `Waypoint ${String(number)}: the runs part here` : waypoint.same ? `Waypoint ${String(number)}: both runs match` : `Waypoint ${String(number)}: the runs differ`}
       </p>
-      <div className="waypoint__sides">
-        <SideCard lane="Baseline" step={waypoint.base} number={(waypoint.base?.index ?? 0) + 1} />
-        <SideCard lane="Candidate" step={waypoint.cand} number={(waypoint.cand?.index ?? 0) + 1} />
+      <div className="hero-cards__sides">
+        <SideCard lane="Baseline" step={waypoint.base} showTime={showTime} />
+        <SideCard lane="Candidate" step={waypoint.cand} showTime={showTime} />
       </div>
     </section>
   );

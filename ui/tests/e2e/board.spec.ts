@@ -1,6 +1,10 @@
 // The gate and reliability views with the data the build ships: nothing is cut at any
 // size, the page never scrolls sideways, and the board settles on its final text.
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+
+const STYLES = resolve(import.meta.dirname, "../../src/views");
 
 const VIEWPORTS = [
   { width: 390, height: 844 },
@@ -94,7 +98,7 @@ test("every row without a diff says why, and every miss links to its decision", 
   }
 });
 
-test("the leaves fall away once the board is in view, and leave the text uncovered", async ({ page }) => {
+test("the leaves settle flat once the board is in view", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page, "gate", ".board__table", "dark");
   await expect(page.locator('[data-fps="board"]')).toHaveCount(1);
@@ -104,9 +108,56 @@ test("the leaves fall away once the board is in view, and leave the text uncover
   await expect
     .poll(() => group.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState !== "finished").length))
     .toBe(0);
-  const leaf = await group.locator(".flap").first().evaluate((el) => getComputedStyle(el, "::after").opacity);
-  expect(leaf).toBe("0");
+  const turned = await group.locator(".flap__leaf").evaluateAll((leaves) => leaves.map((el) => getComputedStyle(el).transform).filter((t) => t !== "none"));
+  expect(turned).toEqual([]);
 });
+
+/** The comma and the full stop of B612 Mono are as wide as a digit: "5, 051". */
+test("numbers with separators and the path of a lost page are not set in the mono face", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await open(page, "gate", ".board__table", "dark");
+  const mono = (selector: string) =>
+    page.locator(selector).evaluateAll((els) => els.map((el) => getComputedStyle(el).fontFamily).filter((f) => f.startsWith('"B612 Mono"')).length);
+  for (const selector of [".dial__number", ".dial__face text", ".facts dd", ".board__num .flap__leaf"]) {
+    expect(await page.locator(selector).count()).toBeGreaterThan(0);
+    expect(await mono(selector), selector).toBe(0);
+  }
+  await page.goto("/#/nowhere");
+  await expect(page.locator(".lost__detail code")).toBeVisible();
+  expect(await mono(".lost__detail code")).toBe(0);
+});
+
+/** The block of the first class of every selector: ".track-step__head .kind" belongs to "track-step". */
+function blocksOf(css: string): string[] {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const selectors = [...plain.matchAll(/([^{};]+)\{/g)].flatMap((m) => m[1].split(","));
+  return selectors.flatMap((s) => /\.([a-z][\w-]*)/i.exec(s)?.[1]?.split(/__|--/)[0] ?? []);
+}
+
+test("each class is styled by one view only, because every sheet applies to every page", () => {
+  const owners = new Map<string, Set<string>>();
+  for (const file of readdirSync(STYLES, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"))) {
+    const [view = ""] = file.split(/[\\/]/);
+    for (const block of blocksOf(readFileSync(resolve(STYLES, file), "utf8"))) owners.set(block, (owners.get(block) ?? new Set()).add(view));
+  }
+  expect([...(owners.get("track-step") ?? [])]).toEqual(["label"]);
+  expect([...owners].filter(([, views]) => views.size > 1).map(([block, views]) => `${block}: ${[...views].join(", ")}`)).toEqual([]);
+});
+
+for (const width of [390, 1366]) {
+  test(`at ${String(width)} the number of a step does not touch its name or its text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "label", ".track-step", "dark");
+    const covered = await page.locator(".track-step").evaluateAll((steps) =>
+      steps.flatMap((step) => {
+        const number = step.querySelector(".track-step__number")?.getBoundingClientRect();
+        const texts = [...step.querySelectorAll(".track-step__title, dt, dd")].map((el) => el.getBoundingClientRect());
+        return number !== undefined && texts.every((t) => t.left >= number.right) ? [] : [step.textContent.slice(0, 40)];
+      }),
+    );
+    expect(covered).toEqual([]);
+  });
+}
 
 test("the labelling view ships no labels", async ({ page }) => {
   await page.goto("/#/label");

@@ -6,6 +6,7 @@ import { LoadError } from "../../lib/load";
 import type { Resource } from "../../lib/useResource";
 import { fixtures } from "../../test-utils";
 import { keyTick } from "./flight/Scrubber";
+import { titleBeside } from "./HeroHead";
 import { ScenarioDiff } from "./ScenarioDiff";
 import { shortName } from "./ScenarioSwitcher";
 
@@ -22,7 +23,7 @@ const current = () => screen.getByRole("button", { current: "step" }).textConten
 function shown(container: HTMLElement) {
   return {
     slider: slider().getAttribute("aria-valuetext"),
-    cards: container.querySelector(".waypoint__state")?.textContent,
+    cards: container.querySelector(".hero-cards__state")?.textContent,
     tape: container.querySelector(".row--selected")?.getAttribute("data-rows"),
   };
 }
@@ -131,6 +132,12 @@ describe("the ending", () => {
 });
 
 describe("names and ticks", () => {
+  it("does not repeat the change id beside its plate", () => {
+    expect(titleBeside("M12", "M12: one tool is removed")).toBe("one tool is removed");
+    expect(titleBeside("M01", "A retry refunds twice")).toBe("A retry refunds twice");
+    expect(titleBeside(null, "Nothing changed")).toBe("Nothing changed");
+  });
+
   it("shortens scenario ids to words", () => {
     expect(shortName("pagination-stopped-early")).toBe("Pagination stopped early");
     expect(shortName("change-m02")).toBe("Change M02");
