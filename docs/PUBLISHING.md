@@ -83,7 +83,7 @@ A hosted provider also needs a baseline recorded with the same provider and mode
 
 ## 5. Not exercised yet
 
-- CI on macOS and Windows, the Pages deployment and the gate Action, until `docs/STATUS.md` records a run of each.
+- The gate Action in a pull request of another repository. CI on the three systems and the Pages deployment have run (`docs/STATUS.md`).
 - The gate Action with a hosted provider and a real secret.
 - Hosted providers in general: tested against a local fake of the OpenAI-compatible API only.
 - The Streamable HTTP proxy with a server that is not built on the MCP SDK.

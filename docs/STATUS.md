@@ -4,12 +4,31 @@ Commit ids quoted here are from the history before it was condensed for publicat
 
 Phase: 3 (hardening), done apart from the experiments that need the owner (see "Next steps"). The closeout run started on 2026-12-23 at 12:25 UTC. The full gate, `make full`, passed in a fresh clone without provider keys on 2026-12-23 at ee4d1b4: exit 0, 653 s, 6 cores, load average 2.82 at the start. It ran 2185 Python tests, 285 UI tests, 15 end-to-end tests and 300 browser tests, and reran 12 mutant rows with 0 differences. The attempt before it, at 8dd4642, failed on one test that still expected an old command text. The earlier attempt of 2026-12-20 at e660339 failed on one timeout at a load average near 30. Phase 0 contracts are tagged `phase0`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
 
+## Closeout report, 2026-12-23
+
+Commit ids and links in this section are from this repository.
+
+- **Time.** 12:25 to 15:55 UTC.
+- **History.** 305 commits were condensed to 50, dated 2026-12-19 to 2026-12-23 with the dates on which the work was done. 6 more followed. Every author and committer address is the GitHub noreply address, and the secret scan passes on every commit.
+- **Push and CI.** Pushed to https://github.com/shAsh-cy/flightdeck. The first run (https://github.com/shAsh-cy/flightdeck/actions/runs/51367932723, 9dac357) passed on Ubuntu, on Windows and in the full checks, and failed 9 tests on macOS: no tool server could start behind the proxy there. Fixed in e226f91. In the run of the fix (https://github.com/shAsh-cy/flightdeck/actions/runs/51369074528) the other three jobs passed. The macOS job did not run: GitHub had no machine for it within 15 minutes. The fix is therefore not confirmed on macOS.
+- **Site.** https://shash-cy.github.io/flightdeck/ is live. Checked in a browser at 1366 by 768 and 390 by 844: every view loads without an error or a request to another host, a wrong address gets the 404 page with status 404, and every link preview tag resolves.
+- **Full gate.** `make full` passed in a fresh clone before the history was condensed (see "Phase" above). After it, `make check` passed at 9dac357 and at d6f7937. One earlier attempt failed on a UI test that depended on timing (docs/WRONG.md, item 30).
+- **C1.** 744 of 744 trajectories replayed, 0 model tokens, simulated model. The same on the Ubuntu and Windows machines of CI.
+- **C2.** Tier 1, simulated model: 11, 10 and 10 of 15 mutants detected (fixed-n, sequential, sequential with impact selection) in 5051, 885 and 378 candidate trials. 0 of 5 null changes flagged.
+- **C3.** Not run on a real model. E4a coverage: none.
+- **Overhead, before and after.** Tool channel p50 18.14 ms, now 1.08 ms; p99 59.48 ms, now 1.69 ms. Model channel p50 3.36 ms, now 1.59 ms; p99 17.76 ms, now 4.11 ms. Both p50 targets of 1 ms are missed and both p99 targets are met. The stages are under "Missed targets" and in docs/PERF.md.
+- **Frame rates.** With the processor slowed 4 times, the 5th percentile was 29.9 frames per second for the hero and 59.5 for the loading screen, the particles and the flap board (limit 24).
+- **UI review.** Two rounds on the rebuilt UI: 26 findings, 25 fixed and one low accepted (docs/UI_REVIEW.md, rounds 4 and 5).
+- **Found and fixed beyond the plan.** The public gate compared a change with itself; the table per fault class showed a success rate for a fault that never fired; the GitHub Action could not have worked; repeated trials with a real model would have begun with the same request; replay was said to verify the final state; Windows could not load the command line and had no time zones; macOS could not start a tool server (docs/WRONG.md, items 21 to 30).
+- **Cut.** E4a, because WSL cannot reach Ollama on the Windows side. The steps are under "Local model on the GPU". Nothing else was cut.
+- **Open.** "Unexercised", "Known issues" and "Next steps" below.
+
 ## Gates
 
 <!-- GATES:BEGIN -->
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
-| check | pass | 234 | ee4d1b4 | 2026-12-23 14:54 |
+| check | pass | 191 | d6f7937 | 2026-12-23 15:48 |
 | check-fast | pass | 427 | 4bd6562 | 2026-12-20 12:13 |
 | full | pass | 653 | ee4d1b4 | 2026-12-23 15:01 |
 <!-- GATES:END -->
@@ -26,7 +45,7 @@ C1 and C2 values are from the simulated model: simulated model, not a measuremen
 
 ## Mutants
 
-Tier 1, simulated model, 15 mutants and 5 null changes, each under three strategies (`results/mutants.json`; docs/MUTANTS.md has every row). The last complete run was on 2026-12-23: `make mutants-full`, 245 s with 4 runs at once, and every decision, trial count and token count equal to the run of 2026-12-20. `make mutants` reuses these rows only while the code, the corpus and the settings they depend on are unchanged. `make full` no longer relies on that: it reruns a seeded sample of 3 mutants and 1 null change under all three strategies and fails on any difference (docs/ADR/0018-mutant-result-reuse.md).
+Tier 1, simulated model, 15 mutants and 5 null changes, each under three strategies (`results/mutants.json`; docs/MUTANTS.md has every row). The last complete run was on 2026-12-23: `make mutants-full`, 281 s with 4 runs at once while other work ran (245 s on a quiet machine), and every decision, trial count and token count equal to the run of 2026-12-20. `make mutants` reuses these rows only while the code, the corpus and the settings they depend on are unchanged. `make full` no longer relies on that: it reruns a seeded sample of 3 mutants and 1 null change under all three strategies and fails on any difference (docs/ADR/0018-mutant-result-reuse.md).
 
 | Strategy | Mutants detected | Null changes flagged | Candidate trials | Median estimated tokens per decision |
 |---|---|---|---|---|
@@ -42,7 +61,7 @@ Missed by every strategy: M06, M07, M08 and M17; missed by the two sequential st
 - Statistics review: the gate's alternative hypothesis was corrected (docs/WRONG.md, item 18; docs/ADR/0012-gate-tests.md, addendum).
 - Claims audit of README, docs and site data against `results/`: 17 findings, all fixed; wording now says which numbers are from the simulated model and which experiments are not run.
 - UI review: five rounds, all in docs/UI_REVIEW.md. The third led to a rebuild of the UI. Rounds 4 and 5 judged the new one and found 3 high, 12 medium and 11 low problems. Every high and medium is fixed; one low is accepted and written down (R5-07).
-- Closing audit of the code against the plan on 2026-12-23: the defects it found and what was done are in docs/WRONG.md, items 20 to 28, and what stays open is under known issues.
+- Closing audit of the code against the plan on 2026-12-23: the defects it found and what was done are in docs/WRONG.md, items 20 to 30, and what stays open is under known issues.
 
 Screenshots: `docs/screenshots/`, 210 files: `<view>-<state>-<size>-<theme>.png` for every view and state with test fixtures, and `real-<view>-<size>-<theme>.png` for the main views with the shipped data, at 1440 by 900, 1366 by 768 and 390 by 844 in light and dark. For example `docs/screenshots/real-diff-duplicate-refund-1440x900-light.png`, `docs/screenshots/real-gate-1440x900-dark.png`, `docs/screenshots/real-reliability-390x844-light.png`.
 
@@ -73,7 +92,6 @@ Frame rates of the site (`results/ui-fps.json`, `make ui-fps`, load 1.8 to 2.4):
 
 ## Unexercised
 
-- The workflows in `.github/workflows` (CI and Pages): they run on GitHub only, so not before the first push.
 - `.github/actions/flightdeck-gate/action.yml` in a pull request of another repository (docs/PUBLISHING.md).
 - Hosted providers (`make exp-groq`): tested against a local fake of the OpenAI-compatible API only; no hosted key is used during the build.
 - Streaming against llama-server, Groq and OpenRouter, and `flightdeck judge` with a hosted provider: tested against a local fake of the OpenAI-compatible API only.
