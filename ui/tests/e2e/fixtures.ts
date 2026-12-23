@@ -65,3 +65,40 @@ export async function serveData(page: Page, overrides: Overrides = {}): Promise<
     await answer(route, reply);
   });
 }
+
+export type Theme = "light" | "dark";
+
+/** Marks the loading screen as seen, so a test starts on the view itself. */
+export async function skipLoadingScreen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.sessionStorage.setItem("flightdeck.power-on", "seen");
+  });
+}
+
+/** Opens in the given theme. Night is the default, so only day needs a stored choice. */
+export async function chooseTheme(page: Page, theme: Theme): Promise<void> {
+  if (theme === "dark") return;
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem("flightdeck.theme", "light");
+    } catch {
+      // The states without storage use the switch on the page instead.
+    }
+  });
+}
+
+const SKY_SPANS_PAGE = "body{position:relative}body::before,body::after{position:absolute}";
+
+/**
+ * Photographs the whole page. The sky is fixed to the window and the page is taller, so
+ * for the picture it spans the page. The rule goes in as a constructed style sheet
+ * because the site's content security policy refuses an injected one.
+ */
+export async function photograph(page: Page, path: string): Promise<void> {
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [sheet];
+  }, SKY_SPANS_PAGE);
+  await page.screenshot({ path, fullPage: true, animations: "disabled" });
+}

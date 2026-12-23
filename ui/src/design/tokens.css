@@ -82,6 +82,8 @@
   --track-candidate: #ff7af5;
   --grid-line: #1c3154;
   --bezel: #2c4168;
+  --theme-color: #050b18;
+  --glow: 92 217 255;
   --series-0: #5cd9ff;
   --series-1: #ffc247;
   --series-2: #ff7b72;
@@ -150,6 +152,8 @@
   --track-candidate: #97128d;
   --grid-line: #c9d9e9;
   --bezel: #9fb4cb;
+  --theme-color: #cfe4f7;
+  --glow: 255 196 120;
   --series-0: #00607f;
   --series-1: #804a00;
   --series-2: #ae1c16;

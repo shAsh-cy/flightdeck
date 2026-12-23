@@ -1,0 +1,130 @@
+/* The power-on self-test. It has no background of its own: the sky of the page shows. */
+.power-on {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.power-on--leaving {
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-in-out);
+}
+
+.power-on__panel {
+  display: grid;
+  gap: var(--space-4);
+  width: min(640px, 100%);
+}
+
+.power-on__bezels {
+  display: block;
+  width: 100%;
+  height: clamp(150px, 34vh, 260px);
+  margin-bottom: var(--space-4);
+}
+
+.power-on__title {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--bezel);
+}
+
+.power-on__checks {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-height: 24px;
+}
+
+.check__mark { color: var(--text-muted); }
+.check__name { color: var(--text-muted); }
+
+.check__reading {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.check--ok .check__mark { color: var(--good); }
+.check--failed .check__mark,
+.check--failed .check__reading { color: var(--bad); }
+
+.check--ok .check__name,
+.check--failed .check__name { color: var(--text); }
+
+.check--ok .check__reading,
+.check--failed .check__reading,
+.check--ok .check__mark,
+.check--failed .check__mark {
+  animation: check-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes check-in {
+  from { opacity: 0; transform: translateX(-6px); }
+}
+
+.power-on__progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.power-on__track {
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid var(--bezel);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.power-on__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* An annunciator that lights when the last check answers. */
+.power-on__verdict {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-sm);
+}
+
+.power-on__verdict--cleared {
+  border-color: var(--good);
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.power-on__verdict--failed {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+@media (max-width: 600px) {
+  .check {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .check__reading {
+    grid-column: 2;
+    min-height: 1.5em;
+    text-align: left;
+  }
+}

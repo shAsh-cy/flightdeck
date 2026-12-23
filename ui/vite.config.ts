@@ -48,14 +48,23 @@ function devFixtures(): Plugin {
 }
 
 // The site is static: the UI reads site/data/*.json, copied into dist/data at build time.
+// The default relative base works in any folder. 404.html is served for addresses of any
+// depth, so a deployment sets SITE_BASE to its absolute path, for example /flightdeck/.
 export default defineConfig({
   plugins: [react(), devFixtures()],
-  base: "./",
+  base: process.env.SITE_BASE ?? "./",
   publicDir: "public",
   define: { __RESULTS_COMMIT__: JSON.stringify(resultsCommit()) },
-  build: { outDir: "dist", sourcemap: false, target: "es2022" },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    target: "es2022",
+    rolldownOptions: { input: [resolve(import.meta.dirname, "index.html"), resolve(import.meta.dirname, "404.html")] },
+  },
   test: {
     environment: "jsdom",
+    // Styles are not loaded in unit tests, except the tokens that one test compares.
+    css: { include: /tokens\.css/ },
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     setupFiles: ["src/test-setup.ts"],
     // The default 5 s per test times out on a shared machine under load.
@@ -63,7 +72,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.*", "src/generated/**", "src/main.tsx", "src/test-setup.ts", "src/test-utils.ts", "src/test-fixtures/**", "src/env.d.ts"],
+      exclude: ["src/**/*.test.*", "src/generated/**", "src/main.tsx", "src/notFound.tsx", "src/test-setup.ts", "src/test-utils.ts", "src/test-fixtures/**", "src/env.d.ts"],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
       reporter: ["text-summary", "json-summary"],
     },

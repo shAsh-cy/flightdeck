@@ -1,10 +1,10 @@
-/* Table */
+/* Tables */
 .table-wrap {
   position: relative;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
   background: var(--surface);
 }
 
@@ -15,7 +15,7 @@
 }
 
 .table caption {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--text-muted);
   font-size: var(--text-xs);
   text-align: left;
@@ -23,17 +23,20 @@
 
 .table th,
 .table td {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
 
+/* Header cells keep their case: some hold units such as "ms" or terms such as "pass^k". */
 .table thead th {
+  border-top-color: var(--bezel);
   background: var(--surface-2);
+  color: var(--text-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
-  color: var(--text-muted);
+  vertical-align: bottom;
 }
 
 .table .num {
@@ -46,9 +49,10 @@
   background: var(--surface-2);
 }
 
-/* Narrow screens: each row is a card, each cell a line with its column's name. */
+/* Narrow screens: each row is a card, each cell a line with its label to the left. */
 @media (max-width: 600px) {
   .table--stack,
+  .table--stack caption,
   .table--stack tbody,
   .table--stack tr,
   .table--stack th,
@@ -65,31 +69,35 @@
   }
 
   .table--stack tbody tr {
-    padding: var(--space-2) 0;
-    border-top: 1px solid var(--border);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--bezel);
   }
 
   .table--stack tbody th,
   .table--stack tbody td {
-    padding: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-4);
     border-top: 0;
   }
 
+  /* The label floats in the padding, so a value of several parts still flows as text. */
   .table--stack td[data-label] {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    text-align: right;
+    display: flow-root;
+    padding-left: calc(8.5rem + var(--space-4));
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .table--stack td[data-label]::before {
     content: attr(data-label);
+    float: left;
+    width: 8rem;
+    margin-left: -8.5rem;
+    padding-top: 2px;
     color: var(--text-muted);
     font-size: var(--text-xs);
     font-weight: var(--weight-strong);
-    text-align: left;
+    overflow-wrap: break-word;
   }
 }
 
@@ -107,3 +115,7 @@
 
 .bar__track { fill: var(--surface-2); }
 .bar__fill { fill: var(--series-0); }
+
+@media (max-width: 600px) {
+  .bar-cell { justify-items: start; }
+}

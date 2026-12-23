@@ -1,0 +1,59 @@
+/* Page not found: in the app, and alone as 404.html. */
+.lost-page {
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.lost {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  gap: var(--space-16);
+  align-items: center;
+  padding: var(--space-8) 0;
+}
+
+.lost__radar {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.lost__words {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.lost__title {
+  font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
+}
+
+.lost__detail {
+  max-width: 52ch;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-4) 0;
+  }
+
+  .lost__radar {
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .lost-page { padding: var(--space-4); }
+
+  .lost__title { font-size: var(--text-2xl); }
+}

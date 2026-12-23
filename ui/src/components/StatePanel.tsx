@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
+import { Dial, type DialReading } from "../design/Dial";
 import type { LoadError } from "../lib/load";
 import { CommandLine } from "./CommandLine";
-import { Icon, type IconName } from "./Icon";
 
 type PanelKind = "loading" | "empty" | "error" | "not-run" | "notice";
 
-const ICONS: Record<PanelKind, IconName> = {
-  loading: "clock",
-  empty: "circle",
-  error: "alert",
-  "not-run": "clock",
-  notice: "alert",
+const READINGS: Record<PanelKind, DialReading> = {
+  loading: "sweeping",
+  empty: "empty",
+  error: "crossed",
+  "not-run": "flagged",
+  notice: "caution",
 };
 
 interface StatePanelProps {
@@ -22,12 +22,12 @@ interface StatePanelProps {
   action?: ReactNode;
 }
 
-/** One designed state of a view: loading, empty, error, not run, or a notice. */
+/** One designed state of a view, drawn as an instrument: loading, empty, error, not run, or a notice. */
 export function StatePanel({ kind, title, children, command, commandLabel, action }: StatePanelProps) {
   const role = kind === "error" ? "alert" : kind === "loading" ? "status" : undefined;
   return (
     <div className={`state state--${kind}`} role={role}>
-      <Icon name={ICONS[kind]} />
+      <Dial reading={READINGS[kind]} />
       <div className="state__body">
         <p className="state__title">{title}</p>
         {children !== undefined && <div className="state__detail">{children}</div>}

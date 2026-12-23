@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -7,8 +7,28 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Flightdeck: record, replay, fault injection and a regression gate for tool-using LLM agents." />
-    <title>Flightdeck</title>
+    <title>Flightdeck: regression gate for tool-using LLM agents</title>
+    <meta name="description" content="Flightdeck records, replays and fault-injects the trajectories of tool-using LLM agents, and gates changes on statistics. Every number on the site names the command that reproduces it." />
+    <link rel="canonical" href="https://shash-cy.github.io/flightdeck/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Night's value; lib/theme.ts sets it from --theme-color when the theme changes. -->
+    <meta name="theme-color" content="#050b18" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Flightdeck" />
+    <meta property="og:title" content="Flightdeck: regression gate for tool-using LLM agents" />
+    <meta property="og:description" content="Record, replay and fault-inject agent trajectories, then gate changes on statistics." />
+    <meta property="og:url" content="https://shash-cy.github.io/flightdeck/" />
+    <meta property="og:image" content="https://shash-cy.github.io/flightdeck/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Flightdeck: a baseline and a candidate flight track that part at an injected fault, with the replay fidelity and mutants detected." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flightdeck: regression gate for tool-using LLM agents" />
+    <meta name="twitter:description" content="Record, replay and fault-inject agent trajectories, then gate changes on statistics." />
+    <meta name="twitter:image" content="https://shash-cy.github.io/flightdeck/og.png" />
+    <link rel="preload" href="/fonts/b612-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/b612-700.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

@@ -1,23 +1,31 @@
-/* Page layout and views. */
+/* Page layout: header, main column, footer, and the section parts every view uses. */
 
 .app {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
-.site-header {
+.masthead {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
   min-height: var(--header-h);
-  padding: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  border-bottom: 1px solid var(--bezel);
+  background: var(--bg);
 }
 
-.site-header .tabs {
+.masthead__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  max-width: var(--content-max);
+  min-height: calc(var(--header-h) - 1px);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+}
+
+.masthead .tabs {
   margin-left: auto;
 }
 
@@ -25,6 +33,7 @@
   position: absolute;
   left: var(--space-2);
   top: -100px;
+  z-index: 1;
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--focus);
   border-radius: var(--radius-sm);
@@ -40,40 +49,83 @@
 
 .brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
+  min-width: 0;
   color: var(--text);
   text-decoration: none;
-  min-width: 0;
+}
+
+.brand__mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 
 .brand__name {
+  display: block;
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
+  line-height: 1.15;
 }
 
 .brand__tag {
+  display: block;
   color: var(--text-muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  font-size: var(--text-xs);
+  line-height: 1.3;
 }
 
+.mark__dial { fill: var(--bg); stroke: var(--border-strong); }
+.mark__sky { fill: var(--accent); }
+.mark__ground { fill: var(--surface-2); }
+.mark__horizon { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.mark__halo { fill: none; stroke: var(--bg); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mark__wings { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
 .main {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-6) var(--space-2);
   display: grid;
+  flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-content: start;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6) var(--space-2);
+}
+
+/* A full-width part of the page below the view, on the same left edge. */
+.band {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6);
 }
 
 .site-footer {
+  border-top: 1px solid var(--bezel);
+  margin-top: var(--space-8);
+  background: var(--bg);
+}
+
+.site-footer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-6) var(--space-8);
+  padding: var(--space-6);
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.site-footer p {
+  flex: 1 1 320px;
+  max-width: 80ch;
+  overflow-wrap: anywhere;
 }
 
 .view-head {
@@ -84,7 +136,6 @@
 .view-title {
   font-size: var(--text-2xl);
   line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
 }
 
 .view-lede {
@@ -119,7 +170,7 @@
 
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -141,8 +192,47 @@
 
 .select select {
   min-height: 36px;
+  max-width: 100%;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface);
+}
+
+@media (max-width: 1100px) {
+  .brand__tag { display: none; }
+}
+
+@media (max-width: 720px) {
+  .masthead__row {
+    flex-wrap: wrap;
+    padding: var(--space-2) var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .masthead .tabs {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .tabs--large .tabs__list {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+
+  .tabs--large .tabs__tab {
+    padding: var(--space-2);
+  }
+
+  .theme-switch { margin-left: auto; }
+
+  .main { padding: var(--space-3) var(--space-4) var(--space-2); }
+
+  .band { padding: var(--space-4); }
+
+  .site-footer__row { padding: var(--space-5) var(--space-4); }
+
+  .view-title { font-size: var(--text-xl); }
 }

@@ -1,0 +1,82 @@
+/* The preview image: a fixed 1200 by 630 page. */
+.og {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  gap: 24px;
+  align-items: center;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  padding: 48px 32px 48px 64px;
+  background: var(--sky);
+}
+
+.og__words {
+  display: grid;
+  gap: 32px;
+}
+
+.og__brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 32px;
+  font-weight: var(--weight-strong);
+}
+
+.og__brand .brand__mark {
+  width: 56px;
+  height: 56px;
+}
+
+.og__title {
+  font-size: 52px;
+  line-height: 1.16;
+}
+
+.og__readings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+.og__reading {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-left: 16px;
+  border-left: 3px solid var(--accent);
+}
+
+.og__reading .plate { font-size: 14px; }
+
+.og__figure {
+  font-size: 34px;
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+}
+
+.og__rest {
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.og .simulated { font-size: 16px; }
+
+.og__map {
+  width: 100%;
+  fill: none;
+}
+
+.og__ring { stroke: var(--grid-line); stroke-width: 1.5; }
+.og__baseline { stroke: var(--track-baseline); stroke-width: 5; stroke-linejoin: round; }
+.og__candidate { stroke: var(--track-candidate); stroke-width: 5; stroke-linejoin: round; stroke-dasharray: 12 8; }
+.og__waypoint { fill: var(--bg); stroke: var(--track-baseline); stroke-width: 4; }
+.og__waypoint--candidate { stroke: var(--track-candidate); }
+.og__fault { fill: var(--fault-bg); stroke: var(--fault); stroke-width: 4; stroke-linejoin: round; }
+.og__end { stroke: var(--bad); stroke-width: 6; stroke-linecap: round; }
+.og__label { fill: var(--text); font-size: 20px; font-weight: 700; }
+.og__label--fault { fill: var(--fault); }
+.og__label--end { fill: var(--bad); }

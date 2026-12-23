@@ -11,6 +11,8 @@ export interface ViewState {
   init?: "no-storage";
   /** A model to pick in the reliability view. */
   model?: string;
+  /** Show the loading screen, stopped this many milliseconds into its sequence. */
+  loadingScreenAt?: number;
   /** The hero must be fully in the viewport at desktop sizes. */
   hero?: boolean;
 }
@@ -23,6 +25,9 @@ function withoutKey(file: string, key: string): Overrides {
 const reliability = fixture("reliability.json") as Record<string, unknown>;
 
 export const STATES: ViewState[] = [
+  { view: "shell", state: "loading-screen", hash: "#/", ready: ".check--ok", loadingScreenAt: 300 },
+  { view: "shell", state: "loading-screen-failed", hash: "#/", ready: ".check--failed", loadingScreenAt: 450, overrides: { "evidence.json": { status: 500 } } },
+  { view: "shell", state: "not-found", hash: "#/no/such/page", ready: ".lost" },
   { view: "diff", state: "divergence", hash: "#/", ready: ".row--divergence", hero: true },
   { view: "diff", state: "identical", hash: "#/diff/clean-replay", ready: ".hero", hero: true },
   { view: "diff", state: "stale", hash: "#/", ready: ".banner--warn", hero: true, overrides: { "meta.json": { json: { ...baseMeta(), schema_version: 2 } } } },

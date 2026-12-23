@@ -1,13 +1,4 @@
-/* Reliability view: the flight envelope, the fault matrix, and pieces other views share
-   (instrument bezel, legend, simulated-model plate). */
-
-.instrument {
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--bezel);
-  border-radius: var(--radius-bezel);
-  background: var(--surface);
-}
+/* Reliability view: the flight envelope and the fault matrix. */
 
 .section__lede {
   max-width: 88ch;
@@ -230,19 +221,6 @@
 
 .grid-2 .state__body { align-content: start; }
 
-/* The plate every simulated result carries. */
-.simulated {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-self: start;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--warn);
-  border-radius: var(--radius);
-  font-size: var(--text-sm);
-}
-
 @media (max-width: 1099px) {
   .envelope { grid-template-columns: minmax(0, 1fr); }
 
@@ -250,8 +228,6 @@
 }
 
 @media (max-width: 600px) {
-  .instrument { padding: var(--space-3); }
-
   .matrix__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   /* A caption inside a stacked table would otherwise shrink to one word per line. */

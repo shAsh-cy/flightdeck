@@ -11,6 +11,10 @@ html {
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  /* Identifiers such as x86_64 and fixed-n are shown as recorded: no contextual
+     substitutions, no ligatures. */
+  font-variant-ligatures: none;
+  font-feature-settings: "calt" 0, "liga" 0;
 }
 
 body {
@@ -19,9 +23,40 @@ body {
   font-size: var(--text-md);
 }
 
+/* The sky: fixed layers of their own, so scrolling never repaints the gradients. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  inset: 0;
+  background: var(--sky);
+}
+
+/* A low glow under the horizon, on the same eased falloff as the sky. */
+body::after {
+  inset: auto 0 0;
+  height: 46vh;
+  background: radial-gradient(
+    ellipse 70% 100% at 50% 100%,
+    rgb(var(--glow) / 0.2) 0%,
+    rgb(var(--glow) / 0.17) 15%,
+    rgb(var(--glow) / 0.12) 32%,
+    rgb(var(--glow) / 0.07) 50%,
+    rgb(var(--glow) / 0.03) 68%,
+    rgb(var(--glow) / 0.01) 84%,
+    rgb(var(--glow) / 0) 100%
+  );
+}
+
 h1,
 h2,
 h3,
+h4,
 p,
 ol,
 ul,
@@ -71,7 +106,7 @@ kbd {
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
   font-size: var(--text-xs);
   line-height: 1.5;
@@ -107,6 +142,17 @@ main:focus {
   border: 0;
 }
 
+/* A plate: the engraved small-capitals label of an instrument. Words only, never
+   identifiers or commands, because it changes their case and spacing. */
+.plate {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-plate);
+  line-height: var(--leading-tight);
+  text-transform: uppercase;
+}
+
 .muted {
   color: var(--text-muted);
 }
@@ -122,7 +168,9 @@ main:focus {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* None, not a short one: on every element a transition also steps inherited colours
+       down the tree one level at a time, and text keeps the old theme for a while. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

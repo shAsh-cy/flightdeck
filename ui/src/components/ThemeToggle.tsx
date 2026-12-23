@@ -1,21 +1,24 @@
 import { useState } from "react";
-import { saveTheme, storedTheme, useSystemTheme, type Theme } from "../lib/theme";
+import { currentTheme, saveTheme, type Theme } from "../lib/theme";
 import { Icon } from "./Icon";
 
-/** Switches between light and dark. Until used, the page follows the system setting. */
+/** The Night and Day switch. On means night. */
 export function ThemeToggle() {
-  const system = useSystemTheme();
-  const [choice, setChoice] = useState<Theme | null>(storedTheme);
-  const effective = choice ?? system;
-  const next: Theme = effective === "dark" ? "light" : "dark";
+  const [theme, setTheme] = useState<Theme>(currentTheme);
+  const [moved, setMoved] = useState(false);
+  const night = theme === "dark";
   const toggle = () => {
+    const next: Theme = night ? "light" : "dark";
     saveTheme(next);
-    setChoice(next);
+    setTheme(next);
+    setMoved(true);
   };
   return (
-    <button type="button" className="button button--quiet theme-toggle" onClick={toggle} aria-label={`Switch to ${next} theme`}>
-      <Icon name={next === "dark" ? "moon" : "sun"} />
-      <span className="theme-toggle__text">{next === "dark" ? "Dark" : "Light"} theme</span>
+    <button type="button" role="switch" className="theme-switch" aria-checked={night} aria-label="Night theme" data-moved={moved ? "" : undefined} onClick={toggle}>
+      <span className="plate theme-switch__state" aria-hidden="true">{night ? "Night" : "Day"}</span>
+      <span className="theme-switch__track" aria-hidden="true">
+        <span className="theme-switch__knob"><Icon name={night ? "moon" : "sun"} /></span>
+      </span>
     </button>
   );
 }

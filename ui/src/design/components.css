@@ -1,4 +1,4 @@
-/* Components: icon, badge, button, tabs, command, state panel, table, step card, charts, evidence. */
+/* Shared parts: icon, badge, button, switch, tabs, command, state panel, banner. */
 
 .icon {
   width: 1em;
@@ -17,17 +17,18 @@
   stroke: none;
 }
 
-/* Badge */
+/* Badge: an annunciator. A quiet frame, the colour carried by the shape and the word. */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
+  min-height: 20px;
   padding: 0 var(--space-2);
-  border: 1px solid currentColor;
+  border: 1px solid;
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
-  line-height: 1.6;
+  line-height: 1.5;
   white-space: nowrap;
 }
 
@@ -35,7 +36,11 @@
 .badge--bad { color: var(--bad); background: var(--bad-bg); }
 .badge--warn { color: var(--warn); background: var(--warn-bg); }
 .badge--fault { color: var(--fault); background: var(--fault-bg); }
-.badge--neutral { color: var(--neutral); background: var(--neutral-bg); }
+.badge--neutral {
+  border-color: var(--bezel);
+  background: var(--neutral-bg);
+  color: var(--neutral);
+}
 
 /* Button */
 .button {
@@ -46,17 +51,21 @@
   min-height: 32px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
+  text-decoration: none;
   cursor: pointer;
-  transition: background var(--duration);
 }
 
 .button:hover:not(:disabled) {
-  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .button:disabled {
@@ -64,11 +73,14 @@
   opacity: 0.55;
 }
 
-.button--primary,
-.button--primary:hover:not(:disabled) {
+.button--primary {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
+}
+
+.button--primary:hover:not(:disabled) {
+  border-color: var(--text);
 }
 
 .button--primary:disabled {
@@ -88,7 +100,96 @@
   outline-offset: 2px;
 }
 
-/* Tabs */
+/* Magnetic button: MagneticButton.tsx sets the transform while the pointer is over it. */
+.magnetic {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-5);
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.magnetic[data-pulled],
+.magnetic[data-pulled] .magnetic__body {
+  transition-duration: var(--dur-quick);
+}
+
+.magnetic__body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+/* Night and Day switch */
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.theme-switch__state {
+  min-width: 3.4em;
+  color: var(--text);
+  text-align: right;
+}
+
+.theme-switch__track {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+/* The horizon the knob rises over. */
+.theme-switch__track::before {
+  content: "";
+  position: absolute;
+  inset: 62% 0 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--accent-bg);
+}
+
+.theme-switch__knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+}
+
+.theme-switch[aria-checked="false"] .theme-switch__knob { transform: translateX(24px); }
+.theme-switch[data-moved][aria-checked="false"] .theme-switch__knob { animation: knob-to-day var(--dur-slow) var(--ease-out); }
+.theme-switch[data-moved][aria-checked="true"] .theme-switch__knob { animation: knob-to-night var(--dur-slow) var(--ease-out); }
+
+@keyframes knob-to-day {
+  0% { transform: translateX(0) scale(1, 1); }
+  30% { transform: translateX(9px) scale(1.4, 0.76); }
+  65% { transform: translateX(25px) scale(0.82, 1.12); }
+  100% { transform: translateX(24px) scale(1, 1); }
+}
+
+@keyframes knob-to-night {
+  0% { transform: translateX(24px) scale(1, 1); }
+  30% { transform: translateX(15px) scale(1.4, 0.76); }
+  65% { transform: translateX(-1px) scale(0.82, 1.12); }
+  100% { transform: translateX(0) scale(1, 1); }
+}
+
+/* Tabs: the soft keys along the edge of a display. Magenta marks the active one. */
 .tabs__list {
   display: flex;
   flex-wrap: wrap;
@@ -96,46 +197,67 @@
 }
 
 .tabs__tab {
+  position: relative;
   display: block;
   max-width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: var(--weight-strong);
   text-decoration: none;
   white-space: nowrap;
 }
 
-/* Scenario titles are sentences: they wrap rather than widen the page. */
-.tabs--small .tabs__tab {
-  white-space: normal;
-}
-
 .tabs__tab:hover {
-  background: var(--surface-2);
+  border-color: var(--bezel);
   color: var(--text);
 }
 
 .tabs__tab[aria-current="page"] {
+  border-color: var(--select);
+  background: var(--select-bg);
   color: var(--text);
-  background: var(--accent-bg);
-  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
+/* The pointer that names the active key by shape as well as colour. */
+.tabs--large .tabs__tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 12px;
+  height: 6px;
+  background: var(--select);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+}
+
+/* Scenario titles are sentences: they wrap rather than widen the page. */
 .tabs--small .tabs__tab {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  font-size: var(--text-sm);
+  padding: 3px var(--space-3);
+  border-color: var(--bezel);
+  background: var(--surface);
+  font-weight: var(--weight-regular);
+  white-space: normal;
+}
+
+.tabs--small .tabs__tab:hover {
+  border-color: var(--border-strong);
 }
 
 .tabs--small .tabs__tab[aria-current="page"] {
-  border-color: var(--accent);
+  border-color: var(--select);
+  background: var(--select-bg);
+  font-weight: var(--weight-strong);
 }
 
 /* Command */
 .command {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  justify-content: start;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
@@ -143,15 +265,19 @@
 }
 
 .command__label {
+  grid-column: 1 / -1;
   color: var(--text-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
 }
 
 .command__text {
-  padding: 2px var(--space-2);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 
@@ -159,35 +285,92 @@
   min-height: 28px;
   padding: 0 var(--space-2);
   color: var(--accent);
+  font-size: var(--text-xs);
+}
+
+.command__copy:hover:not(:disabled) {
+  border-color: var(--accent);
 }
 
 .command__status {
+  grid-column: 1 / -1;
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
 
-/* State panel */
-.state {
-  display: flex;
-  gap: var(--space-3);
+.command__status:empty {
+  display: none;
+}
+
+/* An instrument: one thin line and a corner radius. */
+.instrument {
+  min-width: 0;
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--border-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
   background: var(--surface);
 }
 
-.state > .icon {
-  margin-top: 3px;
-  font-size: var(--text-lg);
+/* The plate every simulated result carries. */
+.simulated {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
 }
 
-.state--error { border-left-color: var(--bad); }
-.state--error > .icon { color: var(--bad); }
-.state--not-run,
-.state--notice { border-left-color: var(--warn); }
-.state--not-run > .icon,
-.state--notice > .icon { color: var(--warn); }
+/* The gate's decision under a conclusion. */
+.conclusion__gate {
+  margin-top: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+/* State panel: an instrument that is warming up, off, or crossed out. */
+.state {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  padding: var(--space-5);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.state__dial {
+  width: 88px;
+  height: 88px;
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.state__dial-face { fill: var(--bg); stroke: var(--bezel); }
+.state__dial-ticks { stroke: var(--border-strong); }
+.state__dial-needle { stroke: var(--accent); stroke-width: 2.5; }
+.state__dial-mark { stroke-width: 3; }
+.state__dial-flag { fill: var(--warn-bg); stroke: var(--warn); }
+
+.state__dial-sweep {
+  transform-origin: 44px 44px;
+  animation: dial-sweep 1.8s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes dial-sweep {
+  from { transform: rotate(-120deg); }
+  to { transform: rotate(120deg); }
+}
+
+.state--error { border-color: var(--bad); }
+.state--error .state__dial-mark { stroke: var(--bad); }
+.state--not-run .state__dial-mark,
+.state--notice .state__dial-mark { stroke: var(--warn); }
 
 .state__body {
   display: grid;
@@ -197,28 +380,34 @@
 }
 
 .state__title {
+  font-size: var(--text-lg);
   font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
 }
+
+.state--error .state__title { color: var(--bad); }
 
 .state__detail {
   display: grid;
   gap: var(--space-2);
+  max-width: 72ch;
   color: var(--text-muted);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .skeleton {
   display: grid;
   gap: var(--space-2);
-  width: min(480px, 70vw);
+  width: min(480px, 50vw);
 }
 
 .skeleton__bar {
   display: block;
-  height: 12px;
+  height: 8px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  animation: pulse 1.4s ease-in-out infinite;
+  animation: pulse 1.4s var(--ease-in-out) infinite;
 }
 
 .skeleton__bar--short {
@@ -229,28 +418,51 @@
   50% { opacity: 0.45; }
 }
 
-/* Banner */
+@media (max-width: 600px) {
+  .instrument { padding: var(--space-3); }
+
+  .state {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .state__dial {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* Banner: the caution line across the top of a display. */
 .banner {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid currentColor;
+  border: 1px solid;
   border-radius: var(--radius);
   font-size: var(--text-sm);
+}
+
+.banner > .icon {
+  margin-top: 2px;
+  font-size: var(--text-lg);
 }
 
 .banner > div {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .banner p {
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .banner--warn { color: var(--warn); background: var(--warn-bg); }
 .banner--bad { color: var(--bad); background: var(--bad-bg); }
 
-.banner__title {
+.banner .banner__title {
+  color: inherit;
   font-weight: var(--weight-strong);
 }

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { serveData } from "./fixtures";
+import { chooseTheme, photograph, serveData, skipLoadingScreen, type Theme } from "./fixtures";
 import { STATES, type ViewState } from "./states";
 
 const OUT = resolve(import.meta.dirname, "../../../docs/screenshots");
@@ -23,10 +23,28 @@ async function breakStorage(page: Page): Promise<void> {
   });
 }
 
-async function open(page: Page, s: ViewState): Promise<void> {
-  if (s.init === "no-storage") await breakStorage(page);
-  await serveData(page, s.overrides);
+/** Opens the loading screen on a clock that stands still, then moves it into the sequence. */
+async function openLoadingScreen(page: Page, s: ViewState, at: number): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.goto(`/${s.hash}`);
+  await expect(page.locator(".power-on")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.clock.runFor(at);
+}
+
+async function open(page: Page, s: ViewState, theme: Theme): Promise<void> {
+  if (s.init === "no-storage") await breakStorage(page);
+  await chooseTheme(page, theme);
+  await serveData(page, s.overrides);
+  if (s.loadingScreenAt !== undefined) {
+    await openLoadingScreen(page, s, s.loadingScreenAt);
+    await expect(page.locator(s.ready).first()).toBeVisible();
+    return;
+  }
+  await skipLoadingScreen(page);
+  await page.goto(`/${s.hash}`);
+  if (s.init === "no-storage" && theme === "light") await page.getByRole("switch", { name: "Night theme" }).click();
   if (s.model !== undefined) {
     await page.getByRole("combobox", { name: "Model" }).selectOption(s.model);
   }
@@ -50,10 +68,11 @@ for (const viewport of VIEWPORTS) {
       const name = `${s.view}-${s.state}-${String(viewport.width)}x${String(viewport.height)}-${theme}`;
       test(name, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-        await open(page, s);
+        // The loading screen only exists with motion allowed; every other state is settled.
+        await page.emulateMedia({ reducedMotion: s.loadingScreenAt === undefined ? "reduce" : "no-preference" });
+        await open(page, s, theme);
         if (s.hero === true && viewport.width > 1000) await expectHeroInViewport(page, viewport.height, viewport.width);
-        await page.screenshot({ path: resolve(OUT, `${name}.png`), fullPage: true, animations: "disabled" });
+        await photograph(page, resolve(OUT, `${name}.png`));
       });
     }
   }

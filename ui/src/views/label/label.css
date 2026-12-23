@@ -212,10 +212,3 @@
 
   .waypoint__part { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
-
-/* Used by the diff view's conclusion. */
-.conclusion__gate {
-  margin-top: var(--space-2);
-  color: var(--text);
-  font-size: var(--text-sm);
-}

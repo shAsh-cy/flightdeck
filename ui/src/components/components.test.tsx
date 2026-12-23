@@ -65,6 +65,14 @@ describe("StatePanel", () => {
     expect(screen.getByText("make x")).toBeDefined();
   });
 
+  it("draws a different instrument for each kind", () => {
+    const drawings = (["loading", "empty", "error", "not-run", "notice"] as const).map((kind) => {
+      const { container } = render(<StatePanel kind={kind} title={kind} />);
+      return container.querySelector(".state__dial")?.innerHTML;
+    });
+    expect(new Set(drawings).size).toBe(5);
+  });
+
   it("shows a fetch error and an invalid-data error with a retry", () => {
     const retry = vi.fn();
     const { unmount } = render(<ErrorPanel what="gate" error={new LoadError("fetch", "data/gate.json", "HTTP 500")} retry={retry} regenerate="make report" />);
@@ -184,13 +192,16 @@ describe("Heatmap", () => {
 });
 
 describe("ThemeToggle", () => {
-  it("switches theme and remembers it", async () => {
+  it("is a switch, on for night, that changes the theme and remembers it", async () => {
     render(<ThemeToggle />);
-    await userEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(window.localStorage.getItem("flightdeck.theme")).toBe("dark");
-    await userEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    const toggle = screen.getByRole("switch", { name: "Night theme" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("flightdeck.theme")).toBe("light");
+    await userEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("dark");
   });
 });
 

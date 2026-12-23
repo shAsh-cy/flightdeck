@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react";
-import type { SiteMeta } from "./generated/results";
+import type { Evidence, SiteMeta } from "./generated/results";
 import { DataNotice } from "./components/DataNotice";
 import { EvidenceStrip } from "./components/EvidenceStrip";
-import { StatePanel } from "./components/StatePanel";
 import { Tabs } from "./components/Tabs";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { hrefFor, useRoute, type Route } from "./lib/routing";
 import { checkEvidence, checkMeta } from "./lib/schemas";
-import { useResource } from "./lib/useResource";
+import { useResource, type Resource } from "./lib/useResource";
+import { AttitudeMark } from "./shell/AttitudeMark";
+import { MagneticButton } from "./shell/MagneticButton";
+import { NotFound } from "./shell/NotFound";
+import { OgCard } from "./shell/OgCard";
+import { PowerOnGate } from "./shell/PowerOn";
 import { DiffView } from "./views/DiffView";
 import { GateView } from "./views/GateView";
+import { OpenItems } from "./views/home/OpenItems";
 import { LabelView } from "./views/LabelView";
 import { ReliabilityView } from "./views/ReliabilityView";
 
@@ -22,6 +27,9 @@ const NAV = [
 
 export const SIMULATED_NOTICE = "simulated model, not a measurement of any LLM";
 const DEFAULT_COMMAND = "flightdeck report";
+const SOURCE = "https://github.com/shAsh-cy/flightdeck";
+/** The page the preview image is photographed from. Not in the navigation. */
+const PREVIEW_PATH = "og";
 
 function View({ route, meta }: { route: Route; meta: SiteMeta | null }) {
   const notice = meta?.simulated_notice ?? SIMULATED_NOTICE;
@@ -36,12 +44,7 @@ function View({ route, meta }: { route: Route; meta: SiteMeta | null }) {
     case "label":
       return <LabelView notice={notice} regenerate={regenerate} />;
     default:
-      return (
-        <>
-          <h1 className="view-title">Page not found</h1>
-          <StatePanel kind="empty" title={`Nothing at "${route.path}"`} action={<a href={hrefFor("diff")}>Go to the diff</a>} />
-        </>
-      );
+      return <NotFound path={`#/${route.path}`} home={hrefFor("diff")} />;
   }
 }
 
@@ -61,22 +64,46 @@ function useFocusOnViewChange(view: string) {
 function Header({ current }: { current: string }) {
   const skip = () => document.getElementById("main")?.focus();
   return (
-    <header className="site-header">
+    <header className="masthead">
       <button type="button" className="skip-link" onClick={skip}>Skip to content</button>
-      <a className="brand" href={hrefFor("diff")}>
-        <span className="brand__name">Flightdeck</span>
-        <span className="brand__tag">Regression gate for tool-using LLM agents</span>
-      </a>
-      <Tabs label="Views" items={NAV} current={current} />
-      <ThemeToggle />
+      <div className="masthead__row">
+        <a className="brand" href={hrefFor("diff")}>
+          <AttitudeMark />
+          <span>
+            <span className="brand__name">Flightdeck</span>{" "}
+            <span className="brand__tag">Regression gate for tool-using LLM agents</span>
+          </span>
+        </a>
+        <Tabs label="Views" items={NAV} current={current} />
+        <ThemeToggle />
+      </div>
     </header>
   );
 }
 
-export function App({ resultsCommit = null }: { resultsCommit?: string | null }) {
-  const route = useRoute();
-  const [meta] = useResource("data/meta.json", checkMeta);
-  const [evidence, retryEvidence] = useResource("data/evidence.json", checkEvidence);
+function Footer({ meta }: { meta: SiteMeta | null }) {
+  return (
+    <footer className="site-footer">
+      <div className="site-footer__row">
+        <p>
+          {meta === null ? "Data provenance unknown." : <>Data generated from commit <span className="mono">{meta.data_commit}</span> by <code>{meta.command}</code>.</>}{" "}
+          Every number on this site is produced by a command in the repository.
+        </p>
+        <MagneticButton href={SOURCE}>Source on GitHub</MagneticButton>
+      </div>
+    </footer>
+  );
+}
+
+interface SiteProps {
+  route: Route;
+  meta: Resource<SiteMeta>;
+  evidence: Resource<Evidence>;
+  retryEvidence: () => void;
+  resultsCommit: string | null;
+}
+
+function Site({ route, meta, evidence, retryEvidence, resultsCommit }: SiteProps) {
   const mainRef = useFocusOnViewChange(route.view);
   const metaData = meta.status === "ready" ? meta.data : null;
   return (
@@ -87,12 +114,20 @@ export function App({ resultsCommit = null }: { resultsCommit?: string | null })
         <View route={route} meta={metaData} />
       </main>
       <EvidenceStrip resource={evidence} retry={retryEvidence} notice={metaData?.simulated_notice ?? null} />
-      <footer className="site-footer">
-        <p>
-          {metaData === null ? "Data provenance unknown." : <>Data generated from commit <span className="mono">{metaData.data_commit}</span> by <code>{metaData.command}</code>.</>}{" "}
-          Every number on this site is produced by a command in the repository.
-        </p>
-      </footer>
+      <div className="band"><OpenItems /></div>
+      <Footer meta={metaData} />
     </div>
+  );
+}
+
+export function App({ resultsCommit = null }: { resultsCommit?: string | null }) {
+  const route = useRoute();
+  const [meta] = useResource("data/meta.json", checkMeta);
+  const [evidence, retryEvidence] = useResource("data/evidence.json", checkEvidence);
+  if (route.view === "unknown" && route.path === PREVIEW_PATH) return <OgCard evidence={evidence} notice={SIMULATED_NOTICE} />;
+  return (
+    <PowerOnGate meta={meta} evidence={evidence}>
+      <Site route={route} meta={meta} evidence={evidence} retryEvidence={retryEvidence} resultsCommit={resultsCommit} />
+    </PowerOnGate>
   );
 }

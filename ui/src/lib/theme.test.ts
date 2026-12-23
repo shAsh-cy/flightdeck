@@ -1,24 +1,19 @@
-import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { applyTheme, prefersReducedMotion, saveTheme, storedTheme, useSystemTheme } from "./theme";
-
-function stubMatchMedia(matches: boolean) {
-  const listeners: (() => void)[] = [];
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches, addEventListener: (_: string, f: () => void) => listeners.push(f), removeEventListener: vi.fn() })),
-  );
-  return listeners;
-}
+import { applyTheme, currentTheme, DEFAULT_THEME, prefersReducedMotion, saveTheme, storedTheme } from "./theme";
 
 describe("theme", () => {
-  it("stores and applies an explicit theme", () => {
+  it("stores and applies a chosen theme", () => {
     expect(storedTheme()).toBeNull();
-    saveTheme("dark");
-    expect(storedTheme()).toBe("dark");
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    applyTheme(null);
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    saveTheme("light");
+    expect(storedTheme()).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(currentTheme()).toBe("light");
+  });
+
+  it("is night by default, whatever the system prefers", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+    expect(DEFAULT_THEME).toBe("dark");
+    expect(currentTheme()).toBe("dark");
   });
 
   it("ignores unknown stored values and unreadable storage", () => {
@@ -30,11 +25,22 @@ describe("theme", () => {
     expect(storedTheme()).toBeNull();
   });
 
-  it("follows the system setting when matchMedia exists", () => {
-    expect(renderHook(() => useSystemTheme()).result.current).toBe("light");
+  it("gives the browser bar the colour of the theme", () => {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+    document.documentElement.style.setProperty("--theme-color", " #cfe4f7 ");
+    applyTheme("light");
+    expect(meta.content).toBe("#cfe4f7");
+    document.documentElement.style.removeProperty("--theme-color");
+    applyTheme("dark");
+    expect(meta.content).toBe("#cfe4f7");
+    meta.remove();
+  });
+
+  it("reads the reduced motion setting", () => {
     expect(prefersReducedMotion()).toBe(false);
-    stubMatchMedia(true);
-    expect(renderHook(() => useSystemTheme()).result.current).toBe("dark");
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
     expect(prefersReducedMotion()).toBe(true);
   });
 });

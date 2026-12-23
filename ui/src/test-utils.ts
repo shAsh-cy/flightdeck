@@ -4,6 +4,7 @@ import evidence from "./test-fixtures/evidence.json";
 import gate from "./test-fixtures/gate.json";
 import labels from "./test-fixtures/labels.json";
 import meta from "./test-fixtures/meta.json";
+import openItems from "./test-fixtures/open-items.json";
 import reliability from "./test-fixtures/reliability.json";
 import cleanReplay from "./test-fixtures/scenarios/clean-replay.json";
 import duplicateRefund from "./test-fixtures/scenarios/duplicate-refund.json";
@@ -14,6 +15,7 @@ import { checkGate, checkLabels, checkReliability, checkScenario } from "./lib/s
 export const FIXTURES: Record<string, unknown> = {
   "data/meta.json": meta,
   "data/evidence.json": evidence,
+  "data/open-items.json": openItems,
   "data/reliability.json": reliability,
   "data/gate.json": gate,
   "data/labels.json": labels,

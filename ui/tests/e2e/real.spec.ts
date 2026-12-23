@@ -4,6 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { chooseTheme, photograph, skipLoadingScreen } from "./fixtures";
 
 const OUT = resolve(import.meta.dirname, "../../../docs/screenshots");
 const VIEWPORTS = [
@@ -32,13 +33,15 @@ for (const viewport of VIEWPORTS) {
       const name = `real-${v.name}-${String(viewport.width)}x${String(viewport.height)}-${theme}`;
       test(name, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await skipLoadingScreen(page);
+        await chooseTheme(page, theme);
         await page.goto(`/${v.hash}`);
         // Only the screenshot matters here; a loaded machine can take a while to render.
         await expect(page.locator(v.ready).first()).toBeVisible({ timeout: 20_000 });
         await expect(page.locator(".state--error")).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
-        await page.screenshot({ path: resolve(OUT, `${name}.png`), fullPage: true, animations: "disabled" });
+        await photograph(page, resolve(OUT, `${name}.png`));
       });
     }
   }
