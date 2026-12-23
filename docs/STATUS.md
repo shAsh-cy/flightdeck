@@ -40,11 +40,16 @@ Missed by every strategy: M06, M07, M08 and M17; missed by the two sequential st
 - Security review: three gaps fixed (docs/WRONG.md, item 14); known redaction misses are listed under known issues.
 - Statistics review: the gate's alternative hypothesis was corrected (docs/WRONG.md, item 18; docs/ADR/0012-gate-tests.md, addendum).
 - Claims audit of README, docs and site data against `results/`: 17 findings, all fixed; wording now says which numbers are from the simulated model and which experiments are not run.
-- UI review: two rounds recorded in docs/UI_REVIEW.md. A third found 3 high, 4 medium and 5 low problems; the UI is being rebuilt, and those findings are acceptance tests for the new one.
+- UI review: five rounds, all in docs/UI_REVIEW.md. The third led to a rebuild of the UI. Rounds 4 and 5 judged the new one and found 3 high, 12 medium and 11 low problems. Every high and medium is fixed; one low is accepted and written down (R5-07).
+- Closing audit of the code against the plan on 2026-12-23: the defects it found and what was done are in docs/WRONG.md, items 20 to 28, and what stays open is under known issues.
 
-Screenshots: `docs/screenshots/`, 192 files: `<view>-<state>-<size>-<theme>.png` for every view and state with test fixtures, and `real-<view>-<size>-<theme>.png` for the main views with the shipped data, at 1440 by 900, 1366 by 768 and 390 by 844 in light and dark. For example `docs/screenshots/real-diff-duplicate-refund-1440x900-light.png`, `docs/screenshots/real-gate-1440x900-dark.png`, `docs/screenshots/real-reliability-390x844-light.png`.
+Screenshots: `docs/screenshots/`, 210 files: `<view>-<state>-<size>-<theme>.png` for every view and state with test fixtures, and `real-<view>-<size>-<theme>.png` for the main views with the shipped data, at 1440 by 900, 1366 by 768 and 390 by 844 in light and dark. For example `docs/screenshots/real-diff-duplicate-refund-1440x900-light.png`, `docs/screenshots/real-gate-1440x900-dark.png`, `docs/screenshots/real-reliability-390x844-light.png`.
 
-The interaction checks (`ui/tests/e2e/interaction.spec.ts`, run first and alone by `make screenshots`) include a long-task budget of 50 ms. At load averages of 17 to 35 on this machine it failed intermittently (tasks of 55 to 262 ms) and passed on a rerun; at load 10 it passed 3 of 3.
+`make screenshots` runs every browser test. The interaction checks (`ui/tests/e2e/interaction.spec.ts`) and the frame rates (`fps.spec.ts`) run first and alone. The interaction checks include a long-task budget of 50 ms. At load averages of 17 to 35 on this machine it failed intermittently (tasks of 55 to 262 ms) and passed on a rerun; at load 10 it passed 3 of 3.
+
+## Windows
+
+The commands the Windows CI job runs were run on Windows 11 with Python 3.13 on 2026-12-23, at e2203c9: `flightdeck replay --corpus sim --all --json` matched 744 of 744, and `flightdeck gate --baseline loop --candidate loop --json` passed. The run before it, at 8acc0f0, matched 509 of 744 (docs/WRONG.md, item 28). The unit tests and the end-to-end tests are not run on Windows.
 
 ## Soak
 
@@ -67,7 +72,8 @@ Frame rates of the site (`results/ui-fps.json`, `make ui-fps`, load 1.8 to 2.4):
 
 ## Unexercised
 
-- `.github/workflows/ci.yml` and `.github/actions/flightdeck-gate/action.yml`: run only after the owner pushes (docs/PUBLISHING.md).
+- The workflows in `.github/workflows` (CI and Pages): they run on GitHub only, so not before the first push.
+- `.github/actions/flightdeck-gate/action.yml` in a pull request of another repository (docs/PUBLISHING.md).
 - Hosted providers (`make exp-groq`): tested against a local fake of the OpenAI-compatible API only; no hosted key is used during the build.
 - Streaming against llama-server, Groq and OpenRouter, and `flightdeck judge` with a hosted provider: tested against a local fake of the OpenAI-compatible API only.
 - The Streamable HTTP proxy: tested in process against the MCP SDK's server and client on loopback (`packages/flightdeck/tests/runner/test_http_process.py`); the e2e harness does not run it as separate processes, and no HTTP MCP server other than the SDK's has been tried.
@@ -103,6 +109,10 @@ E4a was not started. Ollama 0.40.25 with `qwen3:8b` runs on the Windows side of 
 - `stale_read` returns the answer an identical earlier request got, so it needs the same read twice around a write. No task in the corpus does that, and the operator fired in 0 of 744 trajectories. The site marks its cell "not exercised".
 - A recording made against a tool server that sends requests to the client (sampling, elicitation, ping) cannot be replayed strictly: the server's request is forwarded but not recorded, so the client's answer to it never comes in the replay. The subjects' servers send none.
 - A secret used as the JSON-RPC method name of a message is redacted in the recorded body but not in the record's `method` field.
+- `flightdeck record --all` has no `--resume`: a stopped recording starts over.
+- `flightdeck gate --mutants --model <id>` ignores the model. The suite runs the provider's model from `flightdeck.toml`; change it there.
+- `flightdeck judge-agreement` prints its result and writes no file. The site reads E7 from `results/judge-agreement.json`, so run it with `--json > results/judge-agreement.json`.
+- One browser test, "keyboard: skip link first", failed once in a run of 250 and then passed 25 repeats and 24 more with the processor slowed. The cause was not found.
 - Logs are not redacted. The gate worker and `flightdeck proxy` write warnings and errors to stderr with exception text that has not passed through the redactor; cassettes, results and site data are redacted and scanned. Low: the subjects carry no secrets, and the logs are not committed.
 - `flightdeck.toml` is trusted input. A change to it can add upstream hosts to the allow-list or point `api_key_env` at another variable; review it like code (docs/THREAT_MODEL.md).
 - Known redaction misses, found by the security review: a 48-character hex string, a secret split by dots into short segments, and an `sk-` key shorter than the pattern requires. The corpus is synthetic and carries none.
@@ -124,7 +134,7 @@ The runner, statistics, gate and report work (one workstream in the original pla
 The experiments that need the owner, in order. Durations are as measured on the build machine (6 logical CPUs under WSL2, shared with other work); docs/EXPERIMENTS.md has each command's output files.
 
 1. Label trajectories for E7 in the Label view (`uv run flightdeck report && make ui-build && uv run flightdeck ui`), at least 30, target 100, then `uv run flightdeck label-export <file>`. Owner time only.
-2. `uv run flightdeck judge`, then `uv run flightdeck judge-agreement .flightdeck-local/labels.json --judge .flightdeck-local/judge-labels.json`. Measured 209 to 243 s per trajectory with the local model, so about 6 to 7 hours for 100.
+2. `uv run flightdeck judge`, then `uv run flightdeck judge-agreement .flightdeck-local/labels.json --judge .flightdeck-local/judge-labels.json --json > results/judge-agreement.json`. Measured 209 to 243 s per trajectory with the local model, so about 6 to 7 hours for 100.
 3. `make exp-local` (E4a, 576 trials with the local model). Duration unknown: the smoke run here ended no trial within the 1800 s request timeout under load. Run it on an idle machine; it resumes.
 4. `make exp-groq MODEL=<model id>` (E4b, 192 trials per model, needs `GROQ_API_KEY`). Duration set by the free-tier quotas; it checkpoints at the daily limit and resumes.
 5. `make mutants-local` (E2 Tier 2 with the local model, including the prompt mutants M09 and M10). Not run. It needs a baseline recorded with the same model first, and prints the command for it. A local-model call took 209 to 243 s on the CPU here, so plan in days there; on the GPU it has not been timed.

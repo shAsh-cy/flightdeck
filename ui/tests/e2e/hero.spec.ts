@@ -12,7 +12,9 @@ interface Entry {
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const INDEX = resolve(REPO, "site/data/scenarios/index.json");
-const CURATED = (JSON.parse(readFileSync(INDEX, "utf8")) as Entry[]).filter((e) => e.curated !== false).map((e) => e.id);
+const ENTRIES = JSON.parse(readFileSync(INDEX, "utf8")) as Entry[];
+const CURATED = ENTRIES.filter((e) => e.curated !== false).map((e) => e.id);
+const CHANGES = ENTRIES.filter((e) => e.curated === false).map((e) => e.id);
 const DESKTOP = [{ width: 1366, height: 768 }, { width: 1440, height: 900 }] as const;
 const PHONE = { width: 390, height: 844 };
 
@@ -236,7 +238,7 @@ test("the evidence strip keeps the page's left edge when its data cannot be read
   expect((await rect(page.locator(".evidence__title"))).left).toBe((await rect(page.locator(".hero"))).left);
 });
 
-test("a banner moves the hero down and does not shrink the map", async ({ page }) => {
+test("a banner takes height from the hero only while the map stays readable", async ({ page }) => {
   await page.setViewportSize(DESKTOP[0]);
   // The build compares the data's commit with the newest one under results/.
   const newest = execFileSync("git", ["log", "-1", "--format=%H", "--", "results"], { cwd: REPO, encoding: "utf8" }).trim();
@@ -254,7 +256,20 @@ test("a banner moves the hero down and does not shrink the map", async ({ page }
     const { top, bottom } = await rect(page.locator(".map"));
     return bottom - top;
   };
-  const without = await mapHeight(1, 0);
-  expect(without).toBeGreaterThan(150);
-  expect(await mapHeight(999, 1)).toBeCloseTo(without, 0);
+  const least = 168;
+  expect(await mapHeight(1, 0)).toBeGreaterThan(least);
+  expect(await mapHeight(999, 1)).toBeGreaterThanOrEqual(least - 2);
 });
+
+for (const id of CHANGES) {
+  test(`${id}: the callout says that the runs part and blames no fault`, async ({ page }) => {
+    for (const size of [DESKTOP[0], PHONE]) {
+      await page.setViewportSize(size);
+      await open(page, id);
+      await expect(page.locator(".map-label--plain strong")).toHaveText("The two runs part here");
+      await expect(page.locator(".map-label--plain .map-label__detail")).not.toBeEmpty();
+      await expect(page.locator(".map-label--fault")).toHaveCount(0);
+      await expectReadableLabels(page);
+    }
+  });
+}

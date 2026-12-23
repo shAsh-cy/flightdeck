@@ -59,7 +59,7 @@ function EvidenceBody({ resource, retry }: Omit<EvidenceStripProps, "notice">) {
     return (
       <p className="evidence__error" role="alert">
         Could not load evidence: <code>{resource.error.url}</code>, {resource.error.message}.{" "}
-        <button type="button" className="button button--quiet" onClick={retry}>Try again</button>
+        <button type="button" className="button" onClick={retry}>Try again</button>
       </p>
     );
   }

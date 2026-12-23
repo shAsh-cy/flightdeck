@@ -178,7 +178,7 @@ describe("LabelView", () => {
     stubFetch({ "data/labels.json": { status: 500 } });
     renderView();
     await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toContain("Could not load labelling");
+      expect(screen.getByRole("alert").textContent).toContain("Could not load the labelling set");
     });
   });
 });

@@ -96,7 +96,7 @@ def test_report_writes_every_site_file_as_its_contract_type(
     # Replay fidelity is clean, so the identical-replay scenario is built; no mutant ran.
     assert [entry.id for entry in index] == ["identical-replay"]
     scenario = msgspec.json.decode(files["scenarios/identical-replay.json"], type=Scenario)
-    assert scenario.command.startswith("flightdeck diff cassettes/sim/")
+    assert scenario.command == "flightdeck replay --corpus sim --all"
     assert scenario.candidate.tokens == 0
     reliability = msgspec.json.decode(files["reliability.json"], type=ReliabilityReport)
     providers = {(s.provider, s.fault_rate) for s in reliability.series}

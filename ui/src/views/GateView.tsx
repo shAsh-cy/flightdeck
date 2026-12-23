@@ -31,7 +31,7 @@ function Header() {
 export function GateView({ notice, regenerate }: ViewProps) {
   const [resource, retry] = useResource("data/gate.json", checkGate);
   if (resource.status === "loading") return <><Header /><LoadingPanel what="gate results" /></>;
-  if (resource.status === "error") return <><Header /><ErrorPanel what="gate" error={resource.error} retry={retry} regenerate={regenerate} /></>;
+  if (resource.status === "error") return <><Header /><ErrorPanel what="the gate results" error={resource.error} retry={retry} regenerate={regenerate} /></>;
   const report = resource.data;
   if (report.status === "not_run" || report.rows.length === 0) {
     return (
@@ -71,6 +71,9 @@ function GateBody({ report, notice }: { report: GateReport; notice: string }) {
           <StrategySwitch strategies={strategies} value={strategy} onChange={setStrategy} />
         </div>
         <StatusKey report={report} />
+        <p className="section__lede">
+          Subject names the tasks a change is aimed at. Every change runs on the tasks of all subjects, so its diff can come from another one.
+        </p>
         <Board strategy={strategy} strategies={strategies} mutants={groupChanges(report.rows, "mutant")} nulls={groupChanges(report.rows, "null")} />
       </section>
       <Reproduce report={report} />

@@ -10,6 +10,8 @@ import { useBox, useThemeName } from "./useBox";
 
 interface FlightMapProps {
   scenario: Scenario;
+  /** Chosen by the fault that sets the runs apart, so the callout may name it. */
+  curated: boolean;
   waypoints: readonly Waypoint[];
   selected: number;
   onSelect: (waypoint: number) => void;
@@ -64,12 +66,12 @@ function EndLabels({ scenario, layout, plan }: { scenario: Scenario; layout: Map
 }
 
 /** Both runs as tracks over one route. Mount it again to play the reveal again. */
-export function FlightMap({ scenario, waypoints, selected, onSelect }: FlightMapProps) {
+export function FlightMap({ scenario, curated, waypoints, selected, onSelect }: FlightMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const size = useBox(box);
   const layout = mapLayout(waypoints, size.width, size.height);
   const plan = timeline(waypoints.length);
-  const callout = calloutOf(waypoints);
+  const callout = calloutOf(waypoints, curated);
   const scene: Scene = {
     layout,
     waypoints,
@@ -87,7 +89,7 @@ export function FlightMap({ scenario, waypoints, selected, onSelect }: FlightMap
         ref={canvas}
         className="map__canvas"
         role="img"
-        aria-label={describeMap(scenario, waypoints)}
+        aria-label={describeMap(scenario, waypoints, curated)}
         data-fps="hero"
         onClick={(event) => { onSelect(nearestWaypoint(layout.xs, event.nativeEvent.offsetX)); }}
       />

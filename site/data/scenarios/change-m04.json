@@ -562,6 +562,10 @@
     },
     {
       "row": 8,
+      "text": "The candidate does not retry the call to search_products that timed out."
+    },
+    {
+      "row": 8,
       "text": "Baseline step 9: retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4..."
     },
     {

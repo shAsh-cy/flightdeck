@@ -110,7 +110,7 @@ describe("DiffView", () => {
 
     stubFetch({ "data/scenarios/duplicate-refund.json": { json: { id: "x" } } });
     const third = renderDiff();
-    expect((await screen.findByRole("alert")).textContent).toContain("The scenario data is not valid");
+    expect((await screen.findByRole("alert")).textContent).toContain("The file behind the scenario is not valid");
     third.unmount();
 
     stubFetch();
@@ -136,7 +136,7 @@ describe("ScenarioDiff", () => {
       const top = this.classList.contains("lanes") ? 0 : 900;
       return { top, bottom: top + (this.classList.contains("lanes") ? 400 : 100), left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
     });
-    render(<ScenarioDiff scenario={fixtures.scenario()} notice={NOTICE} gate={GATE} />);
+    render(<ScenarioDiff curated scenario={fixtures.scenario()} notice={NOTICE} gate={GATE} />);
     expect(scrollBy).toHaveBeenCalledWith({ top: 616, behavior: "smooth" });
     Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
   });
@@ -144,7 +144,7 @@ describe("ScenarioDiff", () => {
   it("numbers each card within its own trajectory", () => {
     const base = fixtures.scenario();
     const alignment = [...base.alignment.slice(0, 3), { op: "match" as const, base: 3, cand: 4, differs: true }];
-    render(<ScenarioDiff scenario={{ ...base, alignment, first_divergence: 3 }} notice={NOTICE} gate={GATE} />);
+    render(<ScenarioDiff curated scenario={{ ...base, alignment, first_divergence: 3 }} notice={NOTICE} gate={GATE} />);
     const tape = within(screen.getByRole("region", { name: /Aligned steps/ }));
     expect(tape.getAllByText("Step 4").length).toBe(1);
     expect(tape.getAllByText("Step 5").length).toBe(1);
@@ -154,7 +154,7 @@ describe("ScenarioDiff", () => {
     const base = fixtures.scenario();
     const steps = base.baseline.steps.map((step) => (step.index === 2 ? { ...step, vt_ms: 2500 } : step));
     const alignment = base.alignment.map((row, i) => (i === 2 ? { ...row, differs: true } : row));
-    render(<ScenarioDiff scenario={{ ...base, alignment, baseline: { ...base.baseline, steps } }} notice={NOTICE} gate={GATE} />);
+    render(<ScenarioDiff curated scenario={{ ...base, alignment, baseline: { ...base.baseline, steps } }} notice={NOTICE} gate={GATE} />);
     expect(screen.getAllByText("Step 3").length).toBe(2);
     expect(screen.getByText("Sent at 2500 ms virtual time")).toBeDefined();
     expect(screen.getByText("Sent at 2000 ms virtual time")).toBeDefined();
@@ -162,7 +162,7 @@ describe("ScenarioDiff", () => {
   });
 
   it("states the gate's decision on the scenario's change", () => {
-    render(<ScenarioDiff scenario={{ ...fixtures.scenario(), gate: "Gate decision on M01: regression under fixed-n (45 trials)." }} notice={NOTICE} gate={GATE} />);
+    render(<ScenarioDiff curated scenario={{ ...fixtures.scenario(), gate: "Gate decision on M01: regression under fixed-n (45 trials)." }} notice={NOTICE} gate={GATE} />);
     expect(screen.getByText("Gate decision on M01: regression under fixed-n (45 trials).")).toBeDefined();
   });
 
@@ -181,7 +181,7 @@ describe("ScenarioDiff", () => {
   });
 
   it("explains a scenario without a walkthrough", () => {
-    render(<ScenarioDiff scenario={{ ...fixtures.identical(), narration: [], mutant: null, simulated: false }} notice={NOTICE} gate={GATE} />);
+    render(<ScenarioDiff curated scenario={{ ...fixtures.identical(), narration: [], mutant: null, simulated: false }} notice={NOTICE} gate={GATE} />);
     expect(screen.getByText("This scenario has no walkthrough.")).toBeDefined();
     expect(screen.queryByText(/Change /)).toBeNull();
   });
@@ -218,5 +218,12 @@ describe("selection", () => {
     const s = { ...fixtures.identical(), narration: [] };
     expect(initialSelection(s)).toEqual({ step: 0, row: null });
     expect(stepSelection(s, { step: 0, row: null }, "next")).toEqual({ step: 0, row: null });
+  });
+
+  it("opens on the line about a step only one side has, when it is told first", () => {
+    const base = fixtures.scenario();
+    // The candidate's extra step is on the row after the first divergence and is told before it.
+    const narration = [{ row: 0, text: "Before." }, { row: 4, text: "Candidate step 4: once more." }, { row: 3, text: "Both go on." }];
+    expect(initialSelection({ ...base, narration })).toEqual({ step: 1, row: 4 });
   });
 });

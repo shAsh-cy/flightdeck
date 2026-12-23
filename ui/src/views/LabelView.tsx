@@ -19,7 +19,7 @@ function Header() {
 export function LabelView({ notice, regenerate }: { notice: string; regenerate: string }) {
   const [resource, retry] = useResource("data/labels.json", checkLabels);
   if (resource.status === "loading") return <><Header /><LoadingPanel what="trajectories to label" /></>;
-  if (resource.status === "error") return <><Header /><ErrorPanel what="labelling" error={resource.error} retry={retry} regenerate={regenerate} /></>;
+  if (resource.status === "error") return <><Header /><ErrorPanel what="the labelling set" error={resource.error} retry={retry} regenerate={regenerate} /></>;
   if (resource.data.items.length === 0 || resource.data.label_values.length === 0) {
     return (
       <>

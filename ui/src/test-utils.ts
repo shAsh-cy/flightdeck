@@ -71,3 +71,8 @@ export function stubFetch(overrides: Record<string, Reply> = {}) {
 export async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
+
+/** Matches the shown command as a whole; CommandLine puts each of its words in a box. */
+export function isCommand(text: string) {
+  return (_: string, node: Element | null): boolean => node?.matches("code.command__text") === true && node.textContent === text;
+}

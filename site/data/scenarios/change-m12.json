@@ -681,7 +681,7 @@
     },
     {
       "row": 4,
-      "text": "Step 5: the model requests differ (only the baseline's model is offered get_refund_status), and both models answer lookup_order(order_id = O-1002)."
+      "text": "Step 5: the model requests differ, and both models answer lookup_order(order_id = O-1002)."
     },
     {
       "row": 7,
@@ -689,11 +689,11 @@
     },
     {
       "row": 8,
-      "text": "Step 7: the model requests differ (only the baseline's model is offered get_refund_status), and the fault plan breaks the arguments of the model's first tool call (malformed_tool_call) on both sides."
+      "text": "Step 7: the model requests differ, and the fault plan breaks the arguments of the model's first tool call (malformed_tool_call) on both sides."
     },
     {
       "row": 9,
-      "text": "Step 8: the model requests differ (only the baseline's model is offered get_refund_status), and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
+      "text": "Step 8: the model requests differ, and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
     },
     {
       "row": 12,
@@ -701,7 +701,7 @@
     },
     {
       "row": 13,
-      "text": "Step 10: the model requests differ (only the baseline's model is offered get_refund_status); the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_..."
+      "text": "Step 10: the model requests differ; the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_..."
     },
     {
       "row": 14,

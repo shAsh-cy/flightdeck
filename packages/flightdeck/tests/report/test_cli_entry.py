@@ -113,10 +113,7 @@ def test_run_report_writes_site_data_and_readme(fx) -> None:
     scenario = msgspec.json.decode(
         (root / "site/data/scenarios/identical-replay.json").read_bytes(), type=Scenario
     )
-    assert (
-        scenario.command
-        == "flightdeck diff base/refunds/refunds-01/clean/s1-t0 cand/refunds/refunds-01/clean/s1-t0"
-    )
+    assert scenario.command == "flightdeck replay --corpus sim --all", "a diff would not replay anything"
     assert scenario.candidate.tokens == 0
     assert "Data from commit feedbee." in (root / "README.md").read_text()
 

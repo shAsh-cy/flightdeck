@@ -318,11 +318,15 @@
     },
     {
       "row": 2,
-      "text": "Step 3: the fault plan renames fields in the find_slots response (captured_minor to captured_amount, end to end_time, price_minor to price, start to start_time) (schema_drift)."
+      "text": "Step 3: the fault plan renames fields in the find_slots response (end to end_time, start to start_time) (schema_drift)."
     },
     {
       "row": 3,
       "text": "Step 4: the model requests differ; the baseline's model answers book(attendee = priya, duration_min = 60, start_local = 2027-03-16T10:30, title = Interview); the candidate's model answers book(attendee = priya, duration_min = 60, start_local = null, title = Interview)."
+    },
+    {
+      "row": 4,
+      "text": "The harness refuses the candidate's call to book twice, so it never reaches the server: time must look like 2027-03-10T09:00, got 'None'."
     },
     {
       "row": 4,

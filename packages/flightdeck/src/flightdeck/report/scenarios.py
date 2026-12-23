@@ -53,6 +53,8 @@ class ScenarioSpec(msgspec.Struct, frozen=True, kw_only=True):
     trial: tuple[str, int] | None = None
     """(task, trial) recorded for the scenario under ``fault_plan``, which the gate's own
     fault plans do not include. The mutant suite records it (docs/CLI.md, gate --mutants)."""
+    command: str | None = None
+    """The command that shows the claim, where printing the two trajectories does not."""
 
 
 CURATED: Final[tuple[ScenarioSpec, ...]] = (
@@ -98,6 +100,7 @@ CURATED: Final[tuple[ScenarioSpec, ...]] = (
         mutant=None,
         expectation=Expectation.IDENTICAL,
         fault_plan="clean",
+        command="flightdeck replay --corpus sim --all",
     ),
 )
 

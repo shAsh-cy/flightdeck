@@ -13,7 +13,7 @@ import { shortName } from "./ScenarioSwitcher";
 const READY: Resource<GateReport> = { status: "ready", data: fixtures.gate() };
 
 function show(scenario: Scenario = fixtures.scenario(), gate: Resource<GateReport> = READY) {
-  return render(<ScenarioDiff scenario={scenario} notice="simulated model" gate={gate} />);
+  return render(<ScenarioDiff scenario={scenario} curated notice="simulated model" gate={gate} />);
 }
 
 const slider = () => screen.getByRole("slider", { name: "Waypoint" });
@@ -127,13 +127,15 @@ describe("the ending", () => {
     expect(screen.getByRole("heading", { name: "Loading the gate decision" })).toBeDefined();
     unmount();
     show(fixtures.scenario(), { status: "error", error: new LoadError("fetch", "data/gate.json", "HTTP 404") });
-    expect(screen.getByRole("heading", { name: "NO DECISION on record" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Could not load the gate decision" })).toBeDefined();
+    expect(screen.queryByText(/NO DECISION/)).toBeNull();
   });
 });
 
 describe("names and ticks", () => {
   it("does not repeat the change id beside its plate", () => {
-    expect(titleBeside("M12", "M12: one tool is removed")).toBe("one tool is removed");
+    expect(titleBeside("M12", "M12: one tool is removed")).toBe("One tool is removed");
+    expect(titleBeside("M12", "M12: get_refund_status removed")).toBe("get_refund_status removed");
     expect(titleBeside("M01", "A retry refunds twice")).toBe("A retry refunds twice");
     expect(titleBeside(null, "Nothing changed")).toBe("Nothing changed");
   });

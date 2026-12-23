@@ -85,7 +85,8 @@ def curated_scenarios(deps: ReportDeps) -> tuple[Scenario, ...]:
         roots = deps.scenario_roots(spec)
         pair = None if roots is None else select_pair(spec, *roots)
         if pair is not None:
-            scenarios.append(curated_scenario(spec, pair, diff_command(pair, deps.repo_root)))
+            command = spec.command or diff_command(pair, deps.repo_root)
+            scenarios.append(curated_scenario(spec, pair, command))
     return tuple(scenarios)
 
 

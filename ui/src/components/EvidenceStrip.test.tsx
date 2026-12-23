@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURES } from "../test-utils";
+import { FIXTURES, isCommand } from "../test-utils";
 import { LoadError } from "../lib/load";
 import { checkEvidence } from "../lib/schemas";
 import { EvidenceStrip } from "./EvidenceStrip";
@@ -12,7 +12,7 @@ describe("EvidenceStrip", () => {
     render(<EvidenceStrip resource={{ status: "ready", data: evidence }} retry={vi.fn()} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText("744 of 744")).toBeDefined();
-    expect(screen.getByText("make exp-local")).toBeDefined();
+    expect(screen.getByText(isCommand("make exp-local"))).toBeDefined();
     expect(screen.getByText("Not run")).toBeDefined();
     expect(screen.getAllByText("Simulated model")).toHaveLength(2);
   });

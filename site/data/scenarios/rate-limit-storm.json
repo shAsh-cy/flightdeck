@@ -328,6 +328,10 @@
     {
       "row": 6,
       "text": "Baseline step 7, candidate step 5: the model requests differ; the baseline's model answers final_status(done): all steps completed; for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+    },
+    {
+      "row": 6,
+      "text": "The candidate stops here after 4 model calls, without a final status."
     }
   ],
   "question": "What happens when an agent retries a rate-limited call without waiting?",

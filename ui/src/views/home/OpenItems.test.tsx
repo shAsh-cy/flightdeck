@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import openItems from "../../test-fixtures/open-items.json";
-import { copy, stubFetch } from "../../test-utils";
+import { copy, isCommand, stubFetch } from "../../test-utils";
 import { OpenItems } from "./OpenItems";
 
 const URL = "data/open-items.json";
@@ -18,7 +18,7 @@ describe("OpenItems", () => {
       "Complete", "Partly run", "Complete", "Not run", "Not run", "Complete", "Complete", "Not run",
     ]);
     expect(items[1]?.textContent).toContain("Tier 2 (local model, with M09 and M10) was not run");
-    expect(within(items[3] as HTMLElement).getByText("make exp-local")).toBeDefined();
+    expect(within(items[3] as HTMLElement).getByText(isCommand("make exp-local"))).toBeDefined();
     expect(items.every((i) => i.querySelector(".open-item__status svg") !== null)).toBe(true);
     expect(container.querySelectorAll(".open-items__done")).toHaveLength(4);
     expect(container.querySelectorAll(".open-items__open")).toHaveLength(3);

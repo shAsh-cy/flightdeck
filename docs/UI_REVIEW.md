@@ -117,3 +117,23 @@ The rebuilt UI on 2026-12-23, with the real site data, at the three sizes in bot
 | R4-15 | low | Step buttons in the tape were 21 px high on touch screens | At least 24 px |
 
 Found while fixing these: the stale-data banner squeezed the hero's map. It now moves the hero down.
+
+## Round 5
+
+The fixed UI on 2026-12-23, by another new reviewer. All 15 resolutions of round 4 held in the running page. 11 new problems: 1 high, 4 medium and 6 low.
+
+| Id | Severity | Finding | Resolution |
+|---|---|---|---|
+| R5-01 | high | In the diffs of M04, M12 and M14 the callout on the map named a fault that both runs had met, and read as the cause of the split | A fault is named only in the curated scenarios, which are selected by it. The others say that the two runs part here, with the reason when the recording shows it |
+| R5-02 | medium | The walkthroughs of M04, M11 and M14 never said what the change did | New lines say when a side does not retry, stops, or has its last call refused, with the recorded message |
+| R5-03 | medium | The identical replay named a diff command, which replays nothing | It names the replay command |
+| R5-04 | medium | With the gate's file missing, the verdict read "NO DECISION on record" | "Could not load the gate decision" |
+| R5-05 | medium | Commands broke after a bare "--" | Each word of a command stays whole |
+| R5-06 | low | The schema drift text listed every rename of the plan, not only those in the response | Only the fields in the response |
+| R5-07 | low | B612 Mono sets full stops, commas and colons at the left of their cell, so file names look as if they had a gap | Accepted: it is the typeface chosen for the instruments. Large numbers and paths in running text use B612 |
+| R5-08 | low | "Subject" on the gate board was not explained | One sentence above the board |
+| R5-09 | low | Error titles read "Could not load gate" | They name the results |
+| R5-10 | low | Titles of diffs opened from the gate started in lower case | Fixed |
+| R5-11 | low | The "Try again" button of the evidence section was off the left edge at 390 | Fixed |
+
+Found while fixing these: a banner above the diff pushed the bottom of the map off a 1366 by 768 screen. It now counts toward the first screen, and the map keeps a least height of 168 px.

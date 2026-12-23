@@ -33,12 +33,13 @@ function useNarrationKeys(scenario: Scenario, setSelection: (update: (s: Selecti
 
 interface ScenarioDiffProps {
   scenario: Scenario;
+  curated: boolean;
   notice: string;
   gate: Resource<GateReport>;
 }
 
 /** The hero (map, scrubber, cards, walkthrough, verdict) and the tape, on one selection. */
-export function ScenarioDiff({ scenario, notice, gate }: ScenarioDiffProps) {
+export function ScenarioDiff({ scenario, curated, notice, gate }: ScenarioDiffProps) {
   const [selection, setSelection] = useState(() => initialSelection(scenario));
   const [run, setRun] = useState(0);
   useNarrationKeys(scenario, setSelection);
@@ -58,7 +59,7 @@ export function ScenarioDiff({ scenario, notice, gate }: ScenarioDiffProps) {
       <section className="hero" aria-labelledby="hero-question">
         <HeroHead scenario={scenario} notice={notice} />
         <div className="hero__flight">
-          <FlightMap key={run} scenario={scenario} waypoints={waypoints} selected={at} onSelect={go} />
+          <FlightMap key={run} scenario={scenario} curated={curated} waypoints={waypoints} selected={at} onSelect={go} />
           <Scrubber waypoints={waypoints} selected={at} onSelect={go}>
             <MagneticButton onClick={replay}>Replay the flight</MagneticButton>
           </Scrubber>

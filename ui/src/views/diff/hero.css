@@ -343,21 +343,22 @@
 }
 
 /*
- * On a desktop screen the switcher and the hero fill exactly the space under the site header,
- * and the tape follows. The pseudo element spans their rows and has that height; the hero adds
- * no height of its own, so its row takes what is left and the map and the walkthrough adapt.
- * A banner comes on top of that height: it moves the hero down and never makes it smaller.
+ * On a desktop screen the banner (if any), the switcher and the hero fill exactly the space
+ * under the site header, and the tape follows. The pseudo element spans their rows and has
+ * that height. The hero's row takes what is left: the map and the walkthrough count with their
+ * least useful height only, so they give up space first, and when even that does not fit the
+ * hero grows past the screen instead of cutting the map.
  */
 @media (min-width: 1000px) and (min-height: 640px) {
   .main--diff:has(.hero) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(min-content, 1fr) auto;
     row-gap: 0;
     padding-top: var(--space-3);
   }
 
   .main--diff:has(.hero)::before {
     content: "";
-    grid-area: 2 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 4 / 2;
     height: calc(100vh - var(--header-h) - var(--space-6));
     height: calc(100dvh - var(--header-h) - var(--space-6));
     pointer-events: none;
@@ -372,6 +373,19 @@
     margin-bottom: var(--space-3);
   }
 
+  /* The command beside the text: two lines less taken from the map. */
+  .main--diff:has(.hero) > .banner > div {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-5);
+    align-items: center;
+  }
+
+  .main--diff:has(.hero) > .banner .command {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
   .main--diff:has(.hero) .switcher {
     grid-area: 2 / 1;
     margin-bottom: var(--space-3);
@@ -379,6 +393,15 @@
 
   .main--diff .hero {
     grid-area: 3 / 1;
+  }
+
+  .main--diff .hero .map {
+    min-height: 168px;
+    contain: size;
+  }
+
+  .main--diff .hero .narration__list {
+    min-height: 96px;
     contain: size;
   }
 

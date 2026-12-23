@@ -21,7 +21,7 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
   const [index, retry] = useResource("data/scenarios/index.json", checkScenarioIndex);
   const [gate] = useResource("data/gate.json", checkGate);
   if (index.status === "loading") return <><Heading /><LoadingPanel what="scenarios" /></>;
-  if (index.status === "error") return <><Heading /><ErrorPanel what="scenario index" error={index.error} retry={retry} regenerate={regenerate} /></>;
+  if (index.status === "error") return <><Heading /><ErrorPanel what="the scenario index" error={index.error} retry={retry} regenerate={regenerate} /></>;
   const entries = index.data;
   const first = entries[0];
   if (first === undefined) {
@@ -35,11 +35,12 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
     );
   }
   const id = scenario ?? first.id;
+  const entry = entries.find((e) => e.id === id);
   return (
     <div className="diff-view">
       <ScenarioSwitcher entries={entries} current={id} />
-      {entries.some((e) => e.id === id) ? (
-        <ScenarioLoader key={id} id={id} notice={notice} regenerate={regenerate} gate={gate} />
+      {entry !== undefined ? (
+        <ScenarioLoader key={id} id={id} curated={entry.curated !== false} notice={notice} regenerate={regenerate} gate={gate} />
       ) : (
         <><Heading /><StatePanel kind="empty" title={`No scenario named "${id}"`} action={<a href={hrefFor("diff", first.id)}>Open {first.title}</a>} /></>
       )}
@@ -49,14 +50,15 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
 
 interface LoaderProps {
   id: string;
+  curated: boolean;
   notice: string;
   regenerate: string;
   gate: Resource<GateReport>;
 }
 
-function ScenarioLoader({ id, notice, regenerate, gate }: LoaderProps) {
+function ScenarioLoader({ id, curated, notice, regenerate, gate }: LoaderProps) {
   const [resource, retry] = useResource(`data/scenarios/${encodeURIComponent(id)}.json`, checkScenario);
   if (resource.status === "loading") return <><Heading /><LoadingPanel what="the scenario" /></>;
-  if (resource.status === "error") return <><Heading /><ErrorPanel what="scenario" error={resource.error} retry={retry} regenerate={regenerate} /></>;
-  return <ScenarioDiff scenario={resource.data} notice={notice} gate={gate} />;
+  if (resource.status === "error") return <><Heading /><ErrorPanel what="the scenario" error={resource.error} retry={retry} regenerate={regenerate} /></>;
+  return <ScenarioDiff scenario={resource.data} curated={curated} notice={notice} gate={gate} />;
 }

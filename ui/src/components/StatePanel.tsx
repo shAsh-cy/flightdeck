@@ -62,7 +62,7 @@ export function ErrorPanel({ what, error, retry, regenerate }: ErrorPanelProps) 
   return (
     <StatePanel
       kind="error"
-      title={fetchFailed ? `Could not load ${what}` : `The ${what} data is not valid`}
+      title={fetchFailed ? `Could not load ${what}` : `The file behind ${what} is not valid`}
       command={regenerate}
       commandLabel="Regenerate"
       action={

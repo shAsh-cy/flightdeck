@@ -282,6 +282,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A word longer than the box, such as a path, still breaks. */
+.command__word {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .command__copy {
   min-height: 28px;
   padding: 0 var(--space-2);

@@ -9,6 +9,9 @@ import { verdictOf, verdictWords, type StrategyTrials } from "../../lib/verdict"
 const ON_CHANGE = { regression: "caught", pass: "missed", inconclusive: "undecided", error: "error" } as const;
 const ON_NULL = { regression: "false alarm", pass: "passed", inconclusive: "undecided", error: "error" } as const;
 
+/** While the gate's file is not there, nothing is said about its decision. */
+const UNREAD = { loading: "Loading the gate decision", error: "Could not load the gate decision" } as const;
+
 interface Bar {
   name: string;
   value: number;
@@ -59,15 +62,15 @@ function decided(scenario: Scenario): string {
 /** How the flight ends: the gate's decision and what it cost to reach it. */
 export function VerdictPanel({ scenario, gate, delay }: { scenario: Scenario; gate: Resource<GateReport>; delay: number }) {
   const outcome = outcomeText(scenario.candidate.outcome);
-  const waiting = scenario.mutant !== null && gate.status === "loading";
+  const unread = scenario.mutant === null || gate.status === "ready" ? null : gate.status;
   const verdict = verdictOf(scenario, gate.status === "ready" ? gate.data : null);
   const words = verdictWords(verdict);
   return (
-    <section className={`ending ending--${waiting ? "neutral" : words.tone}`} aria-labelledby="verdict-title">
+    <section className={`ending ending--${unread === null ? words.tone : "neutral"}`} aria-labelledby="verdict-title">
       <p className="ending__plate">{decided(scenario)}</p>
       <div className="ending__body" style={{ animationDelay: `${String(Math.round(delay))}ms` }}>
         <h2 id="verdict-title" className="ending__title">
-          {waiting ? "Loading the gate decision" : <><strong>{words.lead}</strong> {words.rest}</>}
+          {unread === null ? <><strong>{words.lead}</strong> {words.rest}</> : UNREAD[unread]}
         </h2>
         <p className="ending__text">{scenario.conclusion}</p>
         <Badge tone={outcome.tone} icon={toneIcon(outcome.tone)}>Candidate: {outcome.text}</Badge>

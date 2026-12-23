@@ -1,6 +1,6 @@
 import type { Scenario } from "../../generated/results";
 import type { Direction } from "../../lib/keys";
-import type { Waypoint } from "../../lib/waypoints";
+import { waypointsOf, type Waypoint } from "../../lib/waypoints";
 
 /**
  * The one selection of the view: the narration line shown and the alignment row it is
@@ -14,8 +14,8 @@ export interface Selection {
 
 /** Opens on the first divergence and the narration line that explains it. */
 export function initialSelection(scenario: Scenario): Selection {
-  const row = scenario.first_divergence;
-  return { step: row === null ? 0 : lineAbout(scenario, row), row };
+  const fork = waypointsOf(scenario).find((w) => w.divergence);
+  return fork === undefined ? { step: 0, row: null } : selectWaypoint(scenario, fork);
 }
 
 /** The narration line about a row: its own line, else the last line before it (a line can cover several rows). */
@@ -39,10 +39,14 @@ export function selectRow(scenario: Scenario, row: number): Selection {
   return { step: lineAbout(scenario, row), row };
 }
 
-/** Selecting a waypoint selects its first row that has a narration line, else its first row. */
+/**
+ * Selecting a waypoint selects the first line told about any of its rows: where only one side
+ * has an extra step, the walkthrough tells that step before the one beside it.
+ */
 export function selectWaypoint(scenario: Scenario, waypoint: Waypoint): Selection {
-  const told = waypoint.rows.find((row) => scenario.narration.some((n) => n.row === row));
-  return selectRow(scenario, told ?? waypoint.rows[0] ?? 0);
+  const step = scenario.narration.findIndex((n) => waypoint.rows.includes(n.row));
+  const row = scenario.narration[step]?.row;
+  return row === undefined ? selectRow(scenario, waypoint.rows[0] ?? 0) : { step, row };
 }
 
 /** The row the map and the scrubber point at. */

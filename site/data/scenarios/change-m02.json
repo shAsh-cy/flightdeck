@@ -378,6 +378,10 @@
     },
     {
       "row": 5,
+      "text": "The candidate does not retry the call to search_products that came back malformed."
+    },
+    {
+      "row": 5,
       "text": "Baseline step 6: retries search_products and gets {\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"st..."
     },
     {

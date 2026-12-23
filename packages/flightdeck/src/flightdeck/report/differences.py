@@ -57,7 +57,9 @@ def regroup(rows: Sequence[tuple[int, AlignedRow]], base: Trajectory, cand: Traj
             yield StepPair(first[0], left and left[1], right and right[1])
 
 
-def _pairs(base: Trajectory, cand: Trajectory, alignment: Alignment) -> Iterator[tuple[int, int]]:
+def step_pairs(base: Trajectory, cand: Trajectory, alignment: Alignment) -> Iterator[tuple[int, int]]:
+    """The steps described together: the matching ones, and those of the same kind and title
+    inside a run of differences."""
     run: list[tuple[int, AlignedRow]] = []
     for row, aligned in enumerate((*alignment.rows, None)):
         if aligned is not None and aligned.op is not AlignOp.MATCH:
@@ -100,6 +102,6 @@ def focused(base: Trajectory, cand: Trajectory, alignment: Alignment) -> tuple[T
     """Both trajectories with the excerpts of paired steps moved to where they differ, for
     texts whose first difference is beyond what an excerpt from the start shows."""
     left, right = list(base.steps), list(cand.steps)
-    for bi, ci in _pairs(base, cand, alignment):
+    for bi, ci in step_pairs(base, cand, alignment):
         left[bi], right[ci] = _focus(base.steps[bi], cand.steps[ci])
     return replace(base, steps=tuple(left)), replace(cand, steps=tuple(right))

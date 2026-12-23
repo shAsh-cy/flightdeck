@@ -430,6 +430,10 @@
     },
     {
       "row": 9,
+      "text": "The candidate stops here after 4 model calls, without a final status."
+    },
+    {
+      "row": 9,
       "text": "Baseline step 10: asks the model, which answers book(attendee = lena, duration_min = 30, start_local = 2027-03-15T09:00, title = Standup)."
     },
     {

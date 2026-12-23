@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 const FIXTURES = resolve(import.meta.dirname, "../../src/test-fixtures");
 const REPO = resolve(import.meta.dirname, "../../..");
@@ -89,6 +89,19 @@ export async function chooseTheme(page: Page, theme: Theme): Promise<void> {
 
 const SKY_SPANS_PAGE = "body{position:relative}body::before,body::after{position:absolute}";
 
+/** A canvas draws only while it is in view: the particles below the first screen are visited once. */
+async function drawParticles(page: Page): Promise<void> {
+  const canvas = page.locator("canvas.particles");
+  if ((await canvas.count()) === 0) return;
+  await canvas.scrollIntoViewIfNeeded();
+  const inked = () => canvas.evaluate((element: HTMLCanvasElement) => {
+    const { width, height } = element;
+    return element.getContext("2d")?.getImageData(0, 0, width, height).data.some((value) => value > 0) ?? false;
+  });
+  await expect.poll(inked).toBe(true);
+  await page.evaluate(() => { window.scrollTo(0, 0); });
+}
+
 /**
  * Photographs the whole page. The sky is fixed to the window and the page is taller, so
  * for the picture it spans the page. The rule goes in as a constructed style sheet
@@ -100,5 +113,6 @@ export async function photograph(page: Page, path: string): Promise<void> {
     sheet.replaceSync(css);
     document.adoptedStyleSheets = [sheet];
   }, SKY_SPANS_PAGE);
+  await drawParticles(page);
   await page.screenshot({ path, fullPage: true, animations: "disabled" });
 }

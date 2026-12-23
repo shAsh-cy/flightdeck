@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { MutantRow } from "../generated/results";
-import { FIXTURES, fixtures, stubFetch } from "../test-utils";
+import { FIXTURES, fixtures, isCommand, stubFetch } from "../test-utils";
 import { MUTANTS_DOC } from "./gate/Board";
 import { fullScale, needleAngle } from "./gate/gauge";
 import { defaultStrategy, groupChanges, maskedSummary, maskedText, missText, noDiffReason, scenarioOf, statusOf, strategiesIn, zeroText, type ChangeGroup } from "./gate/rows";
@@ -104,7 +104,7 @@ describe("GateView", () => {
     stubFetch({ "data/gate.json": { json: { ...(FIXTURES["data/gate.json"] as object), rows: [] } } });
     const first = renderView();
     expect(await screen.findByText("Mutant suite not run")).toBeDefined();
-    expect(screen.getByText("make mutants")).toBeDefined();
+    expect(screen.getByText(isCommand("make mutants"))).toBeDefined();
     first.unmount();
 
     stubFetch({ "data/gate.json": "network" });

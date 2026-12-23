@@ -6,11 +6,10 @@ and decides when two sides can be described together.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Final
 
 from flightdeck.contracts.faultplan import ToolOperator
-from flightdeck.contracts.results import FaultMark, StepKind, StepStatus
+from flightdeck.contracts.results import StepKind, StepStatus
 from flightdeck.report.fault_text import fault_action, fault_params
 from flightdeck.report.terms import CURSOR, IDEMPOTENCY_KEY, IDEMPOTENT_TOOLS, WRITE_TOOLS
 from flightdeck.report.text import compact, format_arguments, shorten
@@ -30,17 +29,23 @@ def reply(step: StepFacts) -> str:
     return shorten(step.response, REPLY_LIMIT)
 
 
-def faults_clause(faults: Sequence[FaultMark]) -> str:
-    return " and ".join(f"the fault plan {fault_action(mark)}" for mark in faults)
+def faults_clause(step: StepFacts) -> str:
+    return " and ".join(f"the fault plan {fault_action(mark, step.received)}" for mark in step.view.faults)
+
+
+def failed_attempt(trajectory: Trajectory, index: int) -> int | None:
+    """The index of the latest earlier step of the same kind and title, if it did not succeed."""
+    view = trajectory.steps[index].view
+    for at in reversed(range(index)):
+        earlier = trajectory.steps[at].view
+        if (earlier.kind, earlier.title) == (view.kind, view.title):
+            return at if earlier.status is not StepStatus.OK else None
+    return None
 
 
 def _failed_before(trajectory: Trajectory, index: int) -> StepFacts | None:
-    """The latest earlier step of the same kind and title, if it did not succeed."""
-    view = trajectory.steps[index].view
-    for earlier in reversed(trajectory.steps[:index]):
-        if (earlier.view.kind, earlier.view.title) == (view.kind, view.title):
-            return earlier if earlier.view.status is not StepStatus.OK else None
-    return None
+    at = failed_attempt(trajectory, index)
+    return None if at is None else trajectory.steps[at]
 
 
 def previous_attempt(trajectory: Trajectory, index: int) -> StepFacts | None:
@@ -108,7 +113,7 @@ def commit_phrase(step: StepFacts, prev: StepFacts) -> str | None:
 
 def outcome_clause(step: StepFacts) -> str:
     if step.view.faults:
-        return f", and {faults_clause(step.view.faults)}"
+        return f", and {faults_clause(step)}"
     return f" and gets {reply(step)}"
 
 
@@ -126,8 +131,24 @@ def attempt_sentence(side: str, trajectory: Trajectory, index: int) -> str:
     return shorten(action, REPLY_LIMIT)
 
 
+def _repeats(trajectory: Trajectory, index: int) -> bool:
+    """Whether this write was already made with the same arguments and nothing to tell the
+    server that it is the same one."""
+    step = trajectory.steps[index]
+    if step.view.title not in WRITE_TOOLS or step.arguments.get(IDEMPOTENCY_KEY) is not None:
+        return False
+    done = (s for s in trajectory.steps[:index] if s.view.status is StepStatus.OK)
+    return step.view.status is StepStatus.OK and any(
+        (s.view.title, s.arguments) == (step.view.title, step.arguments) for s in done
+    )
+
+
 def tool_sentence(side: str, trajectory: Trajectory, index: int) -> str:
     step = trajectory.steps[index]
+    if _repeats(trajectory, index):
+        noun = WRITE_TOOLS[step.view.title].noun
+        call = f"{step.view.title} again with the same arguments"
+        return f"The {side} calls {call} and the server records a second {noun}"
     prev = previous_attempt(trajectory, index)
     action = attempt_sentence(side, trajectory, index)
     committed = None if prev is None else commit_phrase(step, prev)
@@ -145,7 +166,7 @@ def step_sentence(side: str, trajectory: Trajectory, index: int) -> str:
         return tool_sentence(side, trajectory, index)
     if kind is StepKind.MODEL_CALL:
         if faults:
-            return f"The {side} asks the model, and {faults_clause(faults)}"
+            return f"The {side} asks the model, and {faults_clause(step)}"
         return f"The {side} asks the model, which answers {reply(step)}"
     if kind is StepKind.NOTIFICATION:
         return f"The {side} sends the notification {step.view.title}"

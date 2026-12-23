@@ -237,7 +237,7 @@
     "tokens": 0,
     "trial": 7
   },
-  "command": "flightdeck diff cassettes/sim/calendar/calendar-01/clean/s20261219-t7 cassettes/sim/calendar/calendar-01/clean/s20261219-t7",
+  "command": "flightdeck replay --corpus sim --all",
   "conclusion": "The candidate replays the recorded trajectory exactly: 0 model tokens, 0 tool calls reached a server.",
   "first_divergence": null,
   "gate": "",

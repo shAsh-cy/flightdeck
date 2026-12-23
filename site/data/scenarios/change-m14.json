@@ -470,6 +470,10 @@
     },
     {
       "row": 9,
+      "text": "The harness refuses the candidate's call to issue_refund twice, so it never reaches the server: amount must have at most 2 decimals, got '65.50'."
+    },
+    {
+      "row": 9,
       "text": "Baseline step 10: calls issue_refund(order_id = O-1003, amount_minor = 6550, idempotency_key = 0f9bc98... and gets {\"refund_id\":\"R-0003\",\"order_id\":\"O-1003\",\"amount_minor\":6550,\"status\":\"issued\",\"version\":1}."
     },
     {

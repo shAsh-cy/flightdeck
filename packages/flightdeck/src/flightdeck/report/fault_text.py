@@ -6,11 +6,14 @@ fault was recorded with. Narration never describes a fault any other way.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Final
 
 from flightdeck.contracts.results import FaultMark
-from flightdeck.report.text import as_mapping, compact, decode_json
+from flightdeck.report.text import as_list, as_mapping, compact, decode_json
+
+_PRESENT: Final[str] = "_present"
+"""The field names of the recorded response, added to the parameters a phrase gets."""
 
 type Phrase = Callable[[str, Mapping[str, object]], str]
 
@@ -49,8 +52,21 @@ def _drop_cursor(target: str, params: Mapping[str, object]) -> str:
     return f"removes next_cursor from the {target} page"
 
 
+def _keys(value: object) -> Iterator[str]:
+    if isinstance(value, dict):
+        yield from value
+        value = list(value.values())
+    for item in as_list(value):
+        yield from _keys(item)
+
+
 def _schema_drift(target: str, params: Mapping[str, object]) -> str:
     renames = as_mapping(params.get("renames"))
+    present = params.get(_PRESENT)
+    if renames and isinstance(present, frozenset):
+        renames = {old: new for old, new in renames.items() if new in present}
+        if not renames:
+            return f"renames fields that the {target} response does not have"
     if renames:
         pairs = ", ".join(f"{old} to {compact(new)}" for old, new in renames.items())
         return f"renames fields in the {target} response ({pairs})"
@@ -79,13 +95,16 @@ _MODEL: Final[Mapping[str, Phrase]] = {
 }
 
 
-def fault_action(mark: FaultMark) -> str:
+def fault_action(mark: FaultMark, received: Mapping[str, object] | None = None) -> str:
     """For example "withholds the response to issue_refund after the server committed it
     (timeout_after_commit)". The operator name always ends the phrase so a reader can
-    look it up."""
+    look it up. A plan lists every rename it knows; with the recorded response, only those
+    that occur in it are told."""
     table = _MODEL if mark.channel == "model" else _TOOL
     phrase = table.get(mark.operator)
     params = fault_params(mark)
+    if received:
+        params = {**params, _PRESENT: frozenset(_keys(received))}
     text = phrase(mark.target, params) if phrase else f"applies {mark.operator} to {mark.target}"
     return f"{text} ({mark.operator})"
 

@@ -7,7 +7,9 @@ function ChangePlate({ mutant }: { mutant: string | null }) {
 
 /** The scenario's title without the change id it may start with: the plate beside it has it. */
 export function titleBeside(plate: string | null, title: string): string {
-  return plate === null ? title : title.replace(`${plate}: `, "");
+  const text = plate === null ? title : title.replace(`${plate}: `, "");
+  // A sentence starts with a capital; an identifier such as get_refund_status stays as it is.
+  return /^[a-z]+(?:\s|$)/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** What is being compared: one question, one line of context, and the key to the map. */

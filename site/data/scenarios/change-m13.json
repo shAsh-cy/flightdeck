@@ -454,7 +454,7 @@
     },
     {
       "row": 12,
-      "text": "Candidate step 12: calls send_email(order_id = O-1002, template = refund_issued, to = bob@example.com) and gets {\"email_id\":\"E-0002\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi..."
+      "text": "Candidate step 12: calls send_email again with the same arguments and the server records a second email."
     },
     {
       "row": 11,

@@ -28,7 +28,7 @@ function Header() {
 export function ReliabilityView({ notice, regenerate }: ViewProps) {
   const [resource, retry] = useResource("data/reliability.json", checkReliability);
   if (resource.status === "loading") return <><Header /><LoadingPanel what="reliability results" /></>;
-  if (resource.status === "error") return <><Header /><ErrorPanel what="reliability" error={resource.error} retry={retry} regenerate={regenerate} /></>;
+  if (resource.status === "error") return <><Header /><ErrorPanel what="the reliability results" error={resource.error} retry={retry} regenerate={regenerate} /></>;
   const report = resource.data;
   if (report.series.length === 0 && report.heatmap.length === 0) {
     return (

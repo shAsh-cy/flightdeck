@@ -60,7 +60,7 @@ describe("ReliabilityView", () => {
   it("has error, invalid and empty states", async () => {
     stubFetch({ "data/reliability.json": { status: 404 } });
     const first = renderView();
-    expect((await screen.findByRole("alert")).textContent).toContain("Could not load reliability");
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load the reliability results");
     first.unmount();
 
     stubFetch({ "data/reliability.json": { json: { ...(FIXTURES["data/reliability.json"] as object), series: "none" } } });

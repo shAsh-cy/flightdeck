@@ -11,6 +11,8 @@ the step kind, the faults recorded on it and whether the two sides agree:
 - inside a run of differences, the two sides are aligned again by step kind and
   title, so a call both sides made is described once with what differs, and a
   step only one side made is told as that side's action and what came back;
+- a retry one side does not make, a call the harness refused and a run that ends early leave
+  no step, so they are told before the step the other side goes on with (omissions.py);
 - where only one side waited before a step, both virtual send times are told first;
 - two model requests that read the same are told apart by what differs in them
   (request_notes.py): the tools offered, an earlier message, a setting;
@@ -24,7 +26,7 @@ when both sides are at the same position, "Baseline step 7, candidate step 8" wh
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 from typing import Final
 
@@ -33,6 +35,7 @@ from flightdeck.report.alignment import Alignment
 from flightdeck.report.differences import json_differences, regroup
 from flightdeck.report.fault_text import fault_action
 from flightdeck.report.fields import ABSENT, FieldDifference, fields_clause
+from flightdeck.report.omissions import Omission, omissions
 from flightdeck.report.request_notes import answer_note, request_note
 from flightdeck.report.steps_text import (
     REPLY_LIMIT,
@@ -64,7 +67,9 @@ class Event:
     at: At
     body: str
     style: str
-    """"match", "numbered" ("Step 5: ...") or "side" ("The baseline ...")."""
+    """"match", "numbered" ("Step 5: ..."), "side" ("The baseline ...") or "plain" (no step)."""
+    aside: str = ""
+    """The part of the body that explains a difference, told only where it is new."""
 
 
 def _side_label(side: str, first: int, last: int, *, start: bool) -> str:
@@ -100,6 +105,8 @@ def _render(first: Event, last: Event, count: int) -> str:
         for side in (BASELINE, CANDIDATE):
             body = body.removeprefix(f"The {side} ")
     lower = f"{body[0].lower()}{body[1:]}" if body else ""
+    if first.style == "plain":
+        return _sentence(body)
     if first.style == "match":
         if count == 1:
             return f"{label} matches: the same request got the same response."
@@ -127,7 +134,7 @@ def _target(step: StepFacts) -> str:
 def _side_clause(side: str, step: StepFacts, text: str) -> str:
     """What one side got: the fault plan's doing when a fault met the step, else ``text``."""
     if step.view.faults:
-        return f"for the {side} {faults_clause(step.view.faults)}"
+        return f"for the {side} {faults_clause(step)}"
     if step.view.kind is StepKind.MODEL_CALL:
         return f"the {side}'s model answers {text}"
     return f"the {side} gets {text}"
@@ -141,10 +148,6 @@ def _answers(base: StepFacts, cand: StepFacts) -> str:
         return f"the responses differ: {fields_clause(fields)}"
     left, right = windows(base.response, cand.response, REPLY_LIMIT)
     return f"{_side_clause(BASELINE, base, left)}; {_side_clause(CANDIDATE, cand, right)}"
-
-
-def _fault_events(row: int, at: At, faults: Sequence[FaultMark]) -> list[Event]:
-    return [Event(row, at, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +174,15 @@ class _Pair:
         return bool(previous_attempt(self.base, self.bi) or previous_attempt(self.cand, self.ci))
 
 
+def _fault_events(pair: _Pair) -> list[Event]:
+    """The faults both sides met at this step."""
+    received = pair.steps()[0].received
+    return [
+        Event(pair.row, pair.at, f"the fault plan {fault_action(mark, received)}", "numbered")
+        for mark in pair.shared()
+    ]
+
+
 def _time_events(pair: _Pair) -> list[Event]:
     """When each side sent the step, told where one side waited and the other did not. Later
     steps keep the offset, which is that same wait and is not told again."""
@@ -194,7 +206,7 @@ def _match_events(pair: _Pair) -> list[Event]:
     base, cand = pair.steps()
     timing, shared = _time_events(pair), pair.shared()
     if base.response_digest == cand.response_digest and base.view.faults == cand.view.faults:
-        alike = _fault_events(pair.row, pair.at, shared) or [Event(pair.row, pair.at, "", "match")]
+        alike = _fault_events(pair) or [Event(pair.row, pair.at, "", "match")]
         return [*timing, *alike]
     head = f"both send the same request to {_target(base)}"
     fields = json_differences(base, cand)
@@ -206,7 +218,7 @@ def _match_events(pair: _Pair) -> list[Event]:
         body = f"{head} and the recorded responses differ"
     else:
         body = f"{head}; {_answers(base, cand)}"
-    return [*timing, Event(pair.row, pair.at, body, "numbered"), *_fault_events(pair.row, pair.at, shared)]
+    return [*timing, Event(pair.row, pair.at, body, "numbered"), *_fault_events(pair)]
 
 
 def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> str:
@@ -228,7 +240,7 @@ def _retry_events(pair: _Pair) -> list[Event]:
     return [
         Event(pair.row, (pair.bi, None), sentence(BASELINE, pair.base, pair.bi), "side"),
         Event(pair.row, (None, pair.ci), sentence(CANDIDATE, pair.cand, pair.ci), "side"),
-        *_fault_events(pair.row, pair.at, shared),
+        *_fault_events(pair),
     ]
 
 
@@ -239,7 +251,7 @@ def _tool_pair(pair: _Pair) -> list[Event]:
     head = f"both call {b.view.title} with different arguments: {arguments_diff(b.arguments, c.arguments)}"
     events = [*_time_events(pair), Event(pair.row, pair.at, head, "numbered")]
     if pair.shared():
-        return [*events, *_fault_events(pair.row, pair.at, pair.shared())]
+        return [*events, *_fault_events(pair)]
     if b.response != c.response or b.view.faults != c.view.faults:
         events.append(Event(pair.row, pair.at, _answers(b, c), "numbered"))
     return events
@@ -248,15 +260,16 @@ def _tool_pair(pair: _Pair) -> list[Event]:
 def _model_pair(pair: _Pair) -> list[Event]:
     b, c = pair.steps()
     note = request_note(b, c)
-    head = "the model requests differ" + ("" if note is None else f" ({note.clause})")
+    aside = "" if note is None else f" ({note.clause})"
+    head = f"the model requests differ{aside}"
     if pair.shared():
         # The answer is the fault's, so it is never quoted as something a model said.
-        body = f"{head}, and {faults_clause(pair.shared())} on both sides"
+        body = f"{head}, and {faults_clause(b)} on both sides"
     elif b.view.faults == c.view.faults and b.response == c.response:
         body = f"{head}, and both models answer {reply(b)}"
     else:
         body = f"{head}; {_answers(b, c)}"
-    return [*_time_events(pair), Event(pair.row, pair.at, body, "numbered")]
+    return [*_time_events(pair), Event(pair.row, pair.at, body, "numbered", aside)]
 
 
 def _other_pair(pair: _Pair) -> list[Event]:
@@ -265,7 +278,7 @@ def _other_pair(pair: _Pair) -> list[Event]:
     if pair.shared():
         return [
             Event(pair.row, pair.at, head, "numbered"),
-            *_fault_events(pair.row, pair.at, pair.shared()),
+            *_fault_events(pair),
         ]
     same = b.response == c.response and b.view.faults == c.view.faults
     tail = f"both get {reply(b)}" if same else _answers(b, c)
@@ -306,6 +319,33 @@ def _segments(rows: Sequence[AlignedRow]) -> Iterator[tuple[bool, list[tuple[int
         yield matched, list(group)
 
 
+def _once(events: Sequence[Event]) -> list[Event]:
+    """The same explanation is not repeated at the next model requests that differ by it."""
+    told, result = "", []
+    for event in events:
+        repeated = event.aside != "" and event.aside == told
+        result.append(replace(event, body=event.body.replace(event.aside, "")) if repeated else event)
+        told = event.aside or told
+    return result
+
+
+def _place(events: Sequence[Event], omission: Omission) -> int:
+    if omission.before is not None:
+        other = 1 - omission.side
+        return next(at for at, event in enumerate(events) if event.at[other] == omission.before)
+    return max(at for at, event in enumerate(events) if event.at[omission.side] == omission.after) + 1
+
+
+def _with_omissions(events: Sequence[Event], left_out: Sequence[Omission]) -> list[Event]:
+    """Each omission in its place, on the row of the step told next."""
+    result = list(events)
+    for omission in left_out:
+        at = _place(result, omission)
+        row = result[min(at, len(result) - 1)].row
+        result.insert(at, Event(row, (None, None), omission.text, "plain"))
+    return result
+
+
 def narrate(base: Trajectory, cand: Trajectory, alignment: Alignment) -> tuple[NarrationStep, ...]:
     events: list[Event] = []
     for matched, rows in _segments(alignment.rows):
@@ -315,4 +355,4 @@ def narrate(base: Trajectory, cand: Trajectory, alignment: Alignment) -> tuple[N
                 events.extend(_match_events(_Pair(row, base, cand, aligned.base, aligned.cand)))
         else:
             events.extend(_divergent_events(rows, base, cand))
-    return merge(events)
+    return merge(_with_omissions(_once(events), omissions(base, cand, alignment)))

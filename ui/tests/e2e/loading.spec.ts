@@ -46,7 +46,7 @@ test("opens within 1.2 s when data is slow, on the view's own loading state", as
   const shown = await timeScreen(page);
   await page.goto("/", { waitUntil: "commit" });
   expect(await shown()).toBeLessThanOrEqual(1200 + LATE);
-  await expect(page.locator(".state--loading")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Loading scenarios" })).toBeVisible();
 });
 
 test("runs once per session", async ({ page }) => {
@@ -63,14 +63,14 @@ test("is skipped under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await serveData(page, { "scenarios/index.json": "pending" });
   await page.goto("/");
-  await expect(page.locator(".state--loading")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Loading scenarios" })).toBeVisible();
   await expect(page.locator(".power-on")).toHaveCount(0);
 });
 
 test("leaves errors on the page", async ({ page }) => {
   await serveData(page, { "scenarios/index.json": { status: 500 } });
   await page.goto("/");
-  await expect(page.locator(".state--error")).toContainText("Could not load scenario index");
+  await expect(page.locator(".state--error")).toContainText("Could not load the scenario index");
   await expect(page.locator(".power-on")).toHaveCount(0);
 });
 

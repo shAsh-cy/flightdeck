@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fixtures } from "../test-utils";
+import { fixtures, isCommand } from "../test-utils";
 import { LoadError } from "../lib/load";
 import { Badge, toneIcon } from "./Badge";
 import { BandChart, Legend, Marker, shapeOf, spreadLabels, type BandSeries } from "./BandChart";
@@ -48,6 +48,13 @@ describe("CommandLine", () => {
     expect(writeText).toHaveBeenCalledWith("make report");
   });
 
+  it("keeps every word of the command in one box and the text whole", () => {
+    const { container } = render(<CommandLine command="flightdeck replay --corpus sim" />);
+    const code = container.querySelector("code");
+    expect(code?.textContent).toBe("flightdeck replay --corpus sim");
+    expect([...(code?.children ?? [])].map((word) => word.textContent)).toEqual(["flightdeck", "replay", "--corpus", "sim"]);
+  });
+
   it("explains when copying fails", async () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("denied")) } });
     render(<CommandLine command="make report" label="Run it" />);
@@ -62,7 +69,7 @@ describe("StatePanel", () => {
     render(<LoadingPanel what="things" />);
     expect(screen.getByRole("status").textContent).toContain("Loading things");
     render(<StatePanel kind="not-run" title="Not run" command="make x" />);
-    expect(screen.getByText("make x")).toBeDefined();
+    expect(screen.getByText(isCommand("make x"))).toBeDefined();
   });
 
   it("draws a different instrument for each kind", () => {
@@ -75,13 +82,13 @@ describe("StatePanel", () => {
 
   it("shows a fetch error and an invalid-data error with a retry", () => {
     const retry = vi.fn();
-    const { unmount } = render(<ErrorPanel what="gate" error={new LoadError("fetch", "data/gate.json", "HTTP 500")} retry={retry} regenerate="make report" />);
-    expect(screen.getByRole("alert").textContent).toContain("Could not load gate");
+    const { unmount } = render(<ErrorPanel what="the gate results" error={new LoadError("fetch", "data/gate.json", "HTTP 500")} retry={retry} regenerate="make report" />);
+    expect(screen.getByRole("alert").textContent).toContain("Could not load the gate results");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalled();
     unmount();
-    render(<ErrorPanel what="gate" error={new LoadError("invalid", "data/gate.json", "gate.rows: expected a list")} retry={retry} regenerate="make report" />);
-    expect(screen.getByRole("alert").textContent).toContain("The gate data is not valid");
+    render(<ErrorPanel what="the gate results" error={new LoadError("invalid", "data/gate.json", "gate.rows: expected a list")} retry={retry} regenerate="make report" />);
+    expect(screen.getByRole("alert").textContent).toContain("The file behind the gate results is not valid");
     expect(screen.getByRole("button", { name: "Load again after regenerating" })).toBeDefined();
   });
 });
