@@ -41,6 +41,8 @@ small for tool results."""
 HAS_RESOURCE_LIMITS: Final = importlib.util.find_spec("resource") is not None
 """False on Windows, which has no setrlimit."""
 
+_WITHOUT: Final = b"; the tool server runs without it\n"
+
 type _GetLimit = Callable[[int], tuple[int, int]]
 type _SetLimit = Callable[[int, tuple[int, int]], None]
 
@@ -82,17 +84,24 @@ class ResourceLimits:
 
     def apply(self, getrlimit: _GetLimit, setrlimit: _SetLimit) -> None:
         """Lower each limit to the configured value. Never raises one: an unprivileged
-        process cannot exceed its current hard limit, so that is kept when lower."""
+        process cannot exceed its current hard limit, so that is kept when lower.
+
+        A system may refuse a limit it has a name for. That one is reported and left out, as
+        all of them are on Windows; the others still hold."""
         import resource  # noqa: PLC0415 - Unix only
 
-        for which, value in (
-            (resource.RLIMIT_AS, self.address_space_bytes),
-            (resource.RLIMIT_NOFILE, self.open_files),
-            (resource.RLIMIT_CPU, self.cpu_seconds),
+        for which, name, value in (
+            (resource.RLIMIT_AS, b"address space", self.address_space_bytes),
+            (resource.RLIMIT_NOFILE, b"open files", self.open_files),
+            (resource.RLIMIT_CPU, b"processor time", self.cpu_seconds),
         ):
             _, hard = getrlimit(which)
             capped = value if hard == resource.RLIM_INFINITY else min(value, hard)
-            setrlimit(which, (capped, capped))
+            try:
+                setrlimit(which, (capped, capped))
+            except (OSError, ValueError):
+                # This runs between fork and exec, where logging could deadlock.
+                os.write(2, b"flightdeck proxy: this system refuses the limit on " + name + _WITHOUT)
 
 
 async def spawn_tool_server(
@@ -110,7 +119,7 @@ async def spawn_tool_server(
             env=dict(env),
             limit=MAX_MESSAGE_BYTES,
             # Limits must be in place before the server's first instruction; prlimit
-            # after the spawn would race with it. apply only calls get/setrlimit.
+            # after the spawn would race with it. apply only calls get/setrlimit and write.
             preexec_fn=limits.applier(),
         )
     except OSError as exc:

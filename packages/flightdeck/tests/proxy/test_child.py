@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import platform
 import socket
 import subprocess
 import sys
@@ -98,6 +99,23 @@ def test_limits_are_lowered_to_the_configured_values() -> None:
     }
 
 
+def test_a_refused_limit_is_reported_and_the_others_hold(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    applied: dict[int, tuple[int, int]] = {}
+
+    def setrlimit(which: int, value: tuple[int, int]) -> None:
+        if which == resource.RLIMIT_AS:
+            raise ValueError("current limit exceeds maximum limit")
+        applied[which] = value
+
+    ResourceLimits().apply(lambda _: (0, resource.RLIM_INFINITY), setrlimit)
+    assert applied == {resource.RLIMIT_NOFILE: (256, 256), resource.RLIMIT_CPU: (600, 600)}
+    assert capfd.readouterr().err == (
+        "flightdeck proxy: this system refuses the limit on address space; the tool server runs without it\n"
+    )
+
+
 async def test_empty_command_is_a_configuration_error() -> None:
     with pytest.raises(ConfigError):
         await spawn_tool_server((), {}, ResourceLimits())
@@ -187,7 +205,8 @@ async def test_a_python_server_started_by_the_proxy_has_no_network_and_no_keys()
     assert set(report["env"]) <= {"PATH", "HOME", "LANG", "TMPDIR", "PYTHONPATH", "LC_CTYPE"}
     assert report["nofile"] == [256, 256]
     assert report["cpu"] == [600, 600]
-    assert report["as"] == [4 * 1024**3, 4 * 1024**3]
+    if platform.system() == "Linux":  # macOS refuses this one
+        assert report["as"] == [4 * 1024**3, 4 * 1024**3]
 
 
 @pytest.mark.parametrize(
