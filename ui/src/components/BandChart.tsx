@@ -1,5 +1,9 @@
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { KPoint } from "../generated/results";
 import { percent } from "../lib/format";
+import { chartLayout, spreadLabels, textWidth, type Layout } from "./bandLayout";
+
+export { spreadLabels };
 
 export interface BandSeries {
   id: string;
@@ -9,60 +13,63 @@ export interface BandSeries {
   points: readonly KPoint[];
 }
 
-const W = 640;
-const H = 320;
-const M = { top: 16, right: 120, bottom: 52, left: 60 };
 const Y_TICKS = [0, 0.25, 0.5, 0.75, 1];
 const SHAPES = ["circle", "square", "triangle", "diamond"] as const;
+const DEFAULT_WIDTH = 640;
+const LINE_H = 14;
 
-interface Scale {
-  x: (k: number) => number;
-  y: (v: number) => number;
-  ks: number[];
+/**
+ * The width of the chart's box. The chart is drawn in CSS pixels at that width rather than
+ * scaled, so its text keeps its size on every screen and its margins can fit its labels.
+ */
+function useWidth(): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  useEffect(() => {
+    const box = ref.current;
+    if (box === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const measured = Math.floor(entries[0]?.contentRect.width ?? 0);
+      if (measured > 0) setWidth(measured);
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, width];
 }
 
-function makeScale(series: readonly BandSeries[]): Scale {
-  const maxK = Math.max(2, ...series.flatMap((s) => s.points.map((p) => p.k)));
-  const ks = Array.from({ length: maxK }, (_, i) => i + 1);
-  return {
-    x: (k) => M.left + ((k - 1) / (maxK - 1)) * (W - M.left - M.right),
-    y: (v) => M.top + (1 - Math.min(Math.max(v, 0), 1)) * (H - M.top - M.bottom),
-    ks,
-  };
-}
-
-function Axes({ scale }: { scale: Scale }) {
-  const bottom = H - M.bottom;
+function Axes({ layout, metric, axis }: { layout: Layout; metric: string; axis: string }) {
+  const { left, right, bottom } = layout;
+  // The title is centred under the plot when it fits there, otherwise under the whole chart.
+  const fits = textWidth(axis) <= right - left;
   return (
     <g className="axis">
       {Y_TICKS.map((t) => (
         <g key={t}>
-          <line className="grid" x1={M.left} x2={W - M.right} y1={scale.y(t)} y2={scale.y(t)} />
-          <text x={M.left - 8} y={scale.y(t)} dy="0.32em" textAnchor="end">{percent(t)}</text>
+          <line className="grid" x1={left} x2={right} y1={layout.y(t)} y2={layout.y(t)} />
+          <text x={left - 8} y={layout.y(t)} dy="0.32em" textAnchor="end">{percent(t)}</text>
         </g>
       ))}
-      {scale.ks.map((k) => (
-        <text key={k} x={scale.x(k)} y={bottom + 18} textAnchor="middle">{k}</text>
+      {layout.ks.map((k) => (
+        <text key={k} x={layout.x(k)} y={bottom + 20} textAnchor="middle">{k}</text>
       ))}
-      <line className="axis__line" x1={M.left} x2={W - M.right} y1={bottom} y2={bottom} />
-      <text className="axis__title" x={(M.left + W - M.right) / 2} y={H - 8} textAnchor="middle">
-        k: number of trials of a task that must all pass
-      </text>
-      <text className="axis__title" transform={`translate(14 ${String((M.top + bottom) / 2)}) rotate(-90)`} textAnchor="middle">
-        pass^k (%)
-      </text>
+      <line className="axis__line" x1={left} x2={right} y1={bottom} y2={bottom} />
+      <text className="axis__title" x={fits ? (left + right) / 2 : layout.width / 2} y={bottom + 44} textAnchor="middle">{axis}</text>
+      <text className="axis__title" x={0} y={12}>{metric} (%)</text>
     </g>
   );
 }
 
-function bandPath(points: readonly KPoint[], scale: Scale): string {
-  const upper = points.map((p) => `${scale.x(p.k).toFixed(1)},${scale.y(p.interval.hi).toFixed(1)}`);
-  const lower = [...points].reverse().map((p) => `${scale.x(p.k).toFixed(1)},${scale.y(p.interval.lo).toFixed(1)}`);
+function bandPath(points: readonly KPoint[], layout: Layout): string {
+  const upper = points.map((p) => `${layout.x(p.k).toFixed(1)},${layout.y(p.interval.hi).toFixed(1)}`);
+  const lower = [...points].reverse().map((p) => `${layout.x(p.k).toFixed(1)},${layout.y(p.interval.lo).toFixed(1)}`);
   return `M${[...upper, ...lower].join("L")}Z`;
 }
 
-function linePath(points: readonly KPoint[], scale: Scale): string {
-  return `M${points.map((p) => `${scale.x(p.k).toFixed(1)},${scale.y(p.interval.estimate).toFixed(1)}`).join("L")}`;
+function linePath(points: readonly KPoint[], layout: Layout): string {
+  return `M${points.map((p) => `${layout.x(p.k).toFixed(1)},${layout.y(p.interval.estimate).toFixed(1)}`).join("L")}`;
 }
 
 export function Marker({ shape, x, y }: { shape: (typeof SHAPES)[number]; x: number; y: number }) {
@@ -76,58 +83,47 @@ export function shapeOf(slot: number): (typeof SHAPES)[number] {
   return SHAPES[slot % SHAPES.length] ?? "circle";
 }
 
-function pointTitle(series: BandSeries, p: KPoint): string {
+function pointTitle(series: BandSeries, p: KPoint, metric: string): string {
   const excluded = (p.excluded_tasks ?? []).length;
   const note = excluded > 0 ? `, ${String(excluded)} excluded with fewer than k trials` : "";
-  return `${series.label}, k = ${String(p.k)}: pass^k ${percent(p.interval.estimate, 1)}, 95% interval ${percent(p.interval.lo, 1)} to ${percent(p.interval.hi, 1)}, ${String(p.n_tasks)} tasks${note}`;
+  return `${series.label}, k = ${String(p.k)}: ${metric} ${percent(p.interval.estimate, 1)}, 95% interval ${percent(p.interval.lo, 1)} to ${percent(p.interval.hi, 1)}, ${String(p.n_tasks)} tasks${note}`;
 }
 
-function SeriesMarks({ series, scale }: { series: BandSeries; scale: Scale }) {
+function SeriesMarks({ series, layout, metric }: { series: BandSeries; layout: Layout; metric: string }) {
   const shape = shapeOf(series.slot);
   return (
     <g className={`series series--${String(series.slot)}`}>
       {series.points.length > 0 && (
         <>
-          <path className="series__band" d={bandPath(series.points, scale)} />
-          <path className="series__line" d={linePath(series.points, scale)} />
+          <path className="series__band" d={bandPath(series.points, layout)} />
+          <path className="series__line" d={linePath(series.points, layout)} />
         </>
       )}
       {series.points.map((p) => (
         <g key={p.k} className="series__marker">
-          <title>{pointTitle(series, p)}</title>
-          <Marker shape={shape} x={scale.x(p.k)} y={scale.y(p.interval.estimate)} />
+          <title>{pointTitle(series, p, metric)}</title>
+          <Marker shape={shape} x={layout.x(p.k)} y={layout.y(p.interval.estimate)} />
         </g>
       ))}
     </g>
   );
 }
 
-/** Spreads end labels apart so they never overlap; keeps their order. */
-export function spreadLabels(ys: readonly number[], gap: number): number[] {
-  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
-  const placed: number[] = new Array<number>(ys.length).fill(0);
-  let last = -Infinity;
-  for (const { y, i } of order) {
-    last = Math.max(y, last + gap);
-    placed[i] = last;
-  }
-  return placed;
-}
-
-function EndLabels({ series, scale }: { series: readonly BandSeries[]; scale: Scale }) {
-  const ends = series.map((s) => s.points[s.points.length - 1]);
-  const ys = spreadLabels(ends.map((p) => scale.y(p?.interval.estimate ?? 0)), 16);
+/** The name and last value of each series, on two lines so a narrow chart keeps room for its plot. */
+function EndLabels({ series, layout }: { series: readonly BandSeries[]; layout: Layout }) {
+  const drawn = series.flatMap((s) => {
+    const end = s.points[s.points.length - 1];
+    return end === undefined ? [] : [{ id: s.id, label: s.label, k: end.k, value: end.interval.estimate }];
+  });
+  const ys = spreadLabels(drawn.map((d) => layout.y(d.value)), 2 * LINE_H + 4, { min: LINE_H, max: layout.bottom - LINE_H });
   return (
     <g className="end-labels">
-      {series.map((s, i) => {
-        const end = ends[i];
-        if (end === undefined) return null;
-        return (
-          <text key={s.id} x={scale.x(end.k) + 10} y={ys[i]} dy="0.32em">
-            {s.label} {percent(end.interval.estimate)}
-          </text>
-        );
-      })}
+      {drawn.map((d, i) => (
+        <text key={d.id} x={layout.x(d.k) + 12} y={(ys[i] ?? 0) - 3}>
+          <tspan>{d.label}</tspan>
+          <tspan className="end-labels__value" x={layout.x(d.k) + 12} dy={LINE_H}>{percent(d.value)}</tspan>
+        </text>
+      ))}
     </g>
   );
 }
@@ -136,19 +132,28 @@ interface BandChartProps {
   title: string;
   description: string;
   series: readonly BandSeries[];
+  /** What the y axis shows. */
+  metric?: string;
+  /** What k means for this metric. */
+  axis?: string;
 }
 
 /** Lines with interval bands, one per series. Shape and end label repeat what colour encodes. */
-export function BandChart({ title, description, series }: BandChartProps) {
-  const scale = makeScale(series);
+export function BandChart({ title, description, series, metric = "pass^k", axis = "k: trials of a task that must all pass" }: BandChartProps) {
+  const [box, width] = useWidth();
+  const id = useId();
+  const maxK = Math.max(2, ...series.flatMap((s) => s.points.map((p) => p.k)));
+  const layout = chartLayout(width, maxK, series.map((s) => s.label));
   return (
-    <svg className="chart band-chart" viewBox={`0 0 ${String(W)} ${String(H)}`} role="img" aria-labelledby="band-title band-desc">
-      <title id="band-title">{title}</title>
-      <desc id="band-desc">{description}</desc>
-      <Axes scale={scale} />
-      {series.map((s) => <SeriesMarks key={s.id} series={s} scale={scale} />)}
-      <EndLabels series={series} scale={scale} />
-    </svg>
+    <div className="chart-box" ref={box}>
+      <svg className="chart band-chart" width={width} height={layout.height} role="img" aria-labelledby={`${id}-title ${id}-desc`}>
+        <title id={`${id}-title`}>{title}</title>
+        <desc id={`${id}-desc`}>{description}</desc>
+        <Axes layout={layout} metric={metric} axis={axis} />
+        {series.map((s) => <SeriesMarks key={s.id} series={s} layout={layout} metric={metric} />)}
+        <EndLabels series={series} layout={layout} />
+      </svg>
+    </div>
   );
 }
 

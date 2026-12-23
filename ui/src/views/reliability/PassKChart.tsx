@@ -2,6 +2,7 @@ import type { ReliabilityReport } from "../../generated/results";
 import { BandChart, Legend, type BandSeries } from "../../components/BandChart";
 import { DataTable } from "../../components/DataTable";
 import { percent } from "../../lib/format";
+import { bandSeries } from "./model";
 
 function dataRows(series: readonly BandSeries[]) {
   return series.flatMap((s) =>
@@ -16,40 +17,53 @@ function dataRows(series: readonly BandSeries[]) {
   );
 }
 
+function describe(series: readonly BandSeries[]): string {
+  return series
+    .map((s) => {
+      const [first, last] = [s.points[0], s.points[s.points.length - 1]];
+      return `${s.label}: from ${percent(first?.interval.estimate ?? 0)} at k = 1 to ${percent(last?.interval.estimate ?? 0)} at k = ${String(last?.k ?? 0)}.`;
+    })
+    .join(" ");
+}
+
 interface PassKChartProps {
   model: string;
-  series: readonly BandSeries[];
   report: ReliabilityReport;
 }
 
-export function PassKChart({ model, series, report }: PassKChartProps) {
-  const first = report.series.find((s) => s.model === model && s.status === "measured");
-  const n = first === undefined ? "" : `${String(first.n_tasks)} tasks, ${String(first.trials_per_task)} trials per task. `;
+/** pass^k as the main instrument, with pass@k from the same trials beside it. */
+export function PassKChart({ model, report }: PassKChartProps) {
+  const every = bandSeries(report, model, "pass_hat_k");
+  const any = bandSeries(report, model, "pass_at_k");
+  if (every.length === 0) return null;
   return (
-    <figure className="figure">
-      <figcaption className="figure__caption">
-        <span className="figure__title">pass^k by fault rate, {model}</span>
-        <span className="muted">
-          {n}pass^k is the chance that k independent trials of a task all pass, averaged over tasks.
-        </span>
-      </figcaption>
-      <Legend series={series} />
-      <div className="scroll-x" role="region" aria-label="pass^k chart" tabIndex={0}>
-        <BandChart
-          title={`pass^k for k = 1 to 8, ${model}`}
-          description={series.map((s) => `${s.label}: from ${percent(s.points[0]?.interval.estimate ?? 0)} at k = 1 to ${percent(s.points[s.points.length - 1]?.interval.estimate ?? 0)} at k = ${String(s.points.length)}.`).join(" ")}
-          series={series}
-        />
-      </div>
-      <details className="details">
+    <div className="envelope">
+      <figure className="instrument figure">
+        <figcaption className="figure__caption">
+          <span className="figure__title">pass^k: all k trials pass</span>
+          <span className="muted">The chance that k independent trials of a task all pass, averaged over tasks.</span>
+        </figcaption>
+        <Legend series={every} />
+        <BandChart title={`pass^k for k = 1 to 8, ${model}`} description={describe(every)} series={every} />
+      </figure>
+      {any.length > 0 && (
+        <figure className="instrument figure">
+          <figcaption className="figure__caption">
+            <span className="figure__title">pass@k: at least one of k trials passes</span>
+            <span className="muted">The same trials, counted the forgiving way: one success in k is enough.</span>
+          </figcaption>
+          <BandChart title={`pass@k for k = 1 to 8, ${model}`} description={describe(any)} series={any} metric="pass@k" axis="k: trials, at least one must pass" />
+        </figure>
+      )}
+      <details className="details envelope__data">
         <summary>Data table</summary>
         <DataTable
           caption={`pass^k values, ${model}`}
           headers={["Fault rate", "k", "pass^k", "95% interval", "Tasks", "Excluded tasks"]}
           numeric={[1, 2, 4]}
-          rows={dataRows(series)}
+          rows={dataRows(every)}
         />
       </details>
-    </figure>
+    </div>
   );
 }

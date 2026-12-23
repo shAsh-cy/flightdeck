@@ -1,0 +1,76 @@
+/* The experiment checklist. Complete items are quiet; open ones carry colour. */
+.open-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.open-items__bar {
+  width: 100%;
+  max-width: 480px;
+  height: 10px;
+}
+
+.open-items__done { fill: var(--good); }
+
+.open-items__open {
+  fill: none;
+  stroke: var(--border-strong);
+  vector-effect: non-scaling-stroke;
+}
+
+.open-items__note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.open-items__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-8);
+}
+
+.open-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.open-item__status {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.open-item--complete .open-item__status { color: var(--good); }
+.open-item--partial .open-item__status { color: var(--warn); }
+.open-item--not_run .open-item__status { color: var(--accent); }
+
+.open-item__body {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.open-item__id { font-weight: var(--weight-strong); }
+
+.open-item__detail {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 899px) {
+  .open-items__list { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .open-item { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+}

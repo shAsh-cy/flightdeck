@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FIXTURES, fixtures, stubFetch } from "../test-utils";
-import { bandSeries, defaultModel, modelOptions, optionText } from "./reliability/model";
+import { bandSeries, defaultModel, modelOptions, optionText, sampleText } from "./reliability/model";
 import { ReliabilityView } from "./ReliabilityView";
 import { sentence } from "./reliability/SeriesStatus";
 
@@ -19,9 +19,14 @@ describe("ReliabilityView", () => {
     expect(screen.getByRole("status").textContent).toContain("Loading reliability results");
     expect(await screen.findByRole("img", { name: /pass\^k for k = 1 to 8, simulated-c0.9/ })).toBeDefined();
     expect(screen.getAllByText(NOTICE).length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".band-chart .series")).toHaveLength(3);
+    expect(screen.getByRole("img", { name: /pass@k for k = 1 to 8, simulated-c0.9/ })).toBeDefined();
+    expect([...container.querySelectorAll(".band-chart")].map((c) => c.querySelectorAll(".series").length)).toEqual([3, 3]);
+    expect(screen.getByText("simulated-c0.9: 24 tasks, 8 trials per task at each fault rate, n = 576 trials.")).toBeDefined();
+    expect(container.textContent).not.toMatch(/simulated[^.]*, measured/);
     expect(screen.getByRole("list", { name: "Legend" }).textContent).toContain("30% faults");
-    expect(screen.getByRole("img", { name: /Success rate by fault class/ })).toBeDefined();
+    const matrix = screen.getByRole("group", { name: /Success rate by fault class/ });
+    expect(within(matrix).getAllByRole("listitem")).toHaveLength(fixtures.reliability().heatmap.length);
+    expect(within(matrix).getAllByText(/^retention \d\.\d\d$/).length).toBeGreaterThan(0);
     expect(screen.getByRole("table", { name: "Counts of trials with each safety outcome" })).toBeDefined();
     expect(screen.getByText("calendar-07")).toBeDefined();
     expect(screen.getByText("E4a: not run")).toBeDefined();
@@ -72,7 +77,7 @@ describe("ReliabilityView", () => {
     stubFetch({ "data/reliability.json": { json: { ...fixtures.reliability(), heatmap: [], safety: [], not_run: [] } } });
     renderView();
     await screen.findByRole("img", { name: /pass\^k for k/ });
-    expect(screen.queryByRole("img", { name: /Success rate/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Success rate/ })).toBeNull();
     expect(screen.queryByText("Experiments not run")).toBeNull();
   });
 });
@@ -82,15 +87,19 @@ describe("reliability model", () => {
     const report = fixtures.reliability();
     const options = modelOptions(report);
     expect(options.map(optionText)).toEqual([
-      "simulated-c0.9 (simulated, measured)",
-      "simulated-c0.7 (simulated, measured)",
+      "simulated-c0.9 (simulated)",
+      "simulated-c0.7 (simulated)",
       "qwen3.5-4b-q4_k_m (not run)",
       "llama-3.1-8b-instant (pipeline check)",
     ]);
     expect(defaultModel(options)).toBe("simulated-c0.9");
     expect(defaultModel([])).toBeNull();
     expect(defaultModel(options.slice(2))).toBe("qwen3.5-4b-q4_k_m");
-    expect(bandSeries(report, "simulated-c0.7").map((s) => s.slot)).toEqual([0, 1, 2]);
+    expect(optionText({ model: "m", status: "smoke", simulated: true })).toBe("m (simulated, pipeline check)");
+    expect(optionText({ model: "m", status: "measured", simulated: false })).toBe("m (measured)");
+    expect(sampleText(report, "qwen3.5-4b-q4_k_m")).toBe("");
+    expect(bandSeries(report, "simulated-c0.7", "pass_hat_k").map((s) => s.slot)).toEqual([0, 1, 2]);
+    expect(bandSeries(report, "simulated-c0.7", "pass_at_k")[0]?.points).toHaveLength(8);
     const smokeFirst = { ...report, series: [...report.series].reverse() };
     expect(modelOptions(smokeFirst).find((o) => o.model === "simulated-c0.9")?.status).toBe("measured");
   });

@@ -14,7 +14,7 @@ export function DataTable({ caption, headers, rows, numeric = [], rowKeys }: Dat
   const cls = (i: number) => (numeric.includes(i) ? "num" : undefined);
   return (
     <div className="table-wrap" role="region" aria-label={typeof caption === "string" ? caption : "Table"} tabIndex={0}>
-      <table className="table table--stack">
+      <table className="table table--stack data-table">
         <caption>{caption}</caption>
         <thead>
           <tr>

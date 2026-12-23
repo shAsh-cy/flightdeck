@@ -28,22 +28,36 @@ export function defaultModel(options: readonly ModelOption[]): string | null {
 
 const STATUS_TEXT: Record<RunStatus, string> = { measured: "measured", smoke: "pipeline check", not_run: "not run" };
 
-export function optionText(option: ModelOption): string {
-  const sim = option.simulated ? "simulated, " : "";
-  return `${option.model} (${sim}${STATUS_TEXT[option.status]})`;
+/** A simulated run is never called measured: nothing about an LLM was measured. */
+export function optionText({ model, status, simulated }: ModelOption): string {
+  if (!simulated) return `${model} (${STATUS_TEXT[status]})`;
+  return status === "measured" ? `${model} (simulated)` : `${model} (simulated, ${STATUS_TEXT[status]})`;
+}
+
+function plural(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** The model and the n behind its curves; empty when it has no results. */
+export function sampleText(report: ReliabilityReport, model: string): string {
+  const runs = seriesOf(report, model, "measured");
+  const first = runs[0];
+  if (first === undefined) return "";
+  const n = runs.reduce((sum, s) => sum + s.n_tasks * s.trials_per_task, 0);
+  return `${model}: ${plural(first.n_tasks, "task")}, ${plural(first.trials_per_task, "trial")} per task at each fault rate, n = ${String(n)} trials`;
 }
 
 /** Colour slot per fault rate across the whole report, so a rate keeps its colour on every model. */
-export function bandSeries(report: ReliabilityReport, model: string): BandSeries[] {
+export function bandSeries(report: ReliabilityReport, model: string, metric: "pass_hat_k" | "pass_at_k"): BandSeries[] {
   const rates = [...new Set(report.series.map((s) => s.fault_rate))].sort((a, b) => a - b);
-  return report.series
-    .filter((s) => s.model === model && s.status === "measured" && s.pass_hat_k.length > 0)
+  return seriesOf(report, model, "measured")
+    .filter((s) => s[metric].length > 0)
     .sort((a, b) => a.fault_rate - b.fault_rate)
     .map((s) => ({
       id: `${s.model}-${String(s.fault_rate)}`,
       label: faultRateLabel(s.fault_rate),
       slot: rates.indexOf(s.fault_rate),
-      points: [...s.pass_hat_k].sort((a, b) => a.k - b.k),
+      points: [...s[metric]].sort((a, b) => a.k - b.k),
     }));
 }
 

@@ -152,9 +152,23 @@ const series = obj<ReliabilitySeries>({
   trials_per_task: int,
   n_tasks: int,
   pass_hat_k: arr(kPoint),
+  pass_at_k: arr(kPoint),
   command: str,
 });
-const heatCell = obj<HeatCell>({ fault_class: str, model: str, simulated: bool, success: interval, n_trials: int });
+
+/** A cell that may say in how many of its trials the injected fault fired at least once. */
+export interface FaultCell extends HeatCell {
+  fired_trials?: number;
+}
+const heatCell = obj<FaultCell>({
+  fault_class: str,
+  model: str,
+  simulated: bool,
+  success: interval,
+  retention: nullable(interval),
+  n_trials: int,
+  fired_trials: optional(int),
+});
 const safetyRow = obj<SafetyRow>({
   model: str,
   simulated: bool,
@@ -184,6 +198,9 @@ const mutantRow = obj<MutantRow>({
   trials: int,
   tokens: int,
   detected: bool,
+  masked: bool,
+  prediction_held: bool,
+  tasks_replayed_clean: int,
   miss_decision: oneOf(["accept", "add-coverage", "fix-harness", "none", "pending"] as const),
   note: str,
   scenario: optional(nullable(str)),

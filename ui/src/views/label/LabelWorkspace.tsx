@@ -54,7 +54,7 @@ export function LabelWorkspace({ set }: { set: LabelSet }) {
   return (
     <div className="label-layout">
       <TrajectoryPanel item={item} />
-      <aside className="panel label-panel" aria-label="Labelling controls">
+      <aside className="instrument label-panel" aria-label="Labelling controls">
         <Progress index={index} total={set.items.length} labelled={count} keys={Math.min(set.label_values.length, 9)} onMove={move} />
         {!store.persistent && <StorageNotice />}
         <LabelControls values={set.label_values} current={store.labels[id] ?? { label: "", note: "" }} onLabel={label} onNote={(note) => { store.update(id, { note }); }} />

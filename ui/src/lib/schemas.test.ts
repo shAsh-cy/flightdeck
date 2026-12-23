@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import openItems from "../test-fixtures/open-items.json";
 import { copy, FIXTURES, fixtures } from "../test-utils";
-import { checkEvidence, checkGate, checkLabels, checkMeta, checkReliability, checkScenario, checkScenarioIndex } from "./schemas";
+import { checkEvidence, checkGate, checkLabels, checkMeta, checkOpenItems, checkReliability, checkScenario, checkScenarioIndex } from "./schemas";
 
 describe("schemas", () => {
   it("accepts every fixture", () => {
@@ -43,5 +44,21 @@ describe("schemas", () => {
     const series = r.series[0];
     if (series) series.status = "done";
     expect(() => checkReliability(r, "reliability")).toThrow("reliability.series[0].status");
+  });
+
+  it("accepts a cell with or without the number of trials its fault fired in", () => {
+    const withFired = (fired_trials: unknown) => {
+      const r = copy(FIXTURES["data/reliability.json"]) as { heatmap: Record<string, unknown>[] };
+      if (r.heatmap[0]) r.heatmap[0].fired_trials = fired_trials;
+      return checkReliability(r, "reliability");
+    };
+    expect(withFired(0).heatmap).toHaveLength(30);
+    expect(() => withFired("none")).toThrow("reliability.heatmap[0].fired_trials: expected an integer");
+  });
+
+  it("checks the experiment checklist", () => {
+    const items = checkOpenItems(copy(openItems), "open-items");
+    expect([items.complete, items.total]).toEqual([4, 7]);
+    expect(() => checkOpenItems({ ...copy(openItems), items: [{ ...openItems.items[0], status: "done" }] }, "open-items")).toThrow("open-items.items[0].status");
   });
 });

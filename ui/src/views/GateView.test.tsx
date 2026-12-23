@@ -1,8 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { MutantRow } from "../generated/results";
 import { FIXTURES, fixtures, stubFetch } from "../test-utils";
-import { decisionText, groupChanges, missText, noScenarioText, scenarioOf } from "./gate/rows";
+import { MUTANTS_DOC } from "./gate/Board";
+import { fullScale, needleAngle } from "./gate/gauge";
+import { defaultStrategy, groupChanges, missText, noDiffReason, scenarioOf, statusOf, strategiesIn, zeroText, type ChangeGroup } from "./gate/rows";
 import { GateView } from "./GateView";
 
 const NOTICE = "simulated model, not a measurement of any LLM";
@@ -11,31 +14,88 @@ function renderView() {
   return render(<GateView notice={NOTICE} regenerate="flightdeck report" />);
 }
 
+const BOARD = /Every change under the strategy/;
+
+function rowOf(id: string): HTMLElement {
+  const row = screen.getByRole("rowheader", { name: id }).closest("tr");
+  if (row === null) throw new Error(`no row for ${id}`);
+  return row;
+}
+
 describe("GateView", () => {
-  it("shows the strategy comparison, mutants and null changes separately", async () => {
+  it("shows a gauge card per strategy with its values as text", async () => {
     stubFetch();
-    renderView();
+    const { container } = renderView();
     expect(screen.getByRole("status").textContent).toContain("Loading gate results");
-    const strategies = await screen.findByRole("table", { name: "Strategy comparison over every change" });
-    expect(within(strategies).getAllByRole("row")).toHaveLength(4);
-    expect(within(strategies).getByText("Tokens (estimated, simulated model)")).toBeDefined();
-    const mutants = screen.getByRole("table", { name: /Mutants, decision/ });
-    const nulls = screen.getByRole("table", { name: /Null changes, decision/ });
-    expect(within(mutants).getAllByRole("row")).toHaveLength(2 + 15);
-    expect(within(nulls).getAllByRole("row")).toHaveLength(2 + 5);
-    expect(within(mutants).getByText("Pass, missed")).toBeDefined();
-    expect(within(mutants).getAllByText("Inconclusive")).toHaveLength(2);
-    expect(within(mutants).getByText(/Miss decision: add recorded coverage/)).toBeDefined();
+    await screen.findByRole("table", { name: BOARD });
+    const cards = [...container.querySelectorAll(".gauge")];
+    expect(cards.map((c) => c.querySelector("h3")?.textContent)).toEqual(["Fixed-n", "Sequential", "Sequential with impact selection"]);
+    const fact = (card: Element | undefined, name: string) =>
+      [...(card?.querySelectorAll(".facts__row") ?? [])].find((r) => r.querySelector("dt")?.textContent === name)?.querySelector("dd")?.textContent;
+    expect([...(cards[0]?.querySelectorAll(".dial__number") ?? [])].map((n) => n.textContent)).toEqual(["7,680", "491,520"]);
+    expect(cards.map((c) => fact(c, "Mutants caught"))).toEqual(["14 of 15", "14 of 15", "14 of 15"]);
+    expect(cards.map((c) => fact(c, "False alarms"))).toEqual(["0 of 5", "0 of 5", "0 of 5"]);
+    expect(cards.map((c) => fact(c, "Masked changes"))).toEqual(["not audited", "not audited", "0"]);
+    expect(fact(cards[2], "All tokens (estimated)")).toBe("1,824,700");
     expect(screen.getByText(NOTICE)).toBeDefined();
   });
 
-  it("links rows that have a scenario to the diff view", async () => {
+  it("shows one strategy at a time, impact selection first, mutants and nulls as separate groups", async () => {
     stubFetch();
     renderView();
-    await screen.findByRole("table", { name: /Mutants, decision/ });
+    const board = await screen.findByRole("table", { name: BOARD });
+    expect(within(board).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Id", "Change", "Subject", "Status", "Trials", "Tokens"]);
+    const [, mutants, nulls] = within(board).getAllByRole("rowgroup");
+    if (mutants === undefined || nulls === undefined) throw new Error("groups");
+    expect(within(mutants).getAllByRole("row")).toHaveLength(1 + 15);
+    expect(within(nulls).getAllByRole("row")).toHaveLength(1 + 5);
+    expect(within(mutants).getAllByText("CAUGHT")).toHaveLength(14);
+    expect(within(mutants).getByText("HOLD")).toBeDefined();
+    expect(within(nulls).getAllByText("NULL OK")).toHaveLength(5);
+
+    await userEvent.click(screen.getByRole("radio", { name: "Fixed-n" }));
+    expect(within(rowOf("M12")).getByText("MISSED")).toBeDefined();
+    expect(within(rowOf("M12")).getByText("Miss decision: add recorded coverage.")).toBeDefined();
+    expect(within(rowOf("M12")).getByRole("link", { name: /Recorded decision for M12/ }).getAttribute("href")).toBe(MUTANTS_DOC);
+    expect(screen.getByRole("table", { name: /under the strategy Fixed-n/ })).toBeDefined();
+  });
+
+  it("links rows that have a scenario to the diff view and explains the others", async () => {
+    stubFetch();
+    renderView();
+    await screen.findByRole("table", { name: BOARD });
     const link = screen.getByRole("link", { name: "Open diff for M01" });
     expect(link.getAttribute("href")).toBe("#/diff/duplicate-refund");
     expect(screen.getByRole("link", { name: "Open diff for N2" }).getAttribute("href")).toBe("#/diff/clean-replay");
+    expect(within(rowOf("N3")).getByText("No diff: diffs are made for mutants only.")).toBeDefined();
+    expect(within(rowOf("N3")).getByText(/^0 trials: .* replayed without divergence/)).toBeDefined();
+  });
+
+  it("opens the decision of every strategy for a row on demand", async () => {
+    stubFetch();
+    renderView();
+    await screen.findByRole("table", { name: BOARD });
+    expect(screen.queryByRole("table", { name: "M12 under each strategy" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Details for M12" });
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const detail = screen.getByRole("table", { name: "M12 under each strategy" });
+    expect(within(detail).getAllByRole("row")).toHaveLength(1 + 3);
+    expect(within(detail).getByText("MISSED")).toBeDefined();
+    expect(within(detail).getAllByText("HOLD")).toHaveLength(2);
+    expect(within(detail).getAllByText("not audited")).toHaveLength(2);
+    await userEvent.click(toggle);
+    expect(screen.queryByRole("table", { name: "M12 under each strategy" })).toBeNull();
+  });
+
+  it("shows the reasoning written before the run, with the resolution as its own paragraph", async () => {
+    const gate = fixtures.gate();
+    const rows = gate.rows.map((r) => (r.id === "M02" ? { ...r, note: "Two lines\nof reasoning.\nresolution: about 0.02." } : r));
+    stubFetch({ "data/gate.json": { json: { ...gate, rows } } });
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Details for M02" }));
+    expect(screen.getByText("resolution: about 0.02.").tagName).toBe("P");
+    expect(screen.getByText(/Two lines\s+of reasoning\./)).toBeDefined();
   });
 
   it("shows the command when the suite was not run, and error states", async () => {
@@ -71,41 +131,99 @@ describe("GateView", () => {
     stubFetch({ "data/gate.json": { json: { ...gate, simulated: false, rows } } });
     renderView();
     expect(await screen.findByText("No null changes in this report.")).toBeDefined();
-    expect(screen.getAllByText("not run").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Details for M01" }));
+    expect(within(screen.getByRole("table", { name: "M01 under each strategy" })).getAllByRole("row")).toHaveLength(1 + 2);
     expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
+
+describe("the flaps", () => {
+  it("wait for the board to enter the viewport, with the final text already in the page", async () => {
+    vi.resetModules();
+    const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { seen.push(callback); }
+      observe() { /* the test decides when */ }
+      disconnect() { /* nothing to release */ }
+    });
+    const { GateView: Observed } = await import("./GateView");
+    stubFetch();
+    const { container } = render(<Observed notice={NOTICE} regenerate="flightdeck report" />);
+    await screen.findByRole("table", { name: BOARD });
+    const states = () => [...container.querySelectorAll("tbody[data-flaps]")].map((b) => b.getAttribute("data-flaps"));
+    expect(states()).toEqual(["wait", "wait"]);
+    expect(within(rowOf("M01")).getByText("CAUGHT")).toBeDefined();
+    act(() => { seen[0]?.([{ isIntersecting: false }]); });
+    expect(states()).toEqual(["wait", "wait"]);
+    act(() => { seen[0]?.([{ isIntersecting: true }]); });
+    expect(states()).toEqual(["run", "wait"]);
+  });
+});
+
+describe("gauge scale", () => {
+  it("rounds the full scale up to a readable number", () => {
+    expect([0, 1, 7, 378, 5051, 6923.5, 9500, 10000].map(fullScale)).toEqual([1, 1, 8, 400, 6000, 8000, 10000, 10000]);
+  });
+
+  it("turns the needle from -90 to 90 degrees and no further", () => {
+    expect([0, 50, 100, 200].map((v) => needleAngle(v, 100))).toEqual([-90, 0, 90, 90]);
   });
 });
 
 describe("gate rows", () => {
   const row = fixtures.gate().rows[0] as MutantRow;
 
-  it("describes decisions for mutants and nulls", () => {
-    expect(decisionText({ ...row, decision: "regression" }).text).toBe("Regression, detected");
-    expect(decisionText({ ...row, decision: "pass" }).tone).toBe("bad");
-    expect(decisionText({ ...row, decision: "pass", miss_decision: "pending" }).tone).toBe("bad");
-    expect(decisionText({ ...row, decision: "pass", miss_decision: "accept" })).toEqual({ tone: "warn", text: "Pass, missed" });
-    expect(decisionText({ ...row, kind: "null", decision: "regression" }).text).toBe("Regression, false alarm");
-    expect(decisionText({ ...row, kind: "null", decision: "pass" }).text).toBe("Pass");
-    expect(decisionText({ ...row, decision: "error" }).text).toBe("Error");
+  function groupOf(rows: readonly MutantRow[], kind: MutantRow["kind"] = "mutant"): ChangeGroup {
+    const [group] = groupChanges(rows, kind);
+    if (group === undefined) throw new Error("group");
+    return group;
+  }
+
+  it("gives every decision its word", () => {
+    const word = (patch: Partial<MutantRow>) => statusOf({ ...row, ...patch }).word;
+    expect(word({ decision: "regression" })).toBe("CAUGHT");
+    expect(word({ decision: "pass" })).toBe("MISSED");
+    expect(word({ kind: "null", decision: "pass" })).toBe("NULL OK");
+    expect(word({ kind: "null", decision: "regression" })).toBe("FALSE ALARM");
+    expect(word({ decision: "inconclusive" })).toBe("HOLD");
+    expect(word({ kind: "null", decision: "error" })).toBe("ERROR");
   });
 
-  it("explains misses and finds scenarios", () => {
-    const text = (miss: MutantRow["miss_decision"]) => {
-      const [g] = groupChanges([{ ...row, strategy: "fixed-n", miss_decision: "none" }, { ...row, strategy: "sequential", miss_decision: miss }], "mutant");
-      if (g === undefined) throw new Error("group");
-      return missText(g);
-    };
-    expect(text("accept")).toBe("Miss decision: accepted, below the gate's resolution (docs/MUTANTS.md).");
+  it("explains misses", () => {
+    const text = (miss_decision: MutantRow["miss_decision"]) => missText({ ...row, miss_decision });
+    expect(text("accept")).toBe("Miss decision: accepted, below the gate's resolution.");
     expect(text("fix-harness")).toBe("Miss decision: fix the harness.");
     expect(text("none")).toBe("");
     expect(text("pending")).toBe("Miss decision pending.");
-    const [group] = groupChanges([{ ...row, scenario: null }], "mutant");
-    if (group === undefined) throw new Error("group");
-    expect(scenarioOf(group)).toBeNull();
-    expect(noScenarioText(group)).toBe("No diff: no recorded pair of trajectories to show (docs/STATUS.md, known issues)");
-    const [missed] = groupChanges([{ ...row, scenario: null, decision: "pass" }], "mutant");
-    if (missed === undefined) throw new Error("group");
-    expect(noScenarioText(missed)).toBe("No diff: no strategy flagged it");
+  });
+
+  it("explains a missing diff by the rule the report follows", () => {
+    const none = { ...row, scenario: null };
+    expect(scenarioOf(groupOf([none]))).toBeNull();
+    expect(noDiffReason(groupOf([{ ...none, detected: false }, { ...none, strategy: "sequential", detected: true }]))).toContain(
+      "M01 was detected, but no pair of trajectories behind that decision could be matched",
+    );
+    expect(noDiffReason(groupOf([{ ...none, decision: "pass", detected: false }]))).toContain("No strategy detected M01 and it has no curated example.");
+    expect(noDiffReason(groupOf([{ ...none, kind: "null" }], "null"))).toBe("No diff: diffs are made for mutants only.");
+    // A missed mutant can have a diff: the curated examples are drawn whatever the gate decided.
+    expect(scenarioOf(groupOf([{ ...row, decision: "pass", detected: false, scenario: "schema-drift" }]))).toBe("schema-drift");
     expect(groupChanges([row], "null")).toEqual([]);
+  });
+
+  it("explains zero trials and zero tokens, and says nothing about other numbers", () => {
+    const text = (patch: Partial<MutantRow>) => zeroText({ ...row, decision: "pass", ...patch });
+    expect(text({ trials: 0, tokens: 0, tasks_replayed_clean: 24 })).toBe("0 trials: all 24 tasks replayed without divergence, so nothing had to run live.");
+    expect(text({ trials: 0, tokens: 0, tasks_replayed_clean: 0 })).toContain("every task replayed");
+    expect(text({ trials: 37, tokens: 0 })).toBe("0 tokens: every model response was served from the recording.");
+    expect(text({ trials: 37, tokens: 12 })).toBe("");
+    expect(text({ trials: 0, tokens: 0, decision: "error" })).toBe("");
+  });
+
+  it("picks the strategies a report has", () => {
+    expect(strategiesIn([row])).toEqual([row.strategy]);
+    expect(defaultStrategy(["fixed-n", "sequential"])).toBe("fixed-n");
+    expect(defaultStrategy(["fixed-n", "sequential-impact"])).toBe("sequential-impact");
+    expect(defaultStrategy([])).toBe("sequential-impact");
   });
 });

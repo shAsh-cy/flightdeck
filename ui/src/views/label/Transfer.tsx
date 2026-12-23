@@ -17,7 +17,7 @@ export function Transfer({ count, onExport, onImport, message }: TransferProps) 
   };
   return (
     <div className="transfer">
-      <h3 className="panel__title">Export and import</h3>
+      <h3 className="plate">Export and import</h3>
       <p className="muted">Exports a JSON list of trajectory_id, label and note. {count} labelled.</p>
       <div className="transfer__buttons">
         <button type="button" className="button" onClick={onExport} disabled={count === 0}>

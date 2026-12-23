@@ -11,7 +11,7 @@ interface LabelControlsProps {
 export function LabelControls({ values, current, onLabel, onNote }: LabelControlsProps) {
   return (
     <fieldset className="label-controls">
-      <legend className="panel__title">Label</legend>
+      <legend className="plate">Label</legend>
       <div className="label-buttons">
         {values.map((value, i) => (
           <button

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fixtures, settle, stubFetch } from "../test-utils";
@@ -47,6 +47,41 @@ describe("LabelView", () => {
     await settle();
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.queryByText(/^Checker:/)).toBeNull();
+  });
+
+  it("marks the verdict as a disclosure that can be closed again", async () => {
+    stubFetch();
+    renderView();
+    const show = await screen.findByRole("button", { name: "Show the checker's verdict" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    expect(show.querySelector("svg")).not.toBeNull();
+    await userEvent.click(show);
+    const hide = screen.getByRole("button", { name: "Hide the checker's verdict" });
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(hide);
+    expect(screen.queryByText(/^Checker:/)).toBeNull();
+  });
+
+  it("shows a request only for steps that have one, and names injected faults", async () => {
+    const set = fixtures.labels();
+    const steps = set.items[0]?.trajectory.steps ?? [];
+    const [first, second, third] = steps;
+    if (first === undefined || second === undefined || third === undefined) throw new Error("fixture");
+    first.request_text = "";
+    first.status = "error";
+    second.status = "fault";
+    second.faults = [{ operator: "timeout_after_commit", channel: "tool", target: "issue_refund", params_text: "after 5 s" }];
+    third.status = "fault";
+    third.faults = [];
+    stubFetch({ "data/labels.json": { json: set } });
+    renderView();
+    const list = await screen.findByRole("list", { name: "Recorded steps" });
+    const items = within(list).getAllByRole("listitem");
+    expect(within(items[0] as HTMLElement).queryByText("Request")).toBeNull();
+    expect(within(items[0] as HTMLElement).getByText("Error")).toBeDefined();
+    expect(within(items[1] as HTMLElement).getByText("Request")).toBeDefined();
+    expect(items[1]?.textContent).toContain("Injected fault timeout_after_commit on tool target issue_refund (after 5 s)");
+    expect(within(items[2] as HTMLElement).getByText("Fault")).toBeDefined();
   });
 
   it("keeps notes, and ignores shortcuts typed into the note", async () => {

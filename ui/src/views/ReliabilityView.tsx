@@ -7,7 +7,7 @@ import { ErrorPanel, LoadingPanel, StatePanel } from "../components/StatePanel";
 import { faultRateLabel } from "../lib/format";
 import { checkReliability } from "../lib/schemas";
 import { useResource } from "../lib/useResource";
-import { bandSeries, defaultModel, modelOptions, optionText, seriesOf } from "./reliability/model";
+import { defaultModel, modelOptions, optionText, sampleText, seriesOf } from "./reliability/model";
 import { PassKChart } from "./reliability/PassKChart";
 import { NotRunList, SeriesStatus } from "./reliability/SeriesStatus";
 
@@ -20,7 +20,7 @@ function Header() {
   return (
     <header className="view-head">
       <h1 className="view-title">How often does the agent succeed every time?</h1>
-      <p className="view-lede">pass^k with 95% intervals per fault rate, then success per fault class. n is stated for every series and cell.</p>
+      <p className="view-lede">pass^k with 95% intervals per fault rate, then success per fault class. Every series and cell states its n.</p>
     </header>
   );
 }
@@ -47,7 +47,7 @@ function ReliabilityBody({ report, notice }: { report: ReliabilityReport; notice
   const [picked, setPicked] = useState(() => defaultModel(options));
   const model = picked ?? "";
   const selected = options.find((o) => o.model === model);
-  const series = bandSeries(report, model);
+  const sample = sampleText(report, model);
   return (
     <>
       <section className="section" aria-labelledby="passk-title">
@@ -56,7 +56,8 @@ function ReliabilityBody({ report, notice }: { report: ReliabilityReport; notice
           <ModelSelect options={options} value={model} onChange={setPicked} />
         </div>
         {selected?.simulated === true && <SimulatedNotice notice={notice} />}
-        {series.length > 0 && <PassKChart model={model} series={series} report={report} />}
+        {sample !== "" && <p className="params">{sample}.</p>}
+        <PassKChart model={model} report={report} />
         <SeriesStatus model={model} notRun={seriesOf(report, model, "not_run")} smoke={seriesOf(report, model, "smoke")} />
       </section>
       <HeatSection report={report} notice={notice} />
@@ -83,13 +84,15 @@ function HeatSection({ report, notice }: { report: ReliabilityReport; notice: st
   if (report.heatmap.length === 0) return null;
   return (
     <section className="section" aria-labelledby="heat-section-title">
-      <h2 id="heat-section-title" className="section__title">Success by fault class and model</h2>
-      <p className="muted">Each fault class injected alone at 30% per eligible call, in its own run. Cells show the success rate and n, the number of trials. A single fault class can be easier than the mixed plan or even than no faults; intervals at this n are wide.</p>
+      <h2 id="heat-section-title" className="section__title">Success by fault class</h2>
+      <p className="section__lede">
+        Each fault class injected alone at 30% per eligible call, in its own run. Each cell gives the success rate with its 95% interval, the
+        retention and n, the number of trials. Retention is success under the fault divided by success without faults: above 1, the faulted
+        trials passed more often. At this n the intervals are wide.
+      </p>
       {report.heatmap.some((c) => c.simulated) && <SimulatedNotice notice={notice} />}
       <HeatLegend />
-      <div className="scroll-x" role="region" aria-label="Heatmap" tabIndex={0}>
-        <Heatmap cells={report.heatmap} title="Success rate by fault class (rows) and model (columns)" />
-      </div>
+      <Heatmap cells={report.heatmap} title="Success rate by fault class and model" />
     </section>
   );
 }

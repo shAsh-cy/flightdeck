@@ -1,56 +1,140 @@
-/* Label */
+/* Label view: the recorded track on the left, the controls beside it. */
 .label-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  min-width: 0;
-  gap: var(--space-4);
   align-items: start;
-}
-
-.trajectory {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.trajectory__head {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
-}
-
-.summary {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.summary__text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trajectory__steps {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.panel {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: var(--space-6);
+  min-width: 0;
 }
 
 .label-panel {
   position: sticky;
   top: calc(var(--header-h) + var(--space-4));
+  display: grid;
+  gap: var(--space-5);
 }
 
+.trajectory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.trajectory__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.trajectory__head p { overflow-wrap: anywhere; }
+
+.final {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.final__text {
+  font-size: var(--text-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.verdict .badge { white-space: normal; }
+
+/* The track: a line through numbered waypoints. */
+.track {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: 13px;
+  width: 2px;
+  background: var(--track-baseline);
+  opacity: 0.5;
+}
+
+.waypoint {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-left: var(--space-10);
+}
+
+.waypoint__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 28px;
+}
+
+.waypoint__number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--track-baseline);
+  border-radius: 50%;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.waypoint--fault .waypoint__number { border-color: var(--fault); }
+.waypoint--error .waypoint__number { border-color: var(--bad); }
+
+.waypoint__title {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.waypoint .kind {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.waypoint__fault { font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+.waypoint__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.waypoint__part {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.waypoint__part dt { color: var(--text-muted); }
+
+.waypoint__part dd {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Controls */
 .progress,
 .transfer,
 .label-controls {
@@ -58,25 +142,37 @@
   gap: var(--space-2);
 }
 
-.progress__text {
-  font-weight: var(--weight-strong);
-}
+.progress__text { font-weight: var(--weight-strong); }
 
 .progress__nav,
-.transfer__buttons,
 .label-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.transfer__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.label-controls legend {
-  margin-bottom: var(--space-2);
+.label-controls legend { margin-bottom: var(--space-2); }
+
+.label-button {
+  min-height: 48px;
+  font-size: var(--text-md);
 }
 
-.label-button kbd {
-  font-weight: var(--weight-regular);
+.label-button[aria-pressed="true"],
+.label-button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--select);
+  background: var(--select-bg);
+  box-shadow: inset 0 -3px 0 var(--select);
+  color: var(--text);
 }
+
+.label-button kbd { font-weight: var(--weight-regular); }
 
 .field {
   display: grid;
@@ -85,16 +181,14 @@
   font-size: var(--text-sm);
 }
 
-.field__label {
-  font-weight: var(--weight-strong);
-}
+.field__label { font-weight: var(--weight-strong); }
 
 .field textarea {
   width: 100%;
   padding: var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--bg);
   resize: vertical;
 }
 
@@ -107,17 +201,19 @@
 .transfer__message--bad { color: var(--bad); }
 
 @media (max-width: 899px) {
-  .label-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .label-layout { grid-template-columns: minmax(0, 1fr); }
 
   /* The controls come first on narrow screens, so labelling never needs a long scroll. */
   .label-panel {
     position: static;
     order: -1;
+    gap: var(--space-4);
   }
+
+  .waypoint__part { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
+/* Used by the diff view's conclusion. */
 .conclusion__gate {
   margin-top: var(--space-2);
   color: var(--text);

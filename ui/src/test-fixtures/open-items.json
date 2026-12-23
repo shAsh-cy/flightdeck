@@ -1,0 +1,78 @@
+{
+  "items": [
+    {
+      "id": "E1",
+      "experiment": "E1",
+      "title": "Replay fidelity and masking",
+      "status": "complete",
+      "detail": "Every recorded trajectory was replayed and compared.",
+      "command": "make corpus",
+      "source": "results/replay-fidelity.json"
+    },
+    {
+      "id": "E2",
+      "experiment": "E2",
+      "title": "Gate teeth and cost",
+      "status": "partial",
+      "detail": "Tier 1 (simulated model) is done. Tier 2 (local model, with M09 and M10) was not run.",
+      "command": "make mutants-local",
+      "source": "results/mutants.json"
+    },
+    {
+      "id": "E3",
+      "experiment": "E3",
+      "title": "Sequential test validity",
+      "status": "complete",
+      "detail": "Simulated streams checked the error rates of the test.",
+      "command": "make stats-validate",
+      "source": "results/stats-validation.json"
+    },
+    {
+      "id": "E4a",
+      "experiment": "E4",
+      "title": "Reliability, local model",
+      "status": "not_run",
+      "detail": "No trials with the local model are in the run store.",
+      "command": "make exp-local",
+      "source": null
+    },
+    {
+      "id": "E4b",
+      "experiment": "E4",
+      "title": "Reliability, Groq free tier",
+      "status": "not_run",
+      "detail": "No trials on the Groq free tier are in the run store.",
+      "command": "make exp-groq MODEL=<groq model id>",
+      "source": null
+    },
+    {
+      "id": "E5",
+      "experiment": "E5",
+      "title": "Proxy overhead",
+      "status": "complete",
+      "detail": "Overhead on both channels was measured against a floor.",
+      "command": "make perf",
+      "source": "results/perf.json"
+    },
+    {
+      "id": "E6",
+      "experiment": "E6",
+      "title": "Head-to-head with another recorder",
+      "status": "complete",
+      "detail": "Replay latency and changed requests were compared.",
+      "command": "python scripts/head_to_head.py",
+      "source": "results/head-to-head.json"
+    },
+    {
+      "id": "E7",
+      "experiment": "E7",
+      "title": "Judge agreement",
+      "status": "not_run",
+      "detail": "Waits for the owner's labels from the labelling view.",
+      "command": "flightdeck judge-agreement labels.json",
+      "source": null
+    }
+  ],
+  "complete": 4,
+  "total": 7
+}

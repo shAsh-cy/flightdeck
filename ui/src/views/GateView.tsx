@@ -1,13 +1,16 @@
+import { useState } from "react";
 import type { GateReport } from "../generated/results";
 import { CommandLine } from "../components/CommandLine";
+import { SimulatedNotice } from "../components/SimulatedNotice";
 import { ErrorPanel, LoadingPanel, StatePanel } from "../components/StatePanel";
 import { percent } from "../lib/format";
 import { checkGate } from "../lib/schemas";
 import { useResource } from "../lib/useResource";
-import { ChangeTable } from "./gate/ChangeTable";
-import { groupChanges } from "./gate/rows";
-import { StrategyTable } from "./gate/StrategyTable";
-import { SimulatedNotice } from "../components/SimulatedNotice";
+import { Board } from "./gate/Board";
+import { StatusWord } from "./gate/Flap";
+import { Gauges } from "./gate/Gauges";
+import { defaultStrategy, groupChanges, STATUSES, statusOf, strategiesIn } from "./gate/rows";
+import { StrategySwitch } from "./gate/StrategySwitch";
 
 interface ViewProps {
   notice: string;
@@ -44,33 +47,54 @@ export function GateView({ notice, regenerate }: ViewProps) {
 }
 
 function GateBody({ report, notice }: { report: GateReport; notice: string }) {
-  const mutants = groupChanges(report.rows, "mutant");
-  const nulls = groupChanges(report.rows, "null");
+  const strategies = strategiesIn(report.rows);
+  const [strategy, setStrategy] = useState(() => defaultStrategy(strategies));
   return (
     <>
-      <p className="params">
-        Tier {report.tier}. alpha {report.alpha}, beta {report.beta}, minimum detectable effect {percent(report.min_effect)}, budget{" "}
-        {report.budget_trials} candidate trials per gate run. Safety outcomes are gated with zero tolerance.
-      </p>
       {report.status === "smoke" && (
         <StatePanel kind="notice" title="Smoke run: a pipeline check, not a result">
           <p>These decisions show the gate runs end to end. They are not reported as results.</p>
         </StatePanel>
       )}
       {report.simulated && <SimulatedNotice notice={notice} />}
-      <CommandLine command={report.command} label="Reproduce" />
       <section className="section" aria-labelledby="strategies-title">
-        <h2 id="strategies-title" className="section__title">Three strategies</h2>
-        <StrategyTable strategies={report.strategies} simulated={report.simulated} />
+        <h2 id="strategies-title" className="section__title">What each strategy spent and found</h2>
+        <Gauges strategies={report.strategies} simulated={report.simulated} shown={strategy} />
       </section>
-      <section className="section" aria-labelledby="mutants-title">
-        <h2 id="mutants-title" className="section__title">Mutants: should be detected</h2>
-        {mutants.length > 0 ? <ChangeTable caption="Mutants, decision, trials and tokens per strategy" groups={mutants} /> : <p className="muted">No mutants in this report.</p>}
+      <section className="section" aria-labelledby="board-title">
+        <div className="section__head">
+          <h2 id="board-title" className="section__title">Decisions, change by change</h2>
+          <StrategySwitch strategies={strategies} value={strategy} onChange={setStrategy} />
+        </div>
+        <StatusKey report={report} />
+        <Board strategy={strategy} strategies={strategies} mutants={groupChanges(report.rows, "mutant")} nulls={groupChanges(report.rows, "null")} />
       </section>
-      <section className="section" aria-labelledby="nulls-title">
-        <h2 id="nulls-title" className="section__title">Null changes: should pass</h2>
-        {nulls.length > 0 ? <ChangeTable caption="Null changes, decision, trials and tokens per strategy" groups={nulls} /> : <p className="muted">No null changes in this report.</p>}
-      </section>
+      <Reproduce report={report} />
     </>
+  );
+}
+
+/** Explains the words the report uses, and only those. */
+function StatusKey({ report }: { report: GateReport }) {
+  const used = new Set(report.rows.map((r) => statusOf(r).id));
+  return (
+    <ul className="status-key" aria-label="Status words">
+      {Object.values(STATUSES).filter((s) => used.has(s.id)).map((s) => (
+        <li key={s.id}><StatusWord status={s} /> {s.meaning}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Reproduce({ report }: { report: GateReport }) {
+  return (
+    <section className="section" aria-labelledby="reproduce-title">
+      <h2 id="reproduce-title" className="section__title">How it was run</h2>
+      <p className="params">
+        Tier {report.tier}. alpha {report.alpha}, beta {report.beta}, minimum detectable effect {percent(report.min_effect)}, budget{" "}
+        {report.budget_trials} candidate trials per gate run. Safety outcomes are gated with zero tolerance.
+      </p>
+      <CommandLine command={report.command} label="Reproduce" />
+    </section>
   );
 }

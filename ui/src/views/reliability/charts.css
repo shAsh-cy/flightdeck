@@ -1,8 +1,56 @@
-/* Charts */
+/* Reliability view: the flight envelope, the fault matrix, and pieces other views share
+   (instrument bezel, legend, simulated-model plate). */
+
+.instrument {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.section__lede {
+  max-width: 88ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Envelope */
+.envelope {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  gap: var(--space-4);
+}
+
+.envelope__data {
+  grid-column: 1 / -1;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: var(--space-3);
+}
+
+.figure__caption {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.figure__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.chart-box {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .chart {
   display: block;
-  max-width: 100%;
-  height: auto;
   font-family: var(--font-sans);
 }
 
@@ -13,12 +61,10 @@
 
 .chart .axis__title {
   fill: var(--text);
-  font-size: 12px;
-  font-weight: var(--weight-strong);
 }
 
 .grid {
-  stroke: var(--border);
+  stroke: var(--grid-line);
   stroke-width: 1;
 }
 
@@ -33,13 +79,16 @@
 
 .series__band {
   fill: var(--series);
-  opacity: var(--band-opacity);
+  fill-opacity: var(--band-opacity);
+  stroke: var(--series);
+  stroke-dasharray: 2 4;
+  stroke-opacity: 0.7;
 }
 
 .series__line {
   fill: none;
   stroke: var(--series);
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linejoin: round;
 }
 
@@ -49,10 +98,13 @@
   stroke-width: 1.5;
 }
 
-.end-labels text {
+.chart .end-labels text {
   fill: var(--text);
-  font-size: 12px;
   font-weight: var(--weight-strong);
+}
+
+.chart .end-labels__value {
+  font-family: var(--font-mono);
 }
 
 .legend {
@@ -69,19 +121,17 @@
 }
 
 .legend__swatch {
+  flex: none;
   width: 28px;
   height: 12px;
 }
 
-.legend__swatch--block {
-  width: 16px;
-}
-
 .legend__band {
   fill: var(--text-muted);
-  opacity: 0.25;
+  opacity: 0.35;
 }
 
+/* Fault matrix */
 .heat--0 { --heat: var(--heat-0); --heat-ink: var(--heat-ink-0); }
 .heat--1 { --heat: var(--heat-1); --heat-ink: var(--heat-ink-1); }
 .heat--2 { --heat: var(--heat-2); --heat-ink: var(--heat-ink-2); }
@@ -89,69 +139,82 @@
 .heat--4 { --heat: var(--heat-4); --heat-ink: var(--heat-ink-4); }
 .heat--5 { --heat: var(--heat-5); --heat-ink: var(--heat-ink-5); }
 
-.heat rect {
-  fill: var(--heat);
+.heat-legend__swatch {
+  width: 20px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--heat);
 }
 
-.chart .heat text {
-  fill: var(--heat-ink);
-  font-size: 13px;
-}
-
-.heat__value {
-  font-weight: var(--weight-strong);
-}
-
-.chart .heat__head {
-  fill: var(--text);
-  font-size: 12px;
-  font-weight: var(--weight-strong);
-}
-
-.chart .heat__sub {
-  fill: var(--text-muted);
-  font-weight: var(--weight-regular);
-}
-
-.chart .heat__row {
-  fill: var(--text);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.scroll-x {
-  position: relative;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.band-chart {
-  width: 100%;
-  max-width: 760px;
-}
-
-/* Narrow screens: the chart scales to the column, so its text is set larger in chart
-   units to stay about 10 px on screen, and nothing needs a sideways scroll. */
-@media (max-width: 600px) {
-  .band-chart text,
-  .band-chart .axis__title {
-    font-size: 18px;
-  }
-}
-
-.figure {
+.matrix,
+.matrix__model,
+.matrix__channel {
   display: grid;
   gap: var(--space-3);
 }
 
-.figure__caption {
+.matrix { gap: var(--space-6); }
+
+.matrix__title { font-size: var(--text-md); }
+
+.matrix__grid {
   display: grid;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.figure__title {
+.heat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.heat--idle { border: 1px dashed var(--border-strong); }
+
+.heat__name {
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+/* Only the reading is lit; the rest of the panel stays dark. */
+.heat__value {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--heat);
+  color: var(--heat-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
   font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+.heat__value--idle {
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+.heat__line {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.heat__interval {
+  width: 100%;
+  height: 8px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.heat__interval line {
+  stroke: currentColor;
+  stroke-width: 1;
 }
 
 .details summary {
@@ -165,11 +228,32 @@
   margin-bottom: var(--space-2);
 }
 
+.grid-2 .state__body { align-content: start; }
+
+/* The plate every simulated result carries. */
 .simulated {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-self: start;
   gap: var(--space-2);
-  color: var(--text-muted);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
   font-size: var(--text-sm);
+}
+
+@media (max-width: 1099px) {
+  .envelope { grid-template-columns: minmax(0, 1fr); }
+
+  .matrix__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .instrument { padding: var(--space-3); }
+
+  .matrix__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* A caption inside a stacked table would otherwise shrink to one word per line. */
+  .data-table > caption { display: block; }
 }

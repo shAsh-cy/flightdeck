@@ -1,5 +1,6 @@
-import type { MutantKind, MutantRow, Strategy } from "../../generated/results";
-import type { Tone } from "../../lib/format";
+import type { MissDecision, MutantKind, MutantRow, Strategy } from "../../generated/results";
+import type { IconName } from "../../components/Icon";
+import { STRATEGY_ORDER } from "../../lib/format";
 
 /** One change (mutant or null) with its row per strategy. */
 export interface ChangeGroup {
@@ -20,39 +21,85 @@ export function groupChanges(rows: readonly MutantRow[], kind: MutantKind): Chan
   return [...groups.values()];
 }
 
+/** The strategies this report has rows for, in display order. */
+export function strategiesIn(rows: readonly MutantRow[]): Strategy[] {
+  return STRATEGY_ORDER.filter((s) => rows.some((r) => r.strategy === s));
+}
+
+const PREFERRED: Strategy = "sequential-impact";
+
+export function defaultStrategy(strategies: readonly Strategy[]): Strategy {
+  return strategies.includes(PREFERRED) ? PREFERRED : (strategies[0] ?? PREFERRED);
+}
+
 export function scenarioOf(group: ChangeGroup): string | null {
   return Object.values(group.byStrategy).find((r) => r.scenario != null)?.scenario ?? null;
 }
 
-/** Why a change has no diff to open. */
-export function noScenarioText(group: ChangeGroup): string {
-  const rows = Object.values(group.byStrategy);
-  if (!rows.some((r) => r.decision === "regression")) return "No diff: no strategy flagged it";
-  return "No diff: no recorded pair of trajectories to show (docs/STATUS.md, known issues)";
-}
-
-/** What a decision means for this kind of change, in words, with a tone. */
-export function decisionText(row: MutantRow): { tone: Tone; text: string } {
-  if (row.decision === "inconclusive") return { tone: "warn", text: "Inconclusive" };
-  if (row.decision === "error") return { tone: "warn", text: "Error" };
-  if (row.kind === "mutant") {
-    if (row.decision === "regression") return { tone: "good", text: "Regression, detected" };
-    // A miss with a written decision is known and explained; one without is not.
-    return row.miss_decision === "pending" || row.miss_decision === "none" ? { tone: "bad", text: "Pass, missed" } : { tone: "warn", text: "Pass, missed" };
+/**
+ * Why a change has no diff to open. The report makes a diff for each curated example,
+ * caught or not, and for each other mutant some strategy detected, when a pair of
+ * recordings behind that decision is found (report/scenarios.py, report/cli_entry.py).
+ */
+export function noDiffReason(group: ChangeGroup): string {
+  if (group.kind === "null") return "No diff: diffs are made for mutants only.";
+  if (Object.values(group.byStrategy).some((r) => r.detected)) {
+    return `No diff: ${group.id} was detected, but no pair of trajectories behind that decision could be matched to its two recordings (docs/STATUS.md, known issues).`;
   }
-  return row.decision === "pass" ? { tone: "good", text: "Pass" } : { tone: "bad", text: "Regression, false alarm" };
+  return `No diff: one is made from the trajectories behind a detection, or for a curated example. No strategy detected ${group.id} and it has no curated example.`;
 }
 
-const MISS: Record<MutantRow["miss_decision"], string> = {
+export type StatusId = "caught" | "missed" | "null-ok" | "false-alarm" | "hold" | "error";
+
+export interface BoardStatus {
+  id: StatusId;
+  word: string;
+  icon: IconName;
+  meaning: string;
+}
+
+export const STATUSES: Record<StatusId, BoardStatus> = {
+  caught: { id: "caught", word: "CAUGHT", icon: "check", meaning: "a mutant the gate flagged as a regression" },
+  missed: { id: "missed", word: "MISSED", icon: "alert", meaning: "a mutant the gate passed" },
+  "null-ok": { id: "null-ok", word: "NULL OK", icon: "circle", meaning: "a harmless change the gate passed" },
+  "false-alarm": { id: "false-alarm", word: "FALSE ALARM", icon: "cross", meaning: "a harmless change the gate flagged" },
+  hold: { id: "hold", word: "HOLD", icon: "clock", meaning: "inconclusive within the trial budget" },
+  error: { id: "error", word: "ERROR", icon: "diamond", meaning: "the gate run failed" },
+};
+
+/** The board's word for a decision on this kind of change. */
+export function statusOf(row: MutantRow): BoardStatus {
+  if (row.decision === "inconclusive") return STATUSES.hold;
+  if (row.decision === "error") return STATUSES.error;
+  const flagged = row.decision === "regression";
+  if (row.kind === "mutant") return flagged ? STATUSES.caught : STATUSES.missed;
+  return flagged ? STATUSES["false-alarm"] : STATUSES["null-ok"];
+}
+
+const MISS: Record<MissDecision, string> = {
   none: "",
   "fix-harness": "Miss decision: fix the harness.",
   "add-coverage": "Miss decision: add recorded coverage.",
-  accept: "Miss decision: accepted, below the gate's resolution (docs/MUTANTS.md).",
+  accept: "Miss decision: accepted, below the gate's resolution.",
   pending: "Miss decision pending.",
 };
 
-/** The written decision for a change some strategy missed; empty when none missed it. */
-export function missText(group: ChangeGroup): string {
-  const missed = Object.values(group.byStrategy).find((r) => r.miss_decision !== "none");
-  return missed === undefined ? "" : MISS[missed.miss_decision];
+/** The written decision for a miss under this strategy; empty when it was not a miss. */
+export function missText(row: MutantRow): string {
+  return MISS[row.miss_decision];
+}
+
+/** What a zero in the trials or tokens column means; empty when neither is zero. */
+export function zeroText(row: MutantRow): string {
+  if (row.decision === "error") return "";
+  if (row.trials === 0) {
+    const tasks = row.tasks_replayed_clean > 0 ? `all ${String(row.tasks_replayed_clean)} tasks` : "every task";
+    return `0 trials: ${tasks} replayed without divergence, so nothing had to run live.`;
+  }
+  return row.tokens === 0 ? "0 tokens: every model response was served from the recording." : "";
+}
+
+/** Only impact selection passes tasks on replay alone, so only it audits for masked changes. */
+export function auditsMasking(strategy: Strategy): boolean {
+  return strategy === "sequential-impact";
 }

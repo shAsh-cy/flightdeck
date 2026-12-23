@@ -22,3 +22,4 @@ comes from `site/data/`, written by `make report` and copied by
 | `reliability.json` | measured simulated series, a not-run series, a smoke run, a heatmap |
 | `gate.json` | mutants and null changes under three strategies |
 | `labels.json` | three trajectories to label, no labels |
+| `open-items.json` | the experiment checklist: complete, partly run and not run, one experiment in two parts |
