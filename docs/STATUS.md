@@ -8,12 +8,12 @@ Phase: 3 (hardening), done apart from the experiments that need the owner (see "
 
 Commit ids and links in this section are from this repository.
 
-- **Time.** 12:25 to 17:55 UTC. The last two hours were almost only waiting for a macOS machine.
-- **History.** 305 commits were condensed to 50, dated 2026-12-19 to 2026-12-23 with the dates on which the work was done. 8 more followed. Every author and committer address is the GitHub noreply address, and the secret scan passes on every commit.
-- **Push and CI.** Pushed to https://github.com/shAsh-cy/flightdeck. The first run (https://github.com/shAsh-cy/flightdeck/actions/runs/51367932723, 9dac357) passed on Ubuntu, on Windows and in the full checks, and failed 9 tests on macOS: no tool server could start behind the proxy there. Fixed in e226f91. In the run of the fix (https://github.com/shAsh-cy/flightdeck/actions/runs/51369074528) the other three jobs passed. The macOS job ran once after the fix (https://github.com/shAsh-cy/flightdeck/actions/runs/51373385434, 520244c): tool servers start, 2185 tests passed and 1 failed, because it did not expect a variable that macOS sets in every new process. That test was corrected in 8a52028. The run of 8a52028 (https://github.com/shAsh-cy/flightdeck/actions/runs/51379657787) passed in the other three jobs, but GitHub had no machine for the macOS job in six attempts of 15 minutes each. **So the macOS job has not passed yet**, and the replay and the gate, which it runs after the tests, have never run on macOS. To try again: `gh run rerun 51379657787 --failed`.
+- **Time.** 12:25 to 18:05 UTC. The last two hours were almost only waiting for a macOS machine.
+- **History.** 305 commits were condensed to 50, dated 2026-12-19 to 2026-12-23 with the dates on which the work was done. 9 more followed. Every author and committer address is the GitHub noreply address, and the secret scan passes on every commit.
+- **Push and CI.** Pushed to https://github.com/shAsh-cy/flightdeck. The first run (https://github.com/shAsh-cy/flightdeck/actions/runs/51367932723, 9dac357) passed on Ubuntu, on Windows and in the full checks, and failed 9 tests on macOS: no tool server could start behind the proxy there. Fixed in e226f91. In the run of the fix (https://github.com/shAsh-cy/flightdeck/actions/runs/51369074528) the other three jobs passed. The macOS job ran once after the fix (https://github.com/shAsh-cy/flightdeck/actions/runs/51373385434, 520244c): tool servers start, 2185 tests passed and 1 failed, because it did not expect a variable that macOS sets in every new process. That test was corrected in 8a52028. For 90 minutes after that GitHub had no machine for the macOS job. The run of 37ed79a (https://github.com/shAsh-cy/flightdeck/actions/runs/51399356616) passed in all four jobs. On macOS: 2186 tests, 744 of 744 trajectories replayed, and the gate passed an unchanged agent.
 - **Site.** https://shash-cy.github.io/flightdeck/ is live. Checked in a browser at 1366 by 768 and 390 by 844: every view loads without an error or a request to another host, a wrong address gets the 404 page with status 404, and every link preview tag resolves.
 - **Full gate.** `make full` passed in a fresh clone before the history was condensed (see "Phase" above). After it, `make check` passed at 9dac357 and at d6f7937. One earlier attempt failed on a UI test that depended on timing (docs/WRONG.md, item 30).
-- **C1.** 744 of 744 trajectories replayed, 0 model tokens, simulated model. The same on the Ubuntu and Windows machines of CI.
+- **C1.** 744 of 744 trajectories replayed, 0 model tokens, simulated model. The same on the Ubuntu, macOS and Windows machines of CI.
 - **C2.** Tier 1, simulated model: 11, 10 and 10 of 15 mutants detected (fixed-n, sequential, sequential with impact selection) in 5051, 885 and 378 candidate trials. 0 of 5 null changes flagged.
 - **C3.** Not run on a real model. E4a coverage: none.
 - **Overhead, before and after.** Tool channel p50 18.14 ms, now 1.08 ms; p99 59.48 ms, now 1.69 ms. Model channel p50 3.36 ms, now 1.59 ms; p99 17.76 ms, now 4.11 ms. Both p50 targets of 1 ms are missed and both p99 targets are met. The stages are under "Missed targets" and in docs/PERF.md.
@@ -92,7 +92,6 @@ Frame rates of the site (`results/ui-fps.json`, `make ui-fps`, load 1.8 to 2.4):
 
 ## Unexercised
 
-- macOS: the unit tests ran in CI with one failure, which was corrected since; the replay and the gate have not run there (see the closeout report).
 - `.github/actions/flightdeck-gate/action.yml` in a pull request of another repository (docs/PUBLISHING.md).
 - Hosted providers (`make exp-groq`): tested against a local fake of the OpenAI-compatible API only; no hosted key is used during the build.
 - Streaming against llama-server, Groq and OpenRouter, and `flightdeck judge` with a hosted provider: tested against a local fake of the OpenAI-compatible API only.
