@@ -15,7 +15,7 @@ from flightdeck.contracts.config import GateConfig
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import TrialKey, TrialRecord
 from flightdeck.contracts.results import Decision, GateReport, GateResult, Strategy
-from flightdeck.gate.cli_entry import EXIT_FOR, run_gate, run_mutants
+from flightdeck.gate.cli_entry import EXIT_FOR, Comparison, run_gate, run_mutants
 from flightdeck.gate.content_key import SuiteInputs, Tree
 from flightdeck.gate.mutant_runner import TrialRequest, WorkerRequest
 from flightdeck.gate.mutants import Change
@@ -30,9 +30,11 @@ class Deps:
     lines: list[str] = field(default_factory=list)
     modes: list[Mode] = field(default_factory=list)
 
-    def executor(self, mode: Mode) -> FakeExecutor:
+    def comparison(self, mode: Mode, baseline: str, candidate: str) -> Comparison:
         self.modes.append(mode)
-        return self.executor_
+        return Comparison(
+            executor=self.executor_, baseline=baseline, candidate=candidate, source="baseline: fake"
+        )
 
     def task_ids(self) -> Sequence[str]:
         return [f"t{i}" for i in range(24)]
@@ -88,7 +90,24 @@ def test_json_prints_the_gate_result() -> None:
         True,
     )
     assert result.trials == 24 * 2 * 8
+    assert result.reason.endswith("; baseline: fake")
     assert deps.modes == [Mode.REPLAY]
+
+
+@pytest.mark.parametrize(
+    ("args", "code", "kind"),
+    [
+        ([*BASE_ARGS, "--mode", "explore", "--json"], ExitCode.ERROR, "ForbiddenModeError"),
+        ([*BASE_ARGS, "--strategy", "nope", "--json"], ExitCode.USAGE, "UsageError"),
+    ],
+)
+def test_json_errors_are_json_documents(args: list[str], code: ExitCode, kind: str) -> None:
+    deps = Deps(FakeExecutor(live=by_agent(ok, ok)))
+    assert run_gate(args, deps) == code
+    [line] = deps.lines
+    document = msgspec.json.decode(line, type=dict[str, str])
+    assert document["error"] == kind
+    assert document["message"]
 
 
 def test_explore_mode_is_refused_with_exit_code_three() -> None:

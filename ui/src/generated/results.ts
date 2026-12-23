@@ -406,6 +406,7 @@ export interface ReliabilityReport {
  */
 export interface HeatCell {
   fault_class: string;
+  fired_trials?: number;
   model: string;
   n_trials: number;
   retention: Interval | null;

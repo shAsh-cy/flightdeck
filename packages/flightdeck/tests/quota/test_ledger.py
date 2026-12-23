@@ -14,7 +14,7 @@ import pytest
 from flightdeck.contracts.config import Limits
 from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
 from flightdeck.contracts.ports import Reservation
-from flightdeck.quota import ReservationError, SqliteQuotaLedger
+from flightdeck.quota import MinuteLimitError, OversizedRequestError, ReservationError, SqliteQuotaLedger
 
 START = datetime(2026, 12, 19, 10, 30, 15, tzinfo=UTC)
 KEY = ("groq", "m1")
@@ -83,6 +83,30 @@ def test_each_limit_refuses_the_request_that_would_exceed_it(
         led.reserve(*KEY, second)
     # The refused request charged nothing.
     assert windows(tmp_path / "store.sqlite")[("day", "2026-12-19T00:00:00Z")] == (1, first)
+
+
+def test_only_a_minute_limit_says_when_to_try_again(tmp_path: Path) -> None:
+    clock = FakeClock()  # 15 s into the minute
+    led = ledger(tmp_path, Limits(requests_per_minute=1, requests_per_day=2), clock)
+    led.reserve(*KEY, 1)
+    with pytest.raises(MinuteLimitError) as minute:
+        led.reserve(*KEY, 1)
+    assert minute.value.retry_after_s == 45.0
+    clock.advance(seconds=minute.value.retry_after_s)
+    led.reserve(*KEY, 1)
+    # Both limits are used up now: the day is what counts, so there is nothing to wait for.
+    with pytest.raises(QuotaExhaustedError, match="requests per day") as day:
+        led.reserve(*KEY, 1)
+    assert not isinstance(day.value, MinuteLimitError)
+
+
+@pytest.mark.parametrize(
+    ("limits", "per"),
+    [(Limits(tokens_per_minute=100), "minute"), (Limits(tokens_per_day=100), "day")],
+)
+def test_a_request_no_window_can_hold_is_not_a_quota_stop(tmp_path: Path, limits: Limits, per: str) -> None:
+    with pytest.raises(OversizedRequestError, match=f"101 tokens is over the limit of 100 tokens per {per}"):
+        ledger(tmp_path, limits).reserve(*KEY, 101)
 
 
 def test_a_request_exactly_at_the_limit_is_allowed(tmp_path: Path) -> None:

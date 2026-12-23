@@ -35,12 +35,11 @@ from flightdeck.report.evidence import (
     build_evidence,
 )
 from flightdeck.report.labels import label_set
+from flightdeck.report.open_items import STATS_COMMAND, STATS_FILE, build_open_items
 from flightdeck.report.scenarios import CURATED
 
 SCHEMA_VERSION: Final[int] = 1
 REPORT_COMMAND: Final[str] = "flightdeck report"
-STATS_FILE: Final[str] = "stats-validation.json"
-STATS_COMMAND: Final[str] = "make stats-validate"
 NOT_RUN_VERDICT: Final[str] = "not run"
 SCENARIO_DIR: Final[str] = "scenarios"
 
@@ -154,6 +153,7 @@ def write_site_data(out_dir: Path, inputs: SiteInputs) -> tuple[Path, ...]:
         "labels.json": label_set(inputs.label_corpus),
         "stats.json": stats_report(inputs),
         "perf.json": perf_report(inputs),
+        "open-items.json": build_open_items(inputs.results),
     }
     written = []
     for name, value in files.items():

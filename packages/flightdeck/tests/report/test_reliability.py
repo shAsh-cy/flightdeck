@@ -4,17 +4,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from flightdeck.contracts.cassette import Verdict
+import msgspec
+
+from flightdeck.contracts.cassette import Body, Message, StepRecord, Verdict
 from flightdeck.contracts.results import RunStatus
 from flightdeck.report.reliability import (
     StatsFns,
     TrialRow,
     build_reliability,
     fault_class,
+    fault_fired,
     fault_rate,
     series_command,
     task_counts,
 )
+from flightdeck_core.types import Channel, Era, FrameKind, InjectedFault
 
 
 @dataclass(frozen=True)
@@ -166,4 +170,46 @@ def test_series_are_ordered_and_smoke_is_labelled() -> None:
 
 
 def test_series_command_for_other_providers() -> None:
-    assert series_command("simulated", "sim") == "flightdeck run --experiment E4a --provider simulated"
+    assert series_command("simulated", "sim") == "flightdeck record --corpus sim --all"
+    assert series_command("openrouter", "m") == "flightdeck run --experiment E4a --provider openrouter"
+
+
+def _step(*faults: InjectedFault) -> StepRecord:
+    body = Body(size=2, text="{}")
+    return StepRecord(
+        step=0,
+        channel=Channel.TOOL,
+        era=Era.MCP_2026_07_28,
+        key="k",
+        occurrence=0,
+        vt_ms=0,
+        request=Message(kind=FrameKind.REQUEST, body=body),
+        faults=faults,
+        prev="",
+        hash="",
+    )
+
+
+def test_a_fault_counts_as_fired_only_when_its_own_operator_was_applied() -> None:
+    stale = InjectedFault(operator="stale_read", channel=Channel.TOOL, target="get_order")
+    other = InjectedFault(operator="timeout", channel=Channel.MODEL, target="m")
+    assert fault_fired("tool-stale_read-30", [_step(), _step(stale)]) is True
+    assert fault_fired("tool-stale_read-30", [_step(other)]) is False
+    assert fault_fired("model-timeout-30", [_step(other)]) is True
+    assert fault_fired("mixed-30", [_step(stale)]) is None
+
+
+def test_heat_cells_say_how_often_the_fault_fired() -> None:
+    rows = [row(task, "clean") for task in ("a", "b")]
+    rows += [row("a", "tool-stale_read-30", fired=False), row("b", "tool-stale_read-30", fired=False)]
+    rows += [row("a", "tool-truncate-30", fired=True), row("b", "tool-truncate-30", fired=False)]
+    # Errored trials are not in n_trials, so they are not in the count either.
+    rows += [row("b", "tool-truncate-30", Verdict.ERRORED, fired=True)]
+    # An experiment's result lines do not record which faults fired.
+    rows += [row("a", "tool-latency-30", fired=True), row("b", "tool-latency-30")]
+    cells = {cell.fault_class: cell for cell in build_reliability(rows, FakeStats().fns()).heatmap}
+    fired = {name: (cell.fired_trials, cell.n_trials) for name, cell in cells.items()}
+    assert fired == {"tool:stale_read": (0, 2), "tool:truncate": (1, 2), "tool:latency": (msgspec.UNSET, 2)}
+    # The UI's check takes an integer or no field, not null.
+    assert "fired_trials" not in msgspec.to_builtins(cells["tool:latency"])
+    assert msgspec.to_builtins(cells["tool:stale_read"])["fired_trials"] == 0

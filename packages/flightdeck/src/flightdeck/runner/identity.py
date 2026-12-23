@@ -10,6 +10,7 @@ from pathlib import Path
 from flightdeck.canonical.hashing import hash_value
 from flightdeck.contracts.config import ProviderConfig
 from flightdeck.contracts.errors import ConfigError
+from flightdeck.providers.sampling import sampling_temperature
 
 
 def source_files(root: Path) -> list[Path]:
@@ -57,12 +58,16 @@ def provider_identity(name: str, config: ProviderConfig) -> str:
     Limits, timeouts and keys change when and whether a response arrives, not what it
     says, and are left out.
     """
-    settings = {
+    settings: dict[str, object] = {
         "kind": config.kind,
         "model": config.model,
         "competence": config.competence if config.kind == "simulated" else None,
         "extra_body": config.extra_body,
     }
+    if config.kind != "simulated":
+        # Trials used to be sent with one seed and temperature 0; recordings from then
+        # are repeats of one another and must not pass for samples (docs/ADR/0021).
+        settings["sampling"] = {"temperature": sampling_temperature(config), "seed": "per trial"}
     return f"{name}@{hash_value(settings)[:12]}"
 
 

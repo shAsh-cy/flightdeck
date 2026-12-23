@@ -10,8 +10,9 @@ sandbox (docs/THREAT_MODEL.md, residual risks).
 from __future__ import annotations
 
 import asyncio
+import importlib.util
+import logging
 import os
-import resource
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,8 +38,13 @@ MAX_MESSAGE_BYTES: Final = 64 * 1024 * 1024
 """Longest stdio line read from either side; asyncio's default of 64 KiB is too
 small for tool results."""
 
+HAS_RESOURCE_LIMITS: Final = importlib.util.find_spec("resource") is not None
+"""False on Windows, which has no setrlimit."""
+
 type _GetLimit = Callable[[int], tuple[int, int]]
 type _SetLimit = Callable[[int, tuple[int, int]], None]
+
+logger = logging.getLogger(__name__)
 
 
 def child_environment(
@@ -63,11 +69,22 @@ class ResourceLimits:
     open_files: int = 256
     cpu_seconds: int = 600
 
-    def apply(
-        self, getrlimit: _GetLimit = resource.getrlimit, setrlimit: _SetLimit = resource.setrlimit
-    ) -> None:
+    def applier(self) -> Callable[[], None] | None:
+        """What the child runs before the server starts, or None where the system has no
+        resource limits, which is logged: a runaway server is then not bounded."""
+        if not HAS_RESOURCE_LIMITS:
+            logger.warning("resource limits are not available on this system; the tool server runs without")
+            return None
+        # Imported before the fork: the child must not import anything.
+        import resource  # noqa: PLC0415 - Unix only
+
+        return lambda: self.apply(resource.getrlimit, resource.setrlimit)
+
+    def apply(self, getrlimit: _GetLimit, setrlimit: _SetLimit) -> None:
         """Lower each limit to the configured value. Never raises one: an unprivileged
         process cannot exceed its current hard limit, so that is kept when lower."""
+        import resource  # noqa: PLC0415 - Unix only
+
         for which, value in (
             (resource.RLIMIT_AS, self.address_space_bytes),
             (resource.RLIMIT_NOFILE, self.open_files),
@@ -94,7 +111,7 @@ async def spawn_tool_server(
             limit=MAX_MESSAGE_BYTES,
             # Limits must be in place before the server's first instruction; prlimit
             # after the spawn would race with it. apply only calls get/setrlimit.
-            preexec_fn=limits.apply,
+            preexec_fn=limits.applier(),
         )
     except OSError as exc:
         raise ToolServerError(f"cannot start tool server {command[0]!r}: {exc.strerror}") from exc

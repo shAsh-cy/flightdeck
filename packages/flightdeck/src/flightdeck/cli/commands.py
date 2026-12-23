@@ -94,6 +94,10 @@ def _line(text: str) -> None:
     sys.stdout.write(text + "\n")
 
 
+def _escaped_line(text: str) -> None:
+    _line(escape_control(text))
+
+
 def note(args: argparse.Namespace, text: str) -> None:
     """Progress for people: stderr with --json so stdout stays one JSON document."""
     stream = sys.stderr if getattr(args, "json", False) else sys.stdout
@@ -105,13 +109,14 @@ def run_boundary(handler: Callable[[argparse.Namespace], ExitCode], args: argpar
     try:
         return handler(args)
     except NotImplementedYetError as exc:
-        emit(args, {"error": "not_implemented", "message": str(exc)}, f"error: {exc}")
+        emit(args, {"error": "not_implemented", "message": str(exc)}, f"error: {escape_control(str(exc))}")
         return ExitCode.ERROR
     except QuotaExhaustedError as exc:
-        emit(args, {"error": "quota_exhausted", "message": str(exc)}, f"stopped: {exc}; rerun with --resume")
+        stopped = f"stopped: {escape_control(str(exc))}; rerun with --resume"
+        emit(args, {"error": "quota_exhausted", "message": str(exc)}, stopped)
         return ExitCode.RESUMABLE
     except FlightdeckError as exc:
-        emit(args, {"error": type(exc).__name__, "message": str(exc)}, f"error: {exc}")
+        emit(args, {"error": type(exc).__name__, "message": str(exc)}, f"error: {escape_control(str(exc))}")
         return ExitCode.ERROR
     except KeyboardInterrupt:
         emit(args, {"error": "interrupted"}, "interrupted; rerun with --resume where supported")
@@ -136,7 +141,7 @@ def _request(args: argparse.Namespace, **overrides: object) -> compose.Request:
         "provider": str(args.provider),
         "model": args.model,
         "workers": int(args.workers),
-        "corpus": getattr(args, "corpus", "sim"),
+        "corpus": getattr(args, "corpus", None) or compose.BASELINE_CORPUS,
     }
     fields.update(overrides)
     return msgspec.convert(fields, compose.Request, from_attributes=True)
@@ -253,16 +258,19 @@ def _run(args: argparse.Namespace, asm: compose.Assembly) -> ExitCode:
         path=results_path(asm.paths.results, defn.id, asm.factory.model), run=run_row, experiment=defn.id
     )
     summary = asyncio.run(run_experiment(asm.store, asm.harness, asm.factory, defn, run_row, out))
+    errored = asm.store.errored_count(run_row.run_id)
     payload: dict[str, object] = {
         "run_id": run_row.run_id,
         "experiment": defn.id,
         "trials": summary.total,
         "resumed_from": summary.skipped,
-        "errored": asm.store.errored_count(run_row.run_id),
+        "errored": errored,
         "results": str(out.path),
         "estimate": msgspec.to_builtins(estimate),
     }
-    emit(args, payload, f"{defn.id}: {summary.total} trials in {run_row.run_id}, results in {out.path}")
+    text = f"{defn.id}: {summary.total} trials in {run_row.run_id}, results in {out.path}"
+    retry = f"; {errored} errored, rerun with --resume to run them again" if errored else ""
+    emit(args, payload, text + retry)
     return ExitCode.OK
 
 
@@ -290,7 +298,13 @@ def gate(args: argparse.Namespace) -> ExitCode:
     if args.baseline is None or args.candidate is None:
         raise ConfigError("gate needs --baseline and --candidate, or --mutants")
     entry = cast(GateEntryPoint, compose.component("run_gate"))
-    deps = compose.GateDeps(compose.assemble(_request(args)), output=_line)
+    corpus = args.corpus
+    if corpus is None:
+        config = compose.load_config(_config_path(args))
+        corpus, _ = compose.baseline_corpus(config, str(args.provider), args.model)
+    # JSON is escaped by its encoder; a text line may quote a recorded or configured value.
+    output = _line if args.json else _escaped_line
+    deps = compose.GateDeps(compose.assemble(_request(args, corpus=str(corpus))), output=output)
     with deps.store:
         return ExitCode(entry(gate_argv(args), deps))
 
@@ -309,7 +323,7 @@ def mutants(args: argparse.Namespace) -> ExitCode:
     progress and the estimate on stderr under --json and a summary as the document."""
     config_path = _config_path(args)
     config = compose.load_config(config_path)
-    compose.ensure_baseline(config, config_path)
+    compose.ensure_baseline(config, config_path, str(args.provider))
     paths = compose.Paths.of(config, config_path)
     seconds = seconds_per_trial(args, paths)
     committed = mutants_out(int(args.tier))
@@ -596,7 +610,7 @@ def diff(args: argparse.Namespace) -> ExitCode:
 
 def fork(args: argparse.Namespace) -> ExitCode:
     raise NotImplementedYetError(
-        f"fork is planned (P2) and not implemented; {escape_control(str(args.trajectory))} was not changed"
+        f"fork is planned (P2) and not implemented; {args.trajectory} was not changed"
     )
 
 

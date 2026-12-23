@@ -14,15 +14,20 @@ import msgspec
 
 from flightdeck.canonical.json import canonical
 from flightdeck.contracts.cassette import Mode
-from flightdeck.contracts.config import ProviderConfig
+from flightdeck.contracts.config import Limits, ProviderConfig
 from flightdeck.runner.batch import Batch, BatchSummary, stored_trial
 from flightdeck.runner.harness import Harness
 from flightdeck.runner.plan import ExperimentDef, SpecFactory
 from flightdeck.runner.spec import TrialResult
-from flightdeck.runner.store import NewRun, RunKind, RunRow, SqliteRunStore, StoredTrial
+from flightdeck.runner.store import NewRun, RunKind, RunRow, RunState, SqliteRunStore, StoredTrial
 
 CALLS_PER_TRIAL: Final = 5
-"""Model calls in a typical trial; used only to turn request limits into a duration."""
+"""Model calls in a typical trial; used only to turn request limits into a duration. The
+384 gate trajectories in cassettes/sim make 4.8 on average."""
+TOKENS_PER_TRIAL: Final = 4000
+"""Prompt and completion tokens of a typical trial, for the token limits: the mean over
+the same trajectories is 3982, as the simulated model counts them (a quarter of the
+characters). A real model's tokeniser differs, so the estimate is a rough one."""
 DEFAULT_SECONDS_PER_TRIAL: Final[Mapping[str, float]] = {"simulated": 0.05, "openai": 90.0}
 """Without calibration. ADR 0008 measured about 17 s per local model request, and a
 trial makes about CALLS_PER_TRIAL of them."""
@@ -39,17 +44,25 @@ def estimate_duration(
     trials: int, provider: str, config: ProviderConfig, calibration: Mapping[str, float] | None
 ) -> Estimate:
     """Seconds for ``trials`` trials: per-trial time divided by concurrency, and never less
-    than the provider's request limits allow."""
+    than the provider's request and token limits allow."""
     calibrated = None if calibration is None else calibration.get(provider)
     per_trial = calibrated if calibrated is not None else DEFAULT_SECONDS_PER_TRIAL[config.kind]
     seconds = trials * per_trial / config.concurrency
-    requests = trials * CALLS_PER_TRIAL
-    if config.limits.requests_per_minute is not None:
-        seconds = max(seconds, requests / config.limits.requests_per_minute * 60)
-    if config.limits.requests_per_day is not None:
-        seconds = max(seconds, requests / config.limits.requests_per_day * 86400)
+    seconds = max(seconds, _limited_seconds(trials, config.limits))
     source = "calibration" if calibrated is not None else "config defaults"
     return Estimate(trials=trials, seconds=seconds, source=source)
+
+
+def _limited_seconds(trials: int, limits: Limits) -> float:
+    """The least time the slowest of ``limits`` allows; 0 without limits."""
+    requests, tokens = trials * CALLS_PER_TRIAL, trials * TOKENS_PER_TRIAL
+    bounds = (
+        (requests, limits.requests_per_minute, 60),
+        (requests, limits.requests_per_day, 86400),
+        (tokens, limits.tokens_per_minute, 60),
+        (tokens, limits.tokens_per_day, 86400),
+    )
+    return max((need / limit * window for need, limit, window in bounds if limit is not None), default=0.0)
 
 
 def format_duration(seconds: float) -> str:
@@ -134,11 +147,15 @@ async def run_experiment(
     run: RunRow,
     results: ResultsFile,
 ) -> BatchSummary:
-    """Run the experiment's trials in ``run``. QuotaExhaustedError leaves it resumable."""
+    """Run the experiment's trials in ``run``. QuotaExhaustedError leaves it resumable, and
+    so do errored trials: they have no outcome, so ``--resume`` runs them again instead
+    of starting a new run from the first trial."""
     tasks = [factory.task(task_id) for task_id in sorted(factory.tasks)]
     specs = [factory.spec(run.run_id, key, Mode.RECORD) for key in experiment.keys(tasks)]
     summary = await Batch(store, harness, run.run_id, results.append).execute(specs)
     results.rewrite(store.trials(run.run_id))
+    if store.errored_count(run.run_id):
+        store.set_status(run.run_id, RunState.RESUMABLE)
     return summary
 
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import resource
 import socket
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -14,8 +14,10 @@ from types import ModuleType
 import pytest
 
 from flightdeck.contracts.errors import ConfigError, ToolServerError
-from flightdeck.proxy import ResourceLimits, child_environment, spawn_tool_server
+from flightdeck.proxy import ResourceLimits, child, child_environment, spawn_tool_server
 from flightdeck.proxy.child import GUARD_DIR
+
+resource = pytest.importorskip("resource", reason="no resource limits on this system")
 
 PARENT = {
     "PATH": "/usr/bin:/bin",
@@ -56,6 +58,28 @@ def test_credential_names_are_dropped_even_when_allow_listed() -> None:
 def test_default_guard_directory_holds_sitecustomize() -> None:
     assert (GUARD_DIR / "sitecustomize.py").is_file()
     assert child_environment({})["PYTHONPATH"] == str(GUARD_DIR)
+
+
+def test_a_system_without_resource_limits_says_so(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert ResourceLimits().applier() is not None
+    monkeypatch.setattr(child, "HAS_RESOURCE_LIMITS", False)
+    with caplog.at_level("WARNING", logger="flightdeck.proxy.child"):
+        assert ResourceLimits().applier() is None
+    assert "resource limits are not available" in caplog.text
+
+
+@pytest.mark.slow
+def test_the_cli_loads_where_the_resource_module_does_not_exist() -> None:
+    """As on Windows. The import used to fail there, and with it every command."""
+    script = (
+        "import sys; sys.modules['resource'] = None\n"
+        "import os; [delattr(os, n) for n in ('O_NOFOLLOW',)]\n"
+        "from flightdeck.cli.main import main; sys.exit(main(['--help']))"
+    )
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
 
 
 def test_limits_are_lowered_to_the_configured_values() -> None:

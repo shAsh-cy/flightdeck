@@ -57,6 +57,7 @@ from flightdeck.contracts.ports import (
 )
 from flightdeck.contracts.results import ReplayFidelity
 from flightdeck.faults import FaultStage, SeededSchedule, ToolFaultRenderer
+from flightdeck.gate.cli_entry import Comparison
 from flightdeck.gate.content_key import SuiteInputs, Tree
 from flightdeck.gate.keys import gate_keys
 from flightdeck.gate.masking import MaskingAudit
@@ -66,14 +67,21 @@ from flightdeck.gate.scenario_trials import ScenarioTrial
 from flightdeck.gate.settings import GateSettings
 from flightdeck.gate.worker import WorkerSpec
 from flightdeck.gateway import create_gateway_app
-from flightdeck.providers import KeySource, OpenAICompatibleProvider, make_http_client
+from flightdeck.providers import (
+    KeySource,
+    OpenAICompatibleProvider,
+    Sampling,
+    TrialProvider,
+    make_http_client,
+)
 from flightdeck.proxy.http_main import HttpSessionFactory
 from flightdeck.proxy.relay import ProxySessionFactory as RelaySessionFactory
-from flightdeck.quota import SqliteQuotaLedger
-from flightdeck.report.cassettes import cassette_dirs, read_manifest
+from flightdeck.quota import SqliteQuotaLedger, WaitingProvider
+from flightdeck.report.cassettes import cassette_dirs, read_manifest, read_steps
 from flightdeck.report.evidence import ResultsDir
-from flightdeck.report.reliability import StatsFns, TrialRow
+from flightdeck.report.reliability import StatsFns, TrialRow, fault_class, fault_fired
 from flightdeck.report.scenarios import CURATED, ScenarioSpec
+from flightdeck.runner.baseline import LiveBaseline, ModelIdentity, RecordedCorpus, corpus_name
 from flightdeck.runner.batch import stored_trial
 from flightdeck.runner.executor import AgentBinding, FrozenBaseline, GateExecutor, LiveRuns
 from flightdeck.runner.harness import Harness, make_workers
@@ -98,7 +106,7 @@ from flightdeck.runner.ports import (
     TrialCoordinates,
 )
 from flightdeck.runner.registry import TrialRegistry
-from flightdeck.runner.store import NewRun, RunKind, RunRow, RunState, SqliteRunStore, StoredTrial
+from flightdeck.runner.store import NewRun, RunKind, RunRow, RunState, SqliteRunStore
 from flightdeck.runner.toolside import ToolSideParts, http_tool_sessions, tool_sessions
 from flightdeck.runner.trial import ManifestInfo, TrialRunner, era_of
 from flightdeck.session import FileDraftSpool, TrajectorySession
@@ -415,13 +423,16 @@ class SimulatedProviders:
 
 
 class SharedProvider:
-    """One hosted provider for every trial; the quota ledger inside it bounds the run (I8)."""
+    """One hosted provider for every trial; the quota ledger inside it bounds the run (I8).
+    Each trial sends its own model seed, so repeated trials are separate samples."""
 
-    def __init__(self, provider: Provider) -> None:
+    def __init__(self, provider: Provider, chosen: ProviderConfig) -> None:
         self._provider = provider
+        self._config = chosen
 
-    def for_trial(self, coordinates: TrialCoordinates, plan_hash: str) -> Provider:  # noqa: ARG002 - shared on purpose
-        return self._provider
+    def for_trial(self, coordinates: TrialCoordinates, plan_hash: str) -> Provider:  # noqa: ARG002 - the plan does not change the model
+        sampling = Sampling.for_trial(self._config, run_seed=coordinates.seed, trial=coordinates.trial)
+        return TrialProvider(self._provider, sampling, self._config.trial_timeout_s)
 
 
 def quota_ledger(paths: Paths, name: str, chosen: ProviderConfig) -> QuotaLedger:
@@ -441,14 +452,15 @@ def provider_source(
 ) -> SimulatedProviders | SharedProvider:
     if chosen.kind == "simulated":
         return SimulatedProviders(suite, name, chosen)
-    return SharedProvider(hosted_provider(config, paths, name, chosen))
+    return SharedProvider(hosted_provider(config, paths, name, chosen), chosen)
 
 
 def hosted_provider(config: Config, paths: Paths, name: str, chosen: ProviderConfig) -> Provider:
-    """An OpenAI-compatible provider with its key, host allow-list and quota ledger."""
+    """An OpenAI-compatible provider with its key, host allow-list and quota ledger. A
+    per-minute limit is waited out; a daily one stops the run."""
     keys = KeySource(os.environ, paths.base)
     keys.load(chosen)  # a missing or misplaced key fails here, before any request
-    return OpenAICompatibleProvider(
+    provider = OpenAICompatibleProvider(
         name=name,
         config=chosen,
         client=make_http_client(chosen),
@@ -457,6 +469,7 @@ def hosted_provider(config: Config, paths: Paths, name: str, chosen: ProviderCon
         allowed_hosts=config.gateway.allowed_upstream_hosts,
         key_source=keys,
     )
+    return WaitingProvider(provider, asyncio.sleep)
 
 
 def judge_config(config: Config, name: str, model: str | None) -> ProviderConfig:
@@ -464,7 +477,10 @@ def judge_config(config: Config, name: str, model: str | None) -> ProviderConfig
     chosen = provider_config(config, name, model)
     if chosen.kind == "simulated":
         raise ConfigError(f"provider {name!r} is simulated and cannot judge text; use a model provider")
-    return chosen
+    # The judge asks once per trajectory at its own temperature 0 and seed; the
+    # temperature configured here is for trials.
+    kept = {name: value for name, value in chosen.extra_body.items() if name != "temperature"}
+    return msgspec.structs.replace(chosen, extra_body=kept)
 
 
 # ---------------------------------------------------------------- fault plans
@@ -643,6 +659,28 @@ def assemble(request: Request, cassettes: CassetteStore | None = None) -> Assemb
     )
 
 
+def model_identity(factory: SpecFactory) -> ModelIdentity:
+    return ModelIdentity(
+        provider=factory.provider,
+        provider_id=factory.recorded_provider,
+        model=factory.model,
+        simulated=factory.simulated,
+    )
+
+
+def baseline_corpus(config: Config, provider: str, model: str | None = None) -> tuple[str, ModelIdentity]:
+    """The corpus a comparison with this provider and model reads its baseline from, and
+    the model identity its recordings must have."""
+    chosen = provider_config(config, provider, model)
+    identity = ModelIdentity(
+        provider=provider,
+        provider_id=provider_identity(provider, chosen),
+        model=chosen.model,
+        simulated=chosen.kind == "simulated",
+    )
+    return corpus_name(identity, BASELINE_CORPUS), identity
+
+
 class GateDeps:
     """What ``flightdeck.gate.cli_entry.run_gate(args, deps)`` receives (its GateDeps).
 
@@ -681,9 +719,41 @@ class GateDeps:
             )
         return self._bindings[agent]
 
-    def executor(self, mode: Mode) -> GateExecutor:
-        """A TrialExecutor over a new gate run in the run store."""
-        asm = self.assembly
+    def comparison(self, mode: Mode, baseline: str, candidate: str) -> Comparison:
+        """The baseline's outcomes come from the corpus when ``baseline`` recorded it,
+        whatever the working tree now holds; the candidate is the working tree. A
+        baseline without a recording runs live, but only against another agent:
+        otherwise both sides would run the same code (docs/ADR/0019-gate-baseline.md)."""
+        recorded = self._recorded(baseline)
+        name = self.assembly.factory.corpus
+        if not recorded.manifests and baseline == candidate:
+            command = model_identity(self.assembly.factory).record_command(name)
+            raise ConfigError(
+                f"corpus {name!r} has no recording of {baseline!r} to compare its working tree with; "
+                f"to record one from the baseline's code, run: {command}"
+            )
+        live = self.executor(mode, {BASELINE: baseline, CANDIDATE: candidate})
+        executor: TrialExecutor = LiveBaseline(live)
+        source = f"baseline: live trials of {baseline}, which has no recording in corpus {name}"
+        if recorded.manifests:
+            identity = recorded.recorder()
+            executor = FrozenBaseline.from_trials(live, BASELINE, identity, recorded.stored(name))
+            source = f"baseline: recorded corpus {name}, {identity}"
+        return Comparison(executor=executor, baseline=BASELINE, candidate=CANDIDATE, source=source)
+
+    def _recorded(self, baseline: str) -> RecordedCorpus:
+        """What ``baseline`` recorded of this gate's keys, refused when it was made with
+        another provider, model or model settings than this run asks for."""
+        asm, gate = self.assembly, self.config
+        keys = gate_keys(self.task_ids(), gate.fault_plans, seed=gate.seed, trials=gate.trials_per_key)
+        corpus = RecordedCorpus.read(asm.cassettes, asm.factory.corpus).of_agent(baseline, frozenset(keys))
+        corpus.require_model(model_identity(asm.factory))
+        return corpus
+
+    def executor(self, mode: Mode, names: Mapping[str, str] | None = None) -> GateExecutor:
+        """A TrialExecutor over a new gate run in the run store. ``names`` maps the
+        gate's names for the two sides to agents."""
+        asm, agents = self.assembly, names or {}
         run = asm.store.create_run(
             NewRun(
                 suite=asm.config.project.suite,
@@ -696,14 +766,21 @@ class GateDeps:
             )
         )
         return GateExecutor(
-            asm.harness, asm.store, asm.cassettes, asm.factory, self.binding, run.run_id, mode
+            asm.harness,
+            asm.store,
+            asm.cassettes,
+            asm.factory,
+            lambda side: self.binding(agents.get(side, side)),
+            run.run_id,
+            mode,
         )
 
 
 # ---------------------------------------------------------------- report
 
 BASELINE_CORPUS: Final = "sim"
-"""The recorded simulated corpus every gate and report reads its baseline from."""
+"""The recorded simulated corpus: the baseline of every simulated gate run, and what the
+report reads. Another provider's baseline corpus is named by ``baseline_corpus``."""
 MUTANT_CORPORA: Final = "mutants"
 """Candidate trajectories of mutant runs: ``cassettes/mutants/<change id>/...``. The
 path has no strategy in it, so the three strategies of a change share one recording
@@ -752,7 +829,16 @@ def report_stats(seed: int) -> StatsFns:
     )
 
 
-def manifest_row(manifest: Manifest) -> TrialRow:
+def corpus_row(directory: Path) -> TrialRow:
+    """A recorded trajectory as a trial. Its steps are read only for a plan with one fault
+    class, where they say whether the fault was injected."""
+    manifest = read_manifest(directory)
+    plan = manifest.fault_plan
+    fired = None if fault_class(plan) is None else fault_fired(plan, read_steps(directory))
+    return manifest_row(manifest, fired=fired)
+
+
+def manifest_row(manifest: Manifest, *, fired: bool | None = None) -> TrialRow:
     outcome = manifest.outcome
     return TrialRow(
         task=manifest.task,
@@ -765,6 +851,7 @@ def manifest_row(manifest: Manifest) -> TrialRow:
         duplicate_side_effect=outcome.duplicate_side_effect,
         false_confirmation=outcome.false_confirmation,
         policy_violation=outcome.policy_violation,
+        fired=fired,
     )
 
 
@@ -850,7 +937,7 @@ class ReportDeps:
     def trial_rows(self) -> list[TrialRow]:
         """The baseline corpus (errored trials included; the report excludes and counts
         them) and every E4 result line, in path order."""
-        rows = [manifest_row(read_manifest(d)) for d in cassette_dirs(self.baseline_root)]
+        rows = [corpus_row(directory) for directory in cassette_dirs(self.baseline_root)]
         for path in sorted((self._paths.results / "experiments").glob("*.jsonl")):
             rows += experiment_rows(path)
         return rows
@@ -904,12 +991,13 @@ def mutant_recordings(paths: Paths, tier: int) -> Path:
 def suite_inputs(config: Config, paths: Paths, provider: str, chosen: ProviderConfig) -> SuiteInputs:
     """What a mutant row depends on besides the changes. ``flightdeck.report`` is left out:
     the layer contract keeps the gate and everything below it from importing it."""
+    corpus, _ = baseline_corpus(config, provider)
     trees = {
         "subjects": Tree(paths.base / "subjects" / "src"),
         "flightdeck_core": Tree(package_root("flightdeck_core")),
         "flightdeck": Tree(package_root("flightdeck"), exclude=frozenset({"report"})),
         "fault_plans": Tree(paths.fault_plans),
-        "baseline": Tree(paths.cassettes / BASELINE_CORPUS, pattern="*/*/*/*/manifest.json"),
+        "baseline": Tree(paths.cassettes / corpus, pattern="*/*/*/*/manifest.json"),
     }
     settings: dict[str, object] = {
         "gate": msgspec.to_builtins(config.gate),
@@ -1069,28 +1157,41 @@ def baseline_run(store: SqliteRunStore, corpus: str) -> RunRow:
     return max(runs, key=lambda r: r.seq)
 
 
-def ensure_baseline(config: Config, config_path: Path, corpus: str = BASELINE_CORPUS) -> RunRow:
-    """The baseline run of ``corpus``, rebuilt from its committed cassette manifests when
-    the machine-local run store has none (a fresh clone).
+def ensure_baseline(config: Config, config_path: Path, provider: str = "simulated") -> RunRow:
+    """The baseline run the mutant suite reads for ``provider``, matching its corpus.
 
+    The corpus is the baseline and the run store a copy of it, so a store without the
+    run (a fresh clone) or with an older recording of it gets the manifests imported.
     Every manifest carries the trial's key, agent, outcome and trajectory hash, which is
-    all the gate reads from a baseline run, so nothing needs to be recorded again.
-    Called once in the parent process, before any worker starts.
+    all the gate reads from a baseline run. A corpus of another provider, model or model
+    settings is refused. Called once in the parent process, before any worker starts.
     """
     paths = Paths.of(config, config_path)
+    name, model = baseline_corpus(config, provider)
+    corpus = RecordedCorpus.read(cassette_store(paths.cassettes), name)
+    if not corpus.manifests:
+        command = model.record_command(name)
+        raise ConfigError(f"no recorded trajectories in corpus {name!r}; to record them, run: {command}")
+    corpus.require_model(model)
     paths.local.mkdir(parents=True, exist_ok=True)
     with SqliteRunStore(paths.run_store) as store:
-        try:
-            return baseline_run(store, corpus)
-        except ConfigError:
-            return _import_baseline(store, cassette_store(paths.cassettes), corpus, config.project.suite)
+        current = matching_run(store, corpus)
+        return _import_baseline(store, corpus, config.project.suite) if current is None else current
 
 
-def _import_baseline(store: SqliteRunStore, cassettes: CassetteStore, corpus: str, suite: str) -> RunRow:
-    manifests = [(ref, cassettes.reader(ref).manifest) for ref in cassettes.refs(corpus)]
-    if not manifests:
-        raise ConfigError(f"no recorded trajectories in corpus {corpus!r}; run make corpus")
-    first = manifests[0][1]
+def matching_run(store: SqliteRunStore, corpus: RecordedCorpus) -> RunRow | None:
+    """The stored baseline run of ``corpus``, when it still holds what the corpus does."""
+    try:
+        run = baseline_run(store, corpus.name)
+    except ConfigError:
+        return None
+    hashes = {trial.key: trial.trajectory_hash for trial in store.trials(run.run_id)}
+    same = all(hashes.get(key) == m.trajectory_hash for key, m in corpus.manifests.items())
+    return run if same else None
+
+
+def _import_baseline(store: SqliteRunStore, corpus: RecordedCorpus, suite: str) -> RunRow:
+    first = next(iter(corpus.manifests.values()))
     run = store.create_run(
         NewRun(
             suite=suite,
@@ -1099,18 +1200,12 @@ def _import_baseline(store: SqliteRunStore, cassettes: CassetteStore, corpus: st
             model=first.model,
             provider=first.provider,
             simulated=first.simulated,
-            config={"command": "record", "corpus": corpus, "scope": "all", "source": "manifests"},
+            config={"command": "record", "corpus": corpus.name, "scope": "all", "source": "manifests"},
         )
     )
     with store.transaction():
-        for ref, m in manifests:
-            key = TrialKey(task=m.task, fault_plan=m.fault_plan, seed=m.seed, trial=m.trial)
-            store.record_trial(
-                StoredTrial(
-                    run_id=run.run_id, key=key, agent=m.agent, outcome=m.outcome,
-                    trajectory_hash=m.trajectory_hash, cassette=f"{corpus}/{ref.path()}",
-                )
-            )  # fmt: skip
+        for trial in corpus.stored(run.run_id).values():
+            store.record_trial(trial)
         store.mark_baseline(run.run_id)
         store.set_status(run.run_id, RunState.COMPLETE)
     return store.run(run.run_id)
@@ -1124,11 +1219,15 @@ def candidate_identity(code: str, overrides: Mapping[str, object]) -> str:
 
 def worker_request(spec: WorkerSpec) -> Request:
     overrides = {str(k): cast(OverrideValue, v) for k, v in spec.overrides.items()}
+    config_path = Path(environment(CONFIG_ENV))
+    provider = environment(PROVIDER_ENV, "simulated")
+    # The change's overrides apply to the candidate only, so they do not name the corpus.
+    corpus, _ = baseline_corpus(load_config(config_path), provider)
     return Request(
-        config_path=Path(environment(CONFIG_ENV)),
-        provider=environment(PROVIDER_ENV, "simulated"),
+        config_path=config_path,
+        provider=provider,
         workers=int(environment(WORKERS_ENV, "4")),
-        corpus=BASELINE_CORPUS,
+        corpus=corpus,
         overrides=overrides,
     )
 
@@ -1159,7 +1258,7 @@ def mutant_worker_factory(spec: WorkerSpec) -> MutantWorkerDeps:
     ``cassettes/mutants/<change id>``."""
     request = worker_request(spec)
     asm = assemble(request, mutant_cassettes(request, spec.change))
-    base = baseline_run(asm.store, BASELINE_CORPUS)
+    base = baseline_run(asm.store, request.corpus)
     identity = candidate_identity(asm.factory.agent_id, request.overrides)
     factory = asm.factory.for_agent(asm.factory.agent, identity)
     run = asm.store.create_run(_gate_run(asm, identity, spec, base))

@@ -35,7 +35,9 @@ from flightdeck.cli.uiserve import StaticSite, csp_of
 from flightdeck.contracts.cassette import Body, Message
 from flightdeck.contracts.config import Config, Limits, ProjectConfig, ProviderConfig, RetentionConfig
 from flightdeck.contracts.errors import ConfigError, InputLimitError, QuotaExhaustedError
-from flightdeck.providers import OpenAICompatibleProvider
+from flightdeck.contracts.ports import CassetteRef
+from flightdeck.providers import TrialProvider
+from flightdeck.quota import WaitingProvider
 from flightdeck.runner.identity import code_identity
 from flightdeck_core.types import FrameKind
 from flightdeck_subjects.suite import SUITE
@@ -354,7 +356,21 @@ def test_a_hosted_provider_is_built_with_the_real_constructor(tmp_path: Path) ->
     paths.local.mkdir(parents=True, exist_ok=True)
     source = compose.provider_source(Config(), paths, SUITE, "local", chosen)
     assert isinstance(source, compose.SharedProvider)
-    assert isinstance(source.for_trial(None, ""), OpenAICompatibleProvider)  # type: ignore[arg-type]
+    first, second = (
+        source.for_trial(
+            CassetteRef(corpus="c", subject="s", task="t", fault_plan="clean", seed=1, trial=n), ""
+        )
+        for n in (0, 1)
+    )
+    assert isinstance(first, TrialProvider)
+    assert first is not second
+    assert isinstance(compose.hosted_provider(Config(), paths, "local", chosen), WaitingProvider)
+
+
+def test_the_judge_keeps_its_own_temperature() -> None:
+    body = {"temperature": 0.9, "top_p": 0.5}
+    config = Config(providers={"local": ProviderConfig(kind="openai", model="m", extra_body=body)})
+    assert compose.judge_config(config, "local", None).extra_body == {"top_p": 0.5}
 
 
 def test_calibration_files_are_validated(tmp_path: Path) -> None:

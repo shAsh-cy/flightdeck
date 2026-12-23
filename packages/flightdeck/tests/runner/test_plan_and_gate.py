@@ -10,8 +10,8 @@ import msgspec
 import pytest
 from fakes import INFO, TASKS, FakeCassetteStore, FakeProvider, FakeProviderSource, FakeSuite, make_parts
 
-from flightdeck.contracts.cassette import FinalStatusValue, Mode, TrialOutcome, Verdict
-from flightdeck.contracts.config import Limits, ProviderConfig
+from flightdeck.contracts.cassette import FinalStatusValue, Manifest, Mode, TrialOutcome, Verdict
+from flightdeck.contracts.config import Config, Limits, ProviderConfig
 from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.runner.batch import stored_trial
@@ -95,6 +95,9 @@ def test_estimates_say_where_they_come_from() -> None:
         kind="openai", model="m", concurrency=2, limits=Limits(requests_per_minute=30, requests_per_day=1000)
     )
     assert estimate_duration(192, "groq", groq, None).seconds == 192 * 5 / 1000 * 86400
+    tokens = msgspec.structs.replace(groq.limits, tokens_per_minute=8000, tokens_per_day=200000)
+    limited = estimate_duration(192, "groq", msgspec.structs.replace(groq, limits=tokens), None)
+    assert format_duration(limited.seconds) == "3.8 days", "the daily token limit is the slowest"
     assert format_duration(30) == "1 min"
     assert format_duration(3 * 3600 + 60) == "3 h 1 min"
     assert format_duration(3 * 86400) == "3.0 days"
@@ -332,9 +335,17 @@ def test_provider_identity_covers_response_shaping_settings_only() -> None:
     assert provider_identity("local", msgspec.structs.replace(hosted, competence=0.1)) == provider_identity(
         "local", hosted
     )
-    assert provider_identity("local", msgspec.structs.replace(hosted, extra_body={"seed": 1})) != (
-        provider_identity("local", hosted)
-    )
+    warm = msgspec.structs.replace(hosted, extra_body={"temperature": 1.0})
+    assert provider_identity("local", warm) != provider_identity("local", hosted)
+
+
+def test_the_committed_corpus_still_names_the_configured_simulated_model() -> None:
+    """A change to the identity of the simulated provider would refuse cassettes/sim."""
+    repo = Path(__file__).resolve().parents[4]
+    config = msgspec.toml.decode((repo / "flightdeck.toml").read_bytes(), type=Config)
+    manifest = next((repo / "cassettes" / "sim").glob("*/*/*/*/manifest.json"))
+    recorded = msgspec.json.decode(manifest.read_bytes(), type=Manifest).provider
+    assert provider_identity("simulated", config.providers["simulated"]) == recorded
 
 
 def test_mismatch_reasons_name_their_category(make_world: Callable[..., World]) -> None:
@@ -367,7 +378,9 @@ async def test_experiment_runs_resumably_and_writes_jsonl(
 
     resumed = open_run(world.store, world.factory, "s", small, resume=True)
     assert resumed.run_id == run.run_id
-    assert open_run(world.store, world.factory, "s", small, resume=False).run_id != run.run_id
+    other = open_run(world.store, world.factory, "s", small, resume=False)
+    assert other.run_id != run.run_id
+    world.store.set_status(other.run_id, RunState.FAILED)
 
     world.harness = make_world("fresh").harness
     summary = await run_experiment(world.store, world.harness, world.factory, small, resumed, out)
@@ -375,4 +388,23 @@ async def test_experiment_runs_resumably_and_writes_jsonl(
     lines = out.path.read_text().splitlines()
     assert len(lines) == 8
     assert lines == sorted(lines, key=lambda line: line.split('"key":')[1])
+    # crash-01 errored on both trials, so the finished run still has trials to retry.
+    assert world.store.run(run.run_id).status is RunState.RESUMABLE
+    again = open_run(world.store, world.factory, "s", small, resume=True)
+    assert again.run_id == run.run_id
+    retried = await run_experiment(world.store, world.harness, world.factory, small, again, out)
+    assert (retried.skipped, retried.ran) == (6, 2)
+
+
+async def test_an_experiment_without_errored_trials_is_complete(
+    tmp_path: Path, make_world: Callable[..., World]
+) -> None:
+    world = make_world("w")
+    tasks = {name: task for name, task in world.factory.tasks.items() if name != "crash-01"}
+    factory = dataclasses.replace(world.factory, tasks=tasks)
+    small = ExperimentDef(id="E4x", plans=("clean",), trials=1)
+    run = open_run(world.store, factory, "s", small, resume=True)
+    out = ResultsFile(path=results_path(tmp_path, small.id, "m"), run=run, experiment=small.id)
+    await run_experiment(world.store, world.harness, factory, small, run, out)
     assert world.store.run(run.run_id).status is RunState.COMPLETE
+    assert open_run(world.store, factory, "s", small, resume=True).run_id != run.run_id

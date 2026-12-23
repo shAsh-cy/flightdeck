@@ -62,8 +62,8 @@ def _reliability_rows(report: ReliabilityReport) -> list[str]:
         listed = ", ".join(f"`{command}`" for command in commands)
         rows += [
             "",
-            f"Command: {listed}; read from the run store into `site/data/reliability.json` by "
-            "`flightdeck report`.",
+            f"Command: {listed}; read from `cassettes/sim` and `results/experiments/` into "
+            "`site/data/reliability.json` by `flightdeck report`.",
         ]
     if rows and report.not_run:
         rows.append("")

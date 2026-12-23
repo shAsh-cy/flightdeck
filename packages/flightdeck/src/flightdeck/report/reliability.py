@@ -23,7 +23,7 @@ from typing import Final, Protocol
 
 import msgspec
 
-from flightdeck.contracts.cassette import Verdict
+from flightdeck.contracts.cassette import StepRecord, Verdict
 from flightdeck.contracts.ports import IntervalLike
 from flightdeck.contracts.results import (
     HeatCell,
@@ -48,7 +48,7 @@ type Counts = Sequence[tuple[int, int]]
 
 
 class TrialRow(msgspec.Struct, frozen=True, kw_only=True):
-    """One trial as the run store holds it."""
+    """One trial, from a cassette manifest or a results/experiments line."""
 
     task: str
     fault_plan: str
@@ -59,6 +59,9 @@ class TrialRow(msgspec.Struct, frozen=True, kw_only=True):
     duplicate_side_effect: bool = False
     false_confirmation: bool = False
     policy_violation: bool = False
+    fired: bool | None = None
+    """Whether the plan's fault was injected at least once; None when it is not known
+    (only a cassette says so, and only a single-class plan has one fault to look for)."""
     status: RunStatus = RunStatus.MEASURED
 
 
@@ -103,6 +106,21 @@ def fault_class(plan: str) -> str | None:
     return f"{match.group(1)}:{match.group(2)}" if match else None
 
 
+def fault_fired(plan: str, steps: Iterable[StepRecord]) -> bool | None:
+    """Whether a single-class plan's operator was applied to any step; None for other plans."""
+    match = _SINGLE.match(plan)
+    if match is None:
+        return None
+    channel, operator = match.group(1), match.group(2)
+    return any(f.operator == operator and f.channel == channel for step in steps for f in step.faults)
+
+
+def _fired_trials(rows: Iterable[TrialRow]) -> int | msgspec.UnsetType:
+    """Completed trials in which the fault was applied; unset when any trial cannot say."""
+    fired = [row.fired for row in rows if row.verdict in _COMPLETED]
+    return msgspec.UNSET if None in fired else sum(map(bool, fired))
+
+
 def task_counts(rows: Iterable[TrialRow]) -> dict[str, tuple[int, int]]:
     """Per task (passes, completed), in task order; errored and diverged rows are skipped."""
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
@@ -138,6 +156,9 @@ def _who(row: TrialRow) -> _Who:
 
 
 def series_command(provider: str, model: str) -> str:
+    """What produced a provider's trials: the simulated model's are the recorded corpus."""
+    if provider == "simulated":
+        return "flightdeck record --corpus sim --all"
     if provider == "local":
         return "make exp-local"
     if provider == "groq":
@@ -194,6 +215,7 @@ def _heat_cell(
         success=interval(stats.pass_hat_k(fault, 1)),
         retention=_retention(stats, label, fault, [clean[t] for t in shared]),
         n_trials=sum(count[1] for count in fault),
+        fired_trials=_fired_trials(row for row in plan_rows if row.task in clean),
     )
 
 
@@ -232,7 +254,7 @@ def _model_parts(who: _Who, plans: dict[str, list[TrialRow]], stats: StatsFns, p
 NOT_RUN: Final[dict[str, NotRun]] = {
     "local": NotRun(
         experiment="E4a",
-        reason="no trials with the local model are in the run store",
+        reason="no trials with the local model are in results/experiments/",
         command="make exp-local",
         estimated_duration=(
             "unknown. On the build machine, under load, no smoke trial ended within the "
@@ -241,7 +263,7 @@ NOT_RUN: Final[dict[str, NotRun]] = {
     ),
     "groq": NotRun(
         experiment="E4b",
-        reason="no trials on the Groq free tier are in the run store",
+        reason="no trials on the Groq free tier are in results/experiments/",
         command="make exp-groq MODEL=<groq model id>",
         estimated_duration="set by the provider's daily limits; the run checkpoints and resumes the next day",
     ),

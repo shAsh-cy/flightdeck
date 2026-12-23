@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
+from pathlib import Path
 
 import msgspec
 import pytest
@@ -18,6 +20,7 @@ from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Strategy
+from flightdeck.gate.content_key import content_key
 from flightdeck.gate.mutants import load_changes
 from flightdeck.gate.worker import WorkerSpec
 from flightdeck.report.cassettes import read_cassette
@@ -105,6 +108,47 @@ def test_suite_inputs_cover_the_running_code_without_the_report_layer(project: P
     assert code.exclude == {"report"}
     assert str(inputs.settings["provider"]).startswith("simulated@")
     assert inputs.settings["gate"] == msgspec.to_builtins(mutant_deps(project).config)
+
+
+def test_rows_are_tied_to_the_corpus_their_provider_is_compared_with(tmp_path: Path) -> None:
+    """A Tier 2 row must be measured again when the local corpus changes, and not when the
+    simulated one does, which no Tier 2 worker reads."""
+    config_path = tmp_path / "flightdeck.toml"
+    shutil.copy(REPO / "flightdeck.toml", config_path)
+    config = compose.load_config(config_path)
+    paths = compose.Paths.of(config, config_path)
+    local, _ = compose.baseline_corpus(config, "local")
+    assert local != compose.BASELINE_CORPUS
+
+    def write(root: Path, name: str, text: str) -> None:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def keys() -> dict[str, str]:
+        return {
+            provider: content_key(
+                compose.suite_inputs(config, paths, provider, config.providers[provider]), []
+            )
+            for provider in ("simulated", "local")
+        }
+
+    write(tmp_path / "subjects" / "src", "agent.py", "")
+    write(paths.fault_plans, "clean.json", "{}")
+    trial = "loop/refunds-01/clean/s1-t0/manifest.json"
+    for corpus in (compose.BASELINE_CORPUS, local):
+        write(paths.cassettes / corpus, trial, "first")
+    first = keys()
+
+    write(paths.cassettes / local, trial, "second")
+    second = keys()
+    assert second["simulated"] == first["simulated"]
+    assert second["local"] != first["local"]
+
+    write(paths.cassettes / compose.BASELINE_CORPUS, trial, "second")
+    third = keys()
+    assert third["simulated"] != second["simulated"]
+    assert third["local"] == second["local"]
 
 
 def test_the_committed_scenario_trial_shows_a_refund_that_timed_out_after_commit() -> None:

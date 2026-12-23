@@ -20,6 +20,7 @@ from flightdeck.contracts.results import (
     MissDecision,
     MutantKind,
     MutantRow,
+    OpenItems,
     PerfMetric,
     PerfReport,
     ReliabilityReport,
@@ -49,6 +50,7 @@ FILE_TYPES = {
     "labels.json": LabelSet,
     "stats.json": StatsValidation,
     "perf.json": PerfReport,
+    "open-items.json": OpenItems,
     "scenarios/index.json": tuple[ScenarioIndexEntry, ...],
 }
 
@@ -351,7 +353,8 @@ def test_results_block_and_readme_markers(tmp_path) -> None:
     assert "| Replay fidelity | 744 of 744 (simulated model) |" in block
     assert "| sim\\|v1 (simulated) | 30% | 0.12 [0.10, 0.20], 1 tasks | not enough trials | 0 |" in block
     assert "- E4a: not run. Command: `make exp-local`." in block
-    assert "Command: `flightdeck run --experiment E4a --provider simulated`; read from the run store" in block
+    assert "Command: `flightdeck record --corpus sim --all`; read from `cassettes/sim` and" in block
+    assert "run store" not in block
     assert "simulated model, not a measurement of any LLM" in block
     assert block.endswith("Data from commit abc1234. Regenerate with `flightdeck report --readme`.\n")
     readme = tmp_path / "README.md"

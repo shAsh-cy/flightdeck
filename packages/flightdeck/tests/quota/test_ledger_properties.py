@@ -19,7 +19,7 @@ from hypothesis import strategies as st
 from flightdeck.contracts.config import Limits
 from flightdeck.contracts.errors import QuotaExhaustedError
 from flightdeck.contracts.ports import Reservation
-from flightdeck.quota import SqliteQuotaLedger
+from flightdeck.quota import OversizedRequestError, SqliteQuotaLedger
 
 KEY = ("groq", "m1")
 
@@ -63,7 +63,7 @@ def _run(led: SqliteQuotaLedger, limits: Limits, ops: list[tuple[object, ...]], 
     for op in ops:
         match op:
             case ("reserve", int(estimate)):
-                with contextlib.suppress(QuotaExhaustedError):
+                with contextlib.suppress(QuotaExhaustedError, OversizedRequestError):
                     open_reservations.append(led.reserve(*KEY, estimate))
             case ("settle_ok" | "settle_fail" as kind, int(index), float(fraction)) if open_reservations:
                 res = open_reservations.pop(index % len(open_reservations))

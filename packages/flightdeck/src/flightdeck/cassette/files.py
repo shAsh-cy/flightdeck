@@ -41,6 +41,16 @@ quote starts a new attempt that runs to the end. An unterminated string is inval
 JSON and the decoder rejects it afterwards."""
 _OPENERS: Final[frozenset[int]] = frozenset(b"[{")
 _NOT_BRACKETS: Final[bytes] = bytes(b for b in range(256) if b not in b"[]{}")
+_NOFOLLOW: Final[int] = getattr(os, "O_NOFOLLOW", 0)
+"""0 on Windows, where a symlink is looked for before opening instead."""
+_READ_FLAGS: Final[int] = (
+    os.O_RDONLY
+    | _NOFOLLOW
+    | getattr(os, "O_NONBLOCK", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+    # Windows only: without it the C runtime would translate line endings.
+    | getattr(os, "O_BINARY", 0)
+)
 _COMPONENT: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@+=-]*")
 
 
@@ -66,8 +76,10 @@ def read_limited(path: Path, limit: int) -> bytes:
 
     Raises InputLimitError for symlinks, non-regular files and oversized files.
     """
+    if not _NOFOLLOW and path.is_symlink():
+        raise InputLimitError(f"{path} is a symlink; cassette files must be regular files")
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        fd = os.open(path, _READ_FLAGS)
     except OSError as exc:
         if path.is_symlink():
             raise InputLimitError(f"{path} is a symlink; cassette files must be regular files") from exc

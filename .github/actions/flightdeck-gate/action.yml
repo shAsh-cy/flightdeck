@@ -1,13 +1,17 @@
 name: flightdeck-gate
 description: >
-  Run the Flightdeck regression gate in replay-then-live mode and fail the job
-  on a regression. Inconclusive decisions mark the step neutral. Posts nothing
-  outside the job log.
+  Compare the checked-out agent with its recorded baseline, replay-then-live. A
+  regression or an error fails the job; an inconclusive result passes with a notice.
+  Posts nothing outside the job log.
 inputs:
-  candidate:
-    description: Path to the candidate agent sources (defaults to the checked-out subjects)
+  baseline:
+    description: Agent that recorded the baseline corpus
     required: false
-    default: subjects/src
+    default: loop
+  candidate:
+    description: Agent to check, run from the checked-out sources
+    required: false
+    default: loop
   strategy:
     description: fixed-n, sequential or sequential-impact
     required: false
@@ -16,6 +20,18 @@ inputs:
     description: Provider name from flightdeck.toml
     required: false
     default: simulated
+  model:
+    description: Model id, in place of the one in flightdeck.toml
+    required: false
+    default: ""
+  groq-api-key:
+    description: Key for the groq provider, from a repository secret
+    required: false
+    default: ""
+  openrouter-api-key:
+    description: Key for the openrouter provider, from a repository secret
+    required: false
+    default: ""
 outputs:
   decision:
     description: pass, regression, inconclusive or error
@@ -23,25 +39,42 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v6
+    - uses: astral-sh/setup-uv@v9.0.0
     - shell: bash
       run: uv python install 3.13 && uv sync --frozen
     - id: gate
       shell: bash
-      # Keys come from GitHub Actions secrets as environment variables
-      # (GROQ_API_KEY, OPENROUTER_API_KEY); they are never written to files.
+      # Inputs reach the script as variables, never as script text. A composite action
+      # cannot read secrets, so the caller passes the keys; they are never written to
+      # files.
+      env:
+        BASELINE: ${{ inputs.baseline }}
+        CANDIDATE: ${{ inputs.candidate }}
+        STRATEGY: ${{ inputs.strategy }}
+        PROVIDER: ${{ inputs.provider }}
+        MODEL: ${{ inputs.model }}
+        GROQ_API_KEY: ${{ inputs.groq-api-key || env.GROQ_API_KEY }}
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key || env.OPENROUTER_API_KEY }}
       run: |
-        set +e
-        uv run --frozen flightdeck gate --strategy "${{ inputs.strategy }}" \
-          --provider "${{ inputs.provider }}" --candidate-src "${{ inputs.candidate }}" \
-          --json > gate-result.json
-        code=$?
-        set -e
-        decision=$(python3 -c 'import json; print(json.load(open("gate-result.json"))["decision"])' || echo error)
-        echo "decision=$decision" >> "$GITHUB_OUTPUT"
-        cat gate-result.json
+        args=(--baseline "$BASELINE" --candidate "$CANDIDATE" --strategy "$STRATEGY" --provider "$PROVIDER")
+        if [ -n "$MODEL" ]; then args+=(--model "$MODEL"); fi
+        result="$RUNNER_TEMP/flightdeck-gate.json"
+        code=0
+        uv run --frozen flightdeck gate "${args[@]}" --json > "$result" || code=$?
+        cat "$result"
         case "$code" in
-          0) exit 0 ;;
-          2) echo "::notice title=flightdeck::inconclusive: budget spent before a decision"; exit 0 ;;
-          *) exit 1 ;;
+          0) decision=pass ;;
+          1) decision=regression ;;
+          2) decision=inconclusive ;;
+          *) decision=error ;;
+        esac
+        echo "decision=$decision" >> "$GITHUB_OUTPUT"
+        case "$decision" in
+          pass) exit 0 ;;
+          inconclusive)
+            echo "::notice title=flightdeck::inconclusive: the budget was spent before a decision"
+            exit 0 ;;
+          *)
+            echo "::error title=flightdeck::$decision (exit code $code)"
+            exit 1 ;;
         esac

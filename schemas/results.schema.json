@@ -389,6 +389,9 @@
         "fault_class": {
           "type": "string"
         },
+        "fired_trials": {
+          "type": "integer"
+        },
         "model": {
           "type": "string"
         },

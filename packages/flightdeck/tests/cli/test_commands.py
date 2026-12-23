@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 import types
+import unicodedata
 from pathlib import Path
 
 import msgspec
@@ -19,10 +21,11 @@ from flightdeck.cli.doctor import Finding
 from flightdeck.cli.main import main
 from flightdeck.contracts.cassette import Mode
 from flightdeck.contracts.config import ProviderConfig
+from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Decision, ReplayFidelity
-from flightdeck.gate.cli_entry import EXIT_FOR, run_gate
+from flightdeck.gate.cli_entry import EXIT_FOR, Comparison, run_gate
 from flightdeck.gate.cli_entry import GateDeps as GateProtocol
 from flightdeck.proxy.http_main import HttpProxyOptions
 from flightdeck.proxy.main import ProxyOptions
@@ -176,7 +179,7 @@ def test_gate_mutants_calibrates_then_delegates_and_summarises(
     # The baseline import has its own tests (test_baseline_import.py); this fake
     # project has no recorded corpus to import.
     ensured: list[Path] = []
-    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path: ensured.append(path))
+    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path, provider: ensured.append(path))
     code = main(project.argv("gate", "--mutants", "--tier", "1", "--json"))
     captured = capsys.readouterr()
     assert code == ExitCode.OK
@@ -208,7 +211,7 @@ def test_gate_mutants_calibrates_then_delegates_and_summarises(
 def test_gate_mutants_passes_on_how_to_run_the_suite(
     project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path: None)
+    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path, provider: None)
     code, out = run_json(project, capsys, "gate", "--mutants", "--fresh", "--jobs", "4")
     [argv, deps] = project.calls.mutants[-1]
     assert (code, out["results"], argv[-3:]) == (
@@ -261,10 +264,11 @@ def test_the_real_gate_runs_on_these_deps(project: Project, capsys: Capture) -> 
     deps: GateProtocol = compose.GateDeps(assembly, output=lines.append)
     with assembly.store:
         code = run_gate(
-            ["--baseline", "loop", "--candidate", "loop", "--strategy", "fixed-n", "--json"], deps
+            ["--baseline", "loop", "--candidate", "chatty", "--strategy", "fixed-n", "--json"], deps
         )
     result = json.loads(lines[-1])
-    # The same agent against itself has no discordant pairs. The fake suite's crash-01
+    # No corpus is recorded, so both agents run live; they differ in wording only and
+    # have no discordant pairs. The fake suite's crash-01
     # task crashes its tool server (an infrastructure failure), so a quarter of the
     # trials are errored, above the 10% exclusion bound: inconclusive, not pass.
     assert result["decision"] == "inconclusive"
@@ -273,6 +277,122 @@ def test_the_real_gate_runs_on_these_deps(project: Project, capsys: Capture) -> 
     assert code == EXIT_FOR[Decision.INCONCLUSIVE]
     assert (result["tasks_total"], result["simulated"]) == (4, True)
     assert result["tokens"] > 0
+    assert result["baseline_tokens"] > 0
+    assert result["reason"].endswith("baseline: live trials of loop, which has no recording in corpus sim")
+
+
+def _comparison(project: Project, baseline: str, candidate: str, **request: str) -> Comparison:
+    fields = {"provider": "simulated", **request}
+    assembly = compose.assemble(compose.Request(config_path=project.config, **fields))  # type: ignore[arg-type]
+    with assembly.store:
+        deps = compose.GateDeps(assembly, output=lambda _text: None)
+        return deps.comparison(Mode.REPLAY_THEN_LIVE, baseline, candidate)
+
+
+GATE_KEY = TrialKey(task="alpha-01", fault_plan="clean", seed=20261219, trial=0)
+
+
+def _record_gate_key(project: Project, capsys: Capture) -> None:
+    assert main(project.argv("record", "--corpus", "sim", "--task", "alpha-01")) == ExitCode.OK
+    capsys.readouterr()
+
+
+def test_the_baseline_is_the_recording_whatever_the_working_tree_holds(
+    project: Project, capsys: Capture
+) -> None:
+    _record_gate_key(project, capsys)
+    [recorded] = [cassette.manifest for cassette in project.store().saved.values()]
+    # The working tree moves on; the recorded baseline does not.
+    agent = project.root / "src" / "fake_suite" / "agents" / "loop.py"
+    agent.write_text("def run() -> str:\n    return 'changed'\n")
+    sides = _comparison(project, "loop", "loop")
+    assert sides.baseline != sides.candidate
+    base = sides.executor.recorded(sides.baseline, GATE_KEY)
+    assert base is not None
+    assert (base.agent, base.tokens) == (recorded.agent, 0)
+    assert base.trajectory_hash == recorded.trajectory_hash
+    assert sides.source == f"baseline: recorded corpus sim, {recorded.agent}"
+
+
+def test_an_agent_without_a_recording_is_not_compared_with_itself(project: Project, capsys: Capture) -> None:
+    with pytest.raises(ConfigError, match="flightdeck record --corpus sim --all --provider simulated"):
+        _comparison(project, "loop", "loop")
+    _record_gate_key(project, capsys)
+    with pytest.raises(ConfigError, match="no recording of 'chatty'"):
+        _comparison(project, "chatty", "chatty")
+
+
+def test_a_live_baseline_gets_no_credit_from_another_agents_recording(
+    project: Project, capsys: Capture
+) -> None:
+    _record_gate_key(project, capsys)
+    sides = _comparison(project, "chatty", "loop")
+    assert sides.source.startswith("baseline: live trials of chatty")
+    # loop replays its own recording cleanly, which says nothing about chatty.
+    assert not asyncio.run(sides.executor.replay_clean(sides.candidate, GATE_KEY))
+
+
+def test_a_recording_made_with_another_model_is_refused(project: Project, capsys: Capture) -> None:
+    _record_gate_key(project, capsys)
+    with pytest.raises(ConfigError, match=r"was recorded with provider simulated@.* and model simulated-v1"):
+        _comparison(project, "loop", "loop", model="simulated-v2")
+
+
+def test_a_corpus_of_two_agent_versions_is_not_one_baseline(project: Project, capsys: Capture) -> None:
+    _record_gate_key(project, capsys)
+    agent = project.root / "src" / "fake_suite" / "agents" / "loop.py"
+    agent.write_text("def run() -> str:\n    return 'changed'\n")
+    assert main(project.argv("record", "--corpus", "sim", "--task", "alpha-02")) == ExitCode.OK
+    with pytest.raises(ConfigError, match="2 versions"):
+        _comparison(project, "loop", "chatty")
+
+
+def test_gate_reads_the_corpus_of_the_provider_it_is_given(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLIGHTDECK_TEST_KEY", "k")
+    sides = ("--baseline", "loop", "--candidate", "loop")
+    for extra in ((), ("--provider", "hosted"), ("--provider", "hosted", "--model", "org/m:1")):
+        assert main(project.argv("gate", *sides, *extra)) == ExitCode.OK
+    corpora = [deps.assembly.factory.corpus for _, deps in project.calls.gate]  # type: ignore[misc]
+    assert corpora == ["sim", "hosted-hosted-model", "hosted-org_m_1"]
+
+
+HOSTILE = "\x1b]0;owned\x07\u202etxt"
+
+
+@pytest.mark.parametrize(
+    "command", [("record", "--corpus", "s", "--task", "t"), ("replay", "--corpus", "s", "--all")]
+)
+def test_a_hostile_configuration_value_is_printed_escaped(
+    project: Project, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    text = project.config.read_text()
+    project.config.write_text(text.replace('kind = "simulated"', f"kind = {json.dumps(HOSTILE)}", 1))
+    assert main(project.argv(*command, "--provider", HOSTILE)) == ExitCode.ERROR
+    out = capsys.readouterr().out
+    assert out.startswith("error: ")
+    assert out.endswith("\n")
+    assert not any(unicodedata.category(char) in {"Cc", "Cf"} for char in out[:-1]), repr(out)
+
+
+def test_an_error_quoting_a_recorded_value_is_printed_escaped(project: Project, capsys: Capture) -> None:
+    def broken(_args: argparse.Namespace) -> ExitCode:
+        raise ConfigError(f"cannot read {HOSTILE}")
+
+    assert run_boundary(broken, argparse.Namespace(json=False)) == ExitCode.ERROR
+    assert capsys.readouterr().out == "error: cannot read \\x1b]0;owned\\x07\\u202etxt\n"
+    assert run_boundary(broken, argparse.Namespace(json=True)) == ExitCode.ERROR
+    line = capsys.readouterr().out
+    assert json.loads(line)["message"] == f"cannot read {HOSTILE}"
+    assert "\x1b" not in line
+
+
+def test_gate_errors_are_one_json_document(project: Project, capsys: Capture) -> None:
+    code, out = run_json(
+        project, capsys, "gate", "--baseline", "loop", "--candidate", "loop", "--provider", "nope"
+    )
+    assert (code, out["error"]) == (ExitCode.ERROR, "ConfigError")
 
 
 def test_gc_prunes_runs_and_cassette_blobs(project: Project, capsys: Capture) -> None:

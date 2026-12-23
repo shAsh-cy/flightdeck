@@ -16,21 +16,29 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v9.0.0
       - run: uv python install 3.13
       - run: uv sync --frozen
-      - name: Unit tests and replay of the recorded corpus
+      # The tests use FIFOs, symlinks, file modes and resource limits, which Windows has
+      # not or treats differently. There, the two commands below are what is checked.
+      - name: Unit tests
+        if: runner.os != 'Windows'
         run: uv run --frozen pytest -q -m "not e2e" --timeout 600
       - name: Replay fidelity
         run: uv run --frozen flightdeck replay --corpus sim --all --json
+      - name: An unchanged agent passes the gate by replay
+        run: uv run --frozen flightdeck gate --baseline loop --candidate loop --json
 
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          # The UI build asks git for the last commit that changed results/.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v9.0.0
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: uv python install 3.13

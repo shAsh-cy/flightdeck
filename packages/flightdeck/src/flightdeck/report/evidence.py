@@ -80,7 +80,8 @@ def fidelity_item(results: ResultsDir) -> EvidenceItem:
         id="replay-fidelity",
         label="Replay fidelity",
         value=f"{summary.matched} of {summary.replayed}",
-        detail="trajectories replayed with the same hash chain, final state and verdict",
+        # A strict replay runs no tool, so it has no state to check: the recorded one stands.
+        detail="trajectories replayed with the same requests in the same order and the same final status",
         command=summary.command,
         source=source,
         status=RunStatus.MEASURED,

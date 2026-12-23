@@ -13,6 +13,7 @@ import pytest
 from flightdeck.canonical.hashing import hash_value, sha256_hex
 from flightdeck.canonical.json import canonical
 from flightdeck.cassette import FilesystemCassetteStore, key_for
+from flightdeck.cassette import files as files_module
 from flightdeck.cassette import store as store_module
 from flightdeck.cassette.files import check_depth
 from flightdeck.cassette.records import sealed_manifest
@@ -532,7 +533,14 @@ def test_symlink_escaping_the_root_is_refused(store: FilesystemCassetteStore, tm
         store.writer(REF)
 
 
-def test_symlinked_cassette_file_is_refused(store: FilesystemCassetteStore, tmp_path: Path) -> None:
+@pytest.mark.parametrize("nofollow", [getattr(os, "O_NOFOLLOW", 0), 0], ids=["unix", "windows"])
+def test_symlinked_cassette_file_is_refused(
+    store: FilesystemCassetteStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, nofollow: int
+) -> None:
+    # Windows has no O_NOFOLLOW, so there the link is looked for before opening.
+    flags = files_module._READ_FLAGS & ~files_module._NOFOLLOW | nofollow
+    monkeypatch.setattr(files_module, "_READ_FLAGS", flags)
+    monkeypatch.setattr(files_module, "_NOFOLLOW", nofollow)
     record(store, [draft(0)])
     path = _frames(store, tmp_path)
     copy = tmp_path / "copy.jsonl"

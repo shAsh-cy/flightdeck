@@ -25,10 +25,10 @@ from pathlib import Path
 from typing import Final
 
 from flightdeck.contracts.config import Limits
-from flightdeck.contracts.errors import ConfigError, FlightdeckError, QuotaExhaustedError
+from flightdeck.contracts.errors import ConfigError, FlightdeckError, InfrastructureError, QuotaExhaustedError
 from flightdeck.contracts.ports import Reservation
 
-__all__ = ["ReservationError", "SqliteQuotaLedger"]
+__all__ = ["MinuteLimitError", "OversizedRequestError", "ReservationError", "SqliteQuotaLedger"]
 
 _NO_LIMITS: Final = Limits()
 _BUSY_TIMEOUT_S: Final = 30.0
@@ -38,10 +38,25 @@ class ReservationError(FlightdeckError):
     """A reservation was settled that the ledger does not know, or with a negative cost."""
 
 
+class OversizedRequestError(InfrastructureError):
+    """One request is larger than a whole window, so neither waiting nor resuming the run
+    can help. The trial is ``errored`` (I5) and the run goes on."""
+
+
+class MinuteLimitError(QuotaExhaustedError):
+    """A per-minute limit was reached; the next window opens in ``retry_after_s``."""
+
+    def __init__(self, message: str, retry_after_s: float) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
+
+
 @dataclass(frozen=True, slots=True)
 class _Windows:
     minute: str
     day: str
+    next_minute_s: float
+    """Seconds until the next minute window opens."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,23 +69,42 @@ def _windows(now: datetime) -> _Windows:
     if now.tzinfo is None:
         raise ConfigError("the quota clock must return timezone-aware datetimes")
     utc = now.astimezone(UTC)
-    return _Windows(minute=utc.strftime("%Y-%m-%dT%H:%M:00Z"), day=utc.strftime("%Y-%m-%dT00:00:00Z"))
+    return _Windows(
+        minute=utc.strftime("%Y-%m-%dT%H:%M:00Z"),
+        day=utc.strftime("%Y-%m-%dT00:00:00Z"),
+        next_minute_s=60.0 - utc.second - utc.microsecond / 1e6,
+    )
 
 
 def _ddl() -> str:
     return resources.files("flightdeck.contracts").joinpath("runstore.sql").read_text(encoding="utf-8")
 
 
-def _check(provider: str, model: str, limits: Limits, minute: _Usage, day: _Usage, tokens: int) -> None:
-    checks = (
-        ("requests per minute", limits.requests_per_minute, minute.requests + 1),
+def _check(name: str, limits: Limits, windows: _Windows, minute: _Usage, day: _Usage, tokens: int) -> None:
+    """Refuse a reservation that would exceed a limit: the daily limits first, since
+    waiting for the next minute cannot help a day that is used up."""
+    _check_size(name, limits, tokens)
+    for what, limit, would_be in (
         ("requests per day", limits.requests_per_day, day.requests + 1),
-        ("tokens per minute", limits.tokens_per_minute, minute.tokens + tokens),
         ("tokens per day", limits.tokens_per_day, day.tokens + tokens),
-    )
-    for name, limit, would_be in checks:
+    ):
         if limit is not None and would_be > limit:
-            raise QuotaExhaustedError(f"{provider}/{model}: the {name} limit of {limit} would be exceeded")
+            raise QuotaExhaustedError(f"{name}: the {what} limit of {limit} would be exceeded")
+    for what, limit, would_be in (
+        ("requests per minute", limits.requests_per_minute, minute.requests + 1),
+        ("tokens per minute", limits.tokens_per_minute, minute.tokens + tokens),
+    ):
+        if limit is not None and would_be > limit:
+            message = f"{name}: the {what} limit of {limit} would be exceeded"
+            raise MinuteLimitError(message, windows.next_minute_s)
+
+
+def _check_size(name: str, limits: Limits, tokens: int) -> None:
+    for what, limit in (("minute", limits.tokens_per_minute), ("day", limits.tokens_per_day)):
+        if limit is not None and tokens > limit:
+            raise OversizedRequestError(
+                f"{name}: one request of about {tokens} tokens is over the limit of {limit} tokens per {what}"
+            )
 
 
 class SqliteQuotaLedger:
@@ -114,7 +148,7 @@ class SqliteQuotaLedger:
             self._prune(conn, windows)
             minute = self._usage(conn, provider, model, "minute", windows.minute)
             day = self._usage(conn, provider, model, "day", windows.day)
-            _check(provider, model, limits, minute, day, estimated_tokens)
+            _check(f"{provider}/{model}", limits, windows, minute, day, estimated_tokens)
             self._charge(conn, provider, model, windows, estimated_tokens)
             cursor = conn.execute(
                 "INSERT INTO quota_reservations (provider, model, estimated_tokens, minute_start, day_start)"

@@ -21,6 +21,7 @@ from flightdeck.contracts.results import (
     Evidence,
     GateReport,
     LabelSet,
+    OpenItems,
     PerfReport,
     ReliabilityReport,
     Scenario,
@@ -37,6 +38,7 @@ SITE_TYPES: dict[str, type] = {
     "labels.json": LabelSet,
     "stats.json": StatsValidation,
     "perf.json": PerfReport,
+    "open-items.json": OpenItems,
     "scenarios/index.json": tuple[ScenarioIndexEntry, ...],
 }
 
@@ -99,7 +101,14 @@ def test_report_writes_every_site_file_as_its_contract_type(
     reliability = msgspec.json.decode(files["reliability.json"], type=ReliabilityReport)
     providers = {(s.provider, s.fault_rate) for s in reliability.series}
     assert providers == {("simulated", 0.0), ("local", 0.0)}
-    assert {cell.fault_class for cell in reliability.heatmap} == {"tool:rate_limit"}
+    (cell,) = reliability.heatmap
+    assert cell.fault_class == "tool:rate_limit"
+    # Counted from the recorded faults, so it is known for every recorded trial.
+    recorded_faults = [
+        b'"operator":"rate_limit"' in path.read_bytes()
+        for path in (repo / "cassettes" / "sim").rglob("tool-rate_limit-30/*/frames.jsonl")
+    ]
+    assert (cell.fired_trials, cell.n_trials) == (sum(recorded_faults), len(recorded_faults))
     labels = msgspec.json.decode(files["labels.json"], type=LabelSet)
     # Distinct trajectories only: two trials that took the same path are offered once.
     assert 0 < len(labels.items) <= 8

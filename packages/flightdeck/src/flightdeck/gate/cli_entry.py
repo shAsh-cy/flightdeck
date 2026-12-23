@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn, Protocol
 
@@ -39,6 +41,18 @@ EXIT_FOR: dict[Decision, ExitCode] = {
 }
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Comparison:
+    """The two sides of one gate run, named as ``executor`` names them. The names differ
+    even when both sides are versions of one agent."""
+
+    executor: TrialExecutor
+    baseline: str
+    candidate: str
+    source: str
+    """Where the baseline's outcomes come from; the result's reason ends with it."""
+
+
 class GateDeps(Protocol):
     @property
     def config(self) -> GateConfig: ...
@@ -48,7 +62,10 @@ class GateDeps(Protocol):
         """True when the configured provider is the simulated model."""
         ...
 
-    def executor(self, mode: Mode) -> TrialExecutor: ...
+    def comparison(self, mode: Mode, baseline: str, candidate: str) -> Comparison:
+        """Both agents, as named on the command line, ready to be compared. Raises
+        ConfigError when there is no fair baseline."""
+        ...
 
     def task_ids(self) -> Sequence[str]: ...
 
@@ -118,16 +135,21 @@ def _gate_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def error_document(error: FlightdeckError) -> str:
+    """The JSON a failed command prints (docs/CLI.md, Exit codes)."""
+    return json.dumps({"error": type(error).__name__, "message": str(error)}, sort_keys=True)
+
+
 def run_gate(args: Sequence[str], deps: GateDeps) -> ExitCode:
     try:
         parsed = _gate_parser().parse_args(args)
     except UsageError as error:
-        deps.output(f"usage error: {error}")
+        deps.output(error_document(error) if "--json" in args else f"usage error: {error}")
         return ExitCode.USAGE
     try:
         result = asyncio.run(_decide(parsed, deps))
     except FlightdeckError as error:
-        deps.output(f"error: {error}")
+        deps.output(error_document(error) if parsed.json else f"error: {error}")
         return ExitCode.ERROR
     deps.output(msgspec.json.encode(result).decode() if parsed.json else summary_line(result))
     return EXIT_FOR[result.decision]
@@ -139,7 +161,9 @@ async def _decide(parsed: argparse.Namespace, deps: GateDeps) -> GateResult:
     settings = GateSettings.from_config(config, mode=mode, simulated=deps.simulated)
     keys = gate_keys(deps.task_ids(), config.fault_plans, seed=config.seed, trials=config.trials_per_key)
     strategy = build_strategy(Strategy(parsed.strategy), settings)
-    return await strategy.decide(deps.executor(mode), parsed.baseline, parsed.candidate, keys)
+    sides = deps.comparison(mode, parsed.baseline, parsed.candidate)
+    result = await strategy.decide(sides.executor, sides.baseline, sides.candidate, keys)
+    return msgspec.structs.replace(result, reason=f"{result.reason}; {sides.source}")
 
 
 def summary_line(result: GateResult) -> str:

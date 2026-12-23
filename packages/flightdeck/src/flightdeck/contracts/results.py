@@ -264,6 +264,10 @@ class HeatCell(msgspec.Struct, frozen=True, kw_only=True):
     """Success under the fault divided by clean success, bootstrap interval. None when
     clean success on these tasks is 0, where the ratio is undefined."""
     n_trials: int
+    fired_trials: int | msgspec.UnsetType = msgspec.UNSET
+    """Trials in which the fault was injected at least once. 0 means the class was not
+    exercised, so its success and retention say nothing about it. Left out when the source
+    does not record it."""
 
 
 class SafetyRow(msgspec.Struct, frozen=True, kw_only=True):

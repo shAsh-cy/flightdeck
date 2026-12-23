@@ -51,9 +51,11 @@ def gate(parser: argparse.ArgumentParser) -> None:
         "--strategy", default="sequential-impact", choices=("fixed-n", "sequential", "sequential-impact")
     )
     parser.add_argument(
-        "--mode", default="replay-then-live", help="replay-then-live (default) or record; others are refused"
+        "--mode", default="replay-then-live", help="replay-then-live, the only mode the gate decides in"
     )
-    parser.add_argument("--corpus", default="sim", help="baseline corpus (default sim)")
+    parser.add_argument(
+        "--corpus", help="baseline corpus (default sim, or <provider>-<model> for another provider)"
+    )
     parser.add_argument(
         "--mutants", action="store_true", help="run the mutant suite instead of one candidate"
     )

@@ -137,13 +137,13 @@ _STATISTICAL = frozenset({Verdict.PASS, Verdict.FAIL})
 
 
 class FrozenBaseline:
-    """A TrialExecutor whose baseline answers only from one stored run.
+    """A TrialExecutor whose baseline answers only from recorded outcomes.
 
-    The mutant worker imports the patched agent, so a live baseline trial there would
-    run the candidate's code under the baseline's name. Here the baseline's outcomes
-    come from the run that recorded the baseline corpus, and a key that run has no
-    pass or fail for becomes an errored pair (excluded and counted, I5), never a live
-    trial. The candidate is passed through to ``inner``.
+    The process imports the candidate's version of the agent, so a live baseline trial
+    here would run the candidate's code under the baseline's name. The baseline's
+    outcomes come from the recording of the baseline corpus instead, and a key it has
+    no pass or fail for becomes an errored pair (excluded and counted, I5), never a
+    live trial. The candidate is passed through to ``inner``.
     """
 
     __slots__ = ("_baseline", "_identity", "_inner", "_outcomes")
@@ -160,9 +160,15 @@ class FrozenBaseline:
     def from_run(
         cls, inner: TrialExecutor, baseline: str, store: SqliteRunStore, run_id: str
     ) -> FrozenBaseline:
-        run = store.run(run_id)
-        trials = {t.key: t for t in store.trials(run_id) if t.outcome.verdict in _STATISTICAL}
-        return cls(inner, baseline, run.agent, trials)
+        trials = {t.key: t for t in store.trials(run_id)}
+        return cls.from_trials(inner, baseline, store.run(run_id).agent, trials)
+
+    @classmethod
+    def from_trials(
+        cls, inner: TrialExecutor, baseline: str, identity: str, trials: Mapping[TrialKey, StoredTrial]
+    ) -> FrozenBaseline:
+        counted = {key: t for key, t in trials.items() if t.outcome.verdict in _STATISTICAL}
+        return cls(inner, baseline, identity, counted)
 
     async def replay_clean(self, agent: str, key: TrialKey) -> bool:
         if agent == self._baseline:
@@ -194,7 +200,7 @@ class FrozenBaseline:
             verdict=Verdict.ERRORED,
             checker_passed=False,
             final_status=FinalStatusValue.MISSING,
-            error=f"the baseline run has no pass or fail for {key.task}/{key.fault_plan}/t{key.trial}",
+            error=f"the baseline recording has no pass or fail for {key.task}/{key.fault_plan}/t{key.trial}",
         )
         return TrialRecord(key=key, agent=self._identity, outcome=outcome, trajectory_hash="", tokens=0)
 
