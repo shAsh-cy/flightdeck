@@ -209,7 +209,7 @@
         "index": 4,
         "key": "bd316b0594a0",
         "kind": "model_call",
-        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "request_text": "...9.99\",\"product_id\":\"P-042\",\"rating\":4.7,\"stock\":11},{\"name\":\"Pallas Laptop Sleeve Padded\",\"price\":\"27.99\",\"product_id\":\"P-043\",\"rating\":4.2,\"stock\":18},{\"...",
         "response_text": "search_products(query = laptop stand)",
         "status": "ok",
         "title": "model",
@@ -222,7 +222,7 @@
         "key": "a7e9b1a4d783",
         "kind": "tool_call",
         "request_text": "query = laptop stand",
-        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "response_text": "message id 4; {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":...",
         "status": "ok",
         "title": "search_products",
         "vt_ms": 0
@@ -245,7 +245,7 @@
         "index": 7,
         "key": "9bb7c5112db5",
         "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "request_text": "...8.99\",\"product_id\":\"P-049\",\"rating\":3.6,\"stock\":14},{\"name\":\"Pallas Laptop Stand Wood\",\"price\":\"34.99\",\"product_id\":\"P-050\",\"rating\":4.4,\"stock\":21}],\"tot...",
         "response_text": "compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"])",
         "status": "ok",
         "title": "model",
@@ -393,7 +393,7 @@
         "index": 3,
         "key": "f469d0873f7b",
         "kind": "model_call",
-        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Sleeve 13 inch\",\"price\":\"24.99\",\"product_id\":\"P-038\"...",
+        "request_text": "...9.99\",\"product_id\":\"P-042\",\"rating\":4.7,\"stock\":11}],\"next_cursor\":\"5\",\"total_count\":7}}",
         "response_text": "search_products(query = laptop stand)",
         "status": "ok",
         "title": "model",
@@ -406,7 +406,7 @@
         "key": "a7e9b1a4d783",
         "kind": "tool_call",
         "request_text": "query = laptop stand",
-        "response_text": "{\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":\"Tessel Laptop...",
+        "response_text": "message id 3; {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating\":4.5,\"stock\":9},{\"product_id\":\"P-046\",\"name\":...",
         "status": "ok",
         "title": "search_products",
         "vt_ms": 0
@@ -417,7 +417,7 @@
         "index": 5,
         "key": "2432a1b3291d",
         "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"items\":[{\"name\":\"Norvik Laptop Stand Aluminium\",\"price\":\"39.99\",\"product_id\":\"P-045...",
+        "request_text": "...8.99\",\"product_id\":\"P-049\",\"rating\":3.6,\"stock\":14}],\"next_cursor\":\"5\",\"total_count\":6}}",
         "response_text": "compare(product_ids = [\"P-049\",\"P-041\",\"P-046\"])",
         "status": "ok",
         "title": "model",
@@ -514,7 +514,7 @@
     },
     {
       "row": 3,
-      "text": "Baseline step 4: requests the next page of search_products (query = laptop sleeve, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":...."
+      "text": "Baseline step 4: requests the next page of search_products (query = laptop sleeve, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-043\",\"name\":\"Pallas Laptop Sleeve Padded\",\"price_minor\":2799,\"rating\":..."
     },
     {
       "row": 4,
@@ -522,11 +522,11 @@
     },
     {
       "row": 6,
-      "text": "Baseline step 6, candidate step 5: both send the same request to search_products; the baseline gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...; the candidate gets {\"items\":[{\"product_id\":\"P-045\",\"name\":\"Norvik Laptop Stand Aluminium\",\"price_minor\":3999,\"rating...."
+      "text": "Baseline step 6, candidate step 5: both send the same request to search_products and get the same answer; only the message id differs, 4 in the baseline and 3 in the candidate."
     },
     {
       "row": 7,
-      "text": "Baseline step 7: requests the next page of search_products (query = laptop stand, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+      "text": "Baseline step 7: requests the next page of search_products (query = laptop stand, cursor = 5) and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4..."
     },
     {
       "row": 8,
@@ -538,7 +538,7 @@
     },
     {
       "row": 9,
-      "text": "Baseline step 9, candidate step 7: the baseline gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...; the candidate gets {\"products\":[{\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\"...."
+      "text": "Baseline step 9, candidate step 7: the responses differ: products[0].product_id is P-044 in the baseline and P-049 in the candidate; products[0].name is Ostra Laptop Sleeve Slim in the baseline and Arden Laptop Stand Travel in the candidate; and 13 more."
     },
     {
       "row": 10,
@@ -550,7 +550,7 @@
     },
     {
       "row": 11,
-      "text": "Baseline step 11, candidate step 9: the baseline gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...; the candidate gets {\"product_id\":\"P-049\",\"name\":\"Arden Laptop Stand Travel\",\"price_minor\":1899,\"rating\":3.6,\"stock\":...."
+      "text": "Baseline step 11, candidate step 9: the responses differ: product_id is P-044 in the baseline and P-049 in the candidate; name is Ostra Laptop Sleeve Slim in the baseline and Arden Laptop Stand Travel in the candidate; and 3 more."
     },
     {
       "row": 12,
@@ -562,7 +562,7 @@
     },
     {
       "row": 13,
-      "text": "Baseline step 13, candidate step 11: the baseline gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-044\",\"P-049\",\"P-041\"],\"version\":1}; the candidate gets {\"shortlist_id\":\"S-0001\",\"product_ids\":[\"P-049\",\"P-041\",\"P-046\"],\"version\":1}."
+      "text": "Baseline step 13, candidate step 11: the responses differ: product_ids is [\"P-044\",\"P-049\",\"P-041\"] in the baseline and [\"P-049\",\"P-041\",\"P-046\"] in the candidate."
     },
     {
       "row": 14,

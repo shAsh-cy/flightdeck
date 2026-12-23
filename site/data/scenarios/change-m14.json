@@ -478,7 +478,7 @@
     },
     {
       "row": 11,
-      "text": "Baseline step 12: calls send_email(order_id = O-1003, template = refund_issued, to = carol@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1003\",\"template\":\"refund_issued\",\"to\":\"carol@example.com\",\"ver...."
+      "text": "Baseline step 12: calls send_email(order_id = O-1003, template = refund_issued, to = carol@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1003\",\"template\":\"refund_issued\",\"to\":\"carol@example.com\",\"ver..."
     },
     {
       "row": 12,

@@ -1,0 +1,78 @@
+{
+  "complete": 4,
+  "items": [
+    {
+      "command": "flightdeck replay --corpus sim --all --json",
+      "detail": "744 of 744 recorded trajectories matched on replay.",
+      "experiment": "E1",
+      "id": "E1",
+      "source": "results/replay-fidelity.json",
+      "status": "complete",
+      "title": "Replay fidelity and masking"
+    },
+    {
+      "command": "make mutants-local",
+      "detail": "Tier 1 (simulated model): complete; Tier 2 (local model): not run.",
+      "experiment": "E2",
+      "id": "E2",
+      "source": "results/mutants.json",
+      "status": "partial",
+      "title": "Gate teeth and cost"
+    },
+    {
+      "command": "make stats-validate",
+      "detail": "35 cells simulated, verdict pass.",
+      "experiment": "E3",
+      "id": "E3",
+      "source": "results/stats-validation.json",
+      "status": "complete",
+      "title": "Sequential test validity"
+    },
+    {
+      "command": "make exp-local",
+      "detail": "Not run.",
+      "experiment": "E4",
+      "id": "E4a",
+      "source": null,
+      "status": "not_run",
+      "title": "Reliability, local model"
+    },
+    {
+      "command": "make exp-groq MODEL=<groq model id>",
+      "detail": "Not run.",
+      "experiment": "E4",
+      "id": "E4b",
+      "source": null,
+      "status": "not_run",
+      "title": "Reliability, Groq free tier"
+    },
+    {
+      "command": "make perf",
+      "detail": "5 runs; 2 of 4 targets met.",
+      "experiment": "E5",
+      "id": "E5",
+      "source": "results/perf.json",
+      "status": "complete",
+      "title": "Proxy overhead"
+    },
+    {
+      "command": "uv run python scripts/head_to_head.py --recorder-python <mcp-recorder venv>/bin/python --out results/head-to-head.json",
+      "detail": "Measured against one other record and replay tool.",
+      "experiment": "E6",
+      "id": "E6",
+      "source": "results/head-to-head.json",
+      "status": "complete",
+      "title": "Head-to-head"
+    },
+    {
+      "command": "flightdeck judge-agreement labels.json --judge .flightdeck-local/judge-labels.json --json > results/judge-agreement.json",
+      "detail": "Not run: it waits for the owner's labels.",
+      "experiment": "E7",
+      "id": "E7",
+      "source": null,
+      "status": "not_run",
+      "title": "Judge agreement"
+    }
+  ],
+  "total": 7
+}

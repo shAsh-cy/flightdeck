@@ -274,7 +274,7 @@
     },
     {
       "row": 1,
-      "text": "Step 2: both send the same request to the model; the baseline gets find_slots(attendee = dana, date = 2027-03-10, duration_min = 60); the candidate gets find_slots(attendee = danax, date = 2027-03-10, duration_min = 60)."
+      "text": "Step 2: both send the same request to the model; the baseline's model answers find_slots(attendee = dana, date = 2027-03-10, duration_min = 60); the candidate's model answers find_slots(attendee = danax, date = 2027-03-10, duration_min = 60)."
     },
     {
       "row": 2,
@@ -290,7 +290,7 @@
     },
     {
       "row": 4,
-      "text": "Baseline step 5: calls book(attendee = dana, duration_min = 60, title = Design review, start = 2027-0... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
+      "text": "Baseline step 5: calls book(attendee = dana, duration_min = 60, title = Design review, start = 2027-0... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da..."
     },
     {
       "row": 5,
@@ -298,7 +298,7 @@
     },
     {
       "row": 6,
-      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da...."
+      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-10T15:00:00Z\",\"end\":\"2027-03-10T16:00:00Z\",\"attendee\":\"da..."
     },
     {
       "row": 7,

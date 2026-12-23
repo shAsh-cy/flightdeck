@@ -378,7 +378,7 @@
     },
     {
       "row": 5,
-      "text": "Baseline step 6: retries search_products and gets {\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"st...."
+      "text": "Baseline step 6: retries search_products and gets {\"items\":[{\"product_id\":\"P-070\",\"name\":\"Norvik Desk Lamp LED\",\"price_minor\":2999,\"rating\":4.2,\"st..."
     },
     {
       "row": 6,

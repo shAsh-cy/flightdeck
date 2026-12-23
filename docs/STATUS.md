@@ -52,16 +52,18 @@ The interaction checks (`ui/tests/e2e/interaction.spec.ts`, run first and alone 
 
 ## Missed targets
 
-From `results/perf.json` (E5, `make perf`, five runs at commit 6cd7d26, WSL2 on 6 cores shared with a mutant run; the load average, 3 to 7, is from `uptime` and not recorded in the file). Medians across runs; docs/PERF.md has the minimum and maximum and how each part was measured.
+From `results/perf.json` (E5, `make perf`, five runs on 2026-12-23, WSL2 on 6 cores with nothing else running; the load average was 1.8 at the start, from the shell and not recorded in the file). Medians across runs; docs/PERF.md has the minimum, the maximum and where the time goes. Two of the four targets are met.
 
-| Target | Measured | Main cost |
-|---|---|---|
-| Tool channel p50 overhead at most 1 ms (floor 2.59 ms, so 1 ms applies) | 18.14 ms | measured: the fsync of each step to the spool, 11.37 ms per call (the `spool` stage), and under 0.1 ms for the six pipeline stages together; the other 6.7 ms is not timed (likely the second stdio hop through the proxy process and the hub step ticket) |
-| Tool channel p99 overhead at most 3 times p50 (54.43 ms) | 59.48 ms | not attributed: no stage records a p99 (fsync tail latency is a guess) |
-| Model channel p50 overhead at most 1 ms (floor 1.52 ms) | 3.36 ms | a second HTTP hop (agent to gateway, gateway to upstream); one hop's floor here is above 1 ms on its own |
-| Model channel p99 overhead at most 3 times p50 (10.07 ms) | 17.76 ms | not attributed: no stage records a p99 |
+| Target | 2026-12-20 | 2026-12-23 | Result | Main cost now |
+|---|---|---|---|---|
+| Tool channel p50 overhead at most 1 ms | 18.14 ms | 1.08 ms | missed | the step ticket, one loopback request per call (0.41 ms), and the second stdio hop through the proxy process (0.20 ms); 0.19 ms is not attributed |
+| Tool channel p99 overhead at most 3 times p50 | 59.48 ms | 1.69 ms | met | |
+| Model channel p50 overhead at most 1 ms | 3.36 ms | 1.59 ms | missed | the second HTTP hop, gateway to provider (1.22 ms); one hop is above 1 ms on its own here |
+| Model channel p99 overhead at most 3 times p50 | 17.76 ms | 4.11 ms | met | |
 
-The targets are unchanged. Meeting them would need an in-process transport or an fsync policy other than one per step, and neither is built.
+The first run shared the machine with a mutant run (load 3 to 7), so not all of the difference is due to the code. The largest change in the code: the tool channel no longer waits for an fsync at every step (11.37 ms per call in the first run). The spool is synced once, before the cassette is sealed (docs/ADR/0017-spool-durability.md). The targets are unchanged, and docs/PERF.md says why the two misses stay.
+
+Frame rates of the site (`results/ui-fps.json`, `make ui-fps`, load 1.8 to 2.4): with the processor slowed 4 times, the 5th percentile was 29.9 frames per second for the hero and 59.5 for the loading screen, the particles and the flap board (limit 24). Without slowing, every median was 59.9 (limit 50).
 
 ## Unexercised
 

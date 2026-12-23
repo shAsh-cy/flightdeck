@@ -43,6 +43,12 @@
   },
   {
     "curated": false,
+    "file": "scenarios/change-m11.json",
+    "id": "change-m11",
+    "title": "M11: model call limit lowered from 12 to 4"
+  },
+  {
+    "curated": false,
     "file": "scenarios/change-m12.json",
     "id": "change-m12",
     "title": "M12: get_refund_status removed from the model-facing tool list"

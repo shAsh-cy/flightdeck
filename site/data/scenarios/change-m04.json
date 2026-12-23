@@ -562,15 +562,15 @@
     },
     {
       "row": 8,
-      "text": "Baseline step 9: retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4...."
+      "text": "Baseline step 9: retries search_products and gets {\"items\":[{\"product_id\":\"P-050\",\"name\":\"Pallas Laptop Stand Wood\",\"price_minor\":3499,\"rating\":4.4..."
     },
     {
       "row": 9,
-      "text": "Baseline step 10, candidate step 9: the model requests differ, and both models answer HTTP 429: rate limited."
+      "text": "Baseline step 10, candidate step 9: the baseline sends this at 30500 ms virtual time, the candidate at 30000 ms virtual time."
     },
     {
       "row": 9,
-      "text": "Baseline step 10, candidate step 9: the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Baseline step 10, candidate step 9: the model requests differ, and the fault plan answers the model request with HTTP 429 for 2 s (rate_limit) on both sides."
     },
     {
       "row": 10,
@@ -578,7 +578,7 @@
     },
     {
       "row": 11,
-      "text": "Baseline step 12: calls compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":...."
+      "text": "Baseline step 12: calls compare(product_ids = [\"P-044\",\"P-049\",\"P-041\"]) and gets {\"products\":[{\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":..."
     },
     {
       "row": 12,
@@ -586,7 +586,7 @@
     },
     {
       "row": 13,
-      "text": "Baseline step 14: calls get_product(product_id = P-044) and gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2...."
+      "text": "Baseline step 14: calls get_product(product_id = P-044) and gets {\"product_id\":\"P-044\",\"name\":\"Ostra Laptop Sleeve Slim\",\"price_minor\":1799,\"rating\":3.8,\"stock\":2..."
     },
     {
       "row": 14,

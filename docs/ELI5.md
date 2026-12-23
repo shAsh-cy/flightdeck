@@ -105,15 +105,15 @@ The times below were measured with a shell timer on 2026-12-23, on a machine wit
 
 **1. `git clone`** copies the project to your machine. The time depends on your connection.
 
-**2. `make setup`** installs the packages the project needs. It took 5 seconds here because the packages had been downloaded before. The first time it has to download them, so it takes longer.
+**2. `make setup`** installs the packages the project needs. It took 6 seconds here because the packages had been downloaded before. The first time it has to download them, so it takes longer.
 
 ```
-Checked 86 packages in 7ms
+Installed 86 packages in 236ms
 ...
-added 242 packages in 5s
+added 240 packages in 5s
 ```
 
-**3. `flightdeck replay`** plays all 744 recordings back against the agent. It took 3 minutes 21 seconds.
+**3. `flightdeck replay`** plays all 744 recordings back against the agent. It took 23 seconds on Linux. On Windows, steps 3 and 4 took about 3 minutes together.
 
 ```
 {"command": "flightdeck replay --corpus sim --all", "matched": 744, "mismatches": [], "model_tokens": 0, "replayed": 744, "simulated": true, "tool_side_effects": 0}
@@ -121,15 +121,15 @@ added 242 packages in 5s
 
 Read it like this: 744 recordings were played back and 744 matched. No text was sent to a model (`model_tokens`) and no tool was used (`tool_side_effects`). `simulated` reminds you that the recordings come from the simulated model. The same result is written to `results/replay-fidelity.json`.
 
-**4. `flightdeck gate`** asks for a go or no-go on the agent in your folder. `loop` is the name of the test agent. You have not changed it, so the answer should be `pass`. It took 1 minute 25 seconds.
+**4. `flightdeck gate`** asks for a go or no-go on the agent in your folder. `loop` is the name of the test agent. You have not changed it, so the answer should be `pass`. It took 11 seconds.
 
 ```
-{"strategy":"sequential-impact","decision":"pass", ... "trials":0,"tokens":0, ... "tasks_total":24,"tasks_replayed_clean":24, ... "simulated":true,"reason":"complete replay match: all 24 tasks replayed every recorded key cleanly"}
+{"strategy":"sequential-impact","decision":"pass", ... "trials":0,"tokens":0, ... "tasks_total":24,"tasks_replayed_clean":24, ... "simulated":true,"reason":"complete replay match: all 24 tasks replayed every recorded key cleanly; baseline: recorded corpus sim, loop@139bae4d5778"}
 ```
 
-`trials` is 0 because every task replayed cleanly, so there was nothing left to run.
+`trials` is 0 because every task replayed cleanly, so there was nothing left to run. The last part names the old version you were compared with: the recordings that come with the project.
 
-**5. `make ui-build`** builds the website. It took 6 seconds. It ends with a list of files and the line `built in 280ms`.
+**5. `make ui-build`** builds the website. It took 9 seconds. It ends with a list of files and a line such as `built in 3.19s`.
 
 **6. `flightdeck ui`** shows the website on your own machine. It was ready in about 1 second. Open the address it prints. Press Ctrl+C in the terminal to stop it.
 
@@ -152,7 +152,7 @@ A bar at the top switches between the views and between the night and day themes
 A plate that says "Simulated model, not a measurement of any LLM" marks numbers that do not come from a real model. "LLM" is short for large language model.
 
 - **Flight replay (the first page).** Two routes on a map: the old agent and the new one doing the same task. Each dot is a step. They run together until the first difference. An amber mark shows where Flightdeck caused a fault. The end of each route shows what happened, for example "2 refunds for 1 order". Drag the slider to go step by step. The text beside it says what happened at that step, and the tape below shows the full messages.
-- **Reliability.** Lines that start high on the left and fall to the right. The left end is "one try works". The right end is "eight in a row work". There is one line per fault rate. The shaded band is how sure the number is: a wide band means less sure. The table below shows the result for each kind of fault, with the number of runs in each cell. The stale-read cell says nothing about stale reads yet, because that fault never happened in the recorded runs ([WRONG.md](WRONG.md), entry 24).
+- **Reliability.** Lines that start high on the left and fall to the right. The left end is "one try works". The right end is "eight in a row work". There is one line per fault rate. The shaded band is how sure the number is: a wide band means less sure. The table below shows the result for each kind of fault, with the number of runs in each cell. The stale-read cell says "not exercised", because that fault never happened in the recorded runs ([WRONG.md](WRONG.md), entry 24).
 - **Gate.** A departures board. Each row is one change to the agent. CAUGHT means the gate stopped a mistake. MISSED means a mistake got through, with a link to the reason. NULL OK means a harmless change was let through, as it should be. Above the board, three gauges compare how much work each way of running the gate needed.
 - **Labelling.** A tool for people. It shows one recorded run and asks: did this go well or not? Your answers stay in your browser until you export them to a file.
 - **Open items.** The experiments that have not been run, each with the command that runs it.
@@ -231,6 +231,6 @@ For how the parts fit together, read [DESIGN.md](DESIGN.md) next.
 - The reliability runs with a real model, on this machine (`make exp-local`) and with a hosted model (`make exp-groq MODEL=<model id>`), have not been run.
 - The mistakes in the agent's instructions, M09 and M10, can be tested only with a real model, because the simulated one does not read text for meaning (`make mutants-local`, not run).
 - The comparison between a person's labels and a model's labels waits for a person to label at least 30 runs.
-- Flightdeck adds more delay to each call than its own targets allow. The measured values are in [PERF.md](PERF.md).
+- Flightdeck adds about 1.1 milliseconds to a typical tool call and 1.6 to a model call. Its own target is 1, so both miss it. The measurement is in [PERF.md](PERF.md).
 
 The full list, with every target that was missed, is in [STATUS.md](STATUS.md). What went wrong while building it, and what was learned, is in [WRONG.md](WRONG.md).

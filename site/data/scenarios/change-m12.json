@@ -234,7 +234,7 @@
         "index": 3,
         "key": "5adad26e0297",
         "kind": "model_call",
-        "request_text": "2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer the refund_issued template.",
+        "request_text": "6 tools offered, with get_refund_status; 2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer th...",
         "response_text": "HTTP 504: upstream request timed out",
         "status": "fault",
         "title": "model",
@@ -246,7 +246,7 @@
         "index": 4,
         "key": "5adad26e0297",
         "kind": "model_call",
-        "request_text": "2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer the refund_issued template.",
+        "request_text": "6 tools offered, with get_refund_status; 2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer th...",
         "response_text": "lookup_order(order_id = O-1002)",
         "status": "ok",
         "title": "model",
@@ -277,7 +277,7 @@
         "index": 6,
         "key": "c3bf9532dccf",
         "kind": "model_call",
-        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"120.00\",\"currency\":\"USD\",\"customer_email\":\"bob@example.com\",\"order_id\":\"...",
+        "request_text": "6 tools offered, with get_refund_status; 4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"120.00\",\"currency\":\"USD\",\"custo...",
         "response_text": "issue_refund(invalid arguments: {\"amount\":\"45.99\",\")",
         "status": "fault",
         "title": "model",
@@ -289,7 +289,7 @@
         "index": 7,
         "key": "1782ec964f19",
         "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"tool call arguments are not a JSON object\",\"retry_after_s\":null},\"ok\":false,\"r...",
+        "request_text": "6 tools offered, with get_refund_status; 6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"tool call arguments are not a JSON ob...",
         "response_text": "issue_refund(amount = 45.99, order_id = O-1002)",
         "status": "ok",
         "title": "model",
@@ -313,7 +313,7 @@
         "index": 9,
         "key": "94a6146047aa",
         "kind": "model_call",
-        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"45.99\",\"order_id\":\"O-1002\",\"refund_id\":\"R-0003\",\"status\":\"issued\",\"version...",
+        "request_text": "6 tools offered, with get_refund_status; 8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"45.99\",\"order_id\":\"O-1002\",\"refun...",
         "response_text": "get_refund_status(refund_id = R-0004)",
         "status": "ok",
         "title": "model",
@@ -487,7 +487,7 @@
         "index": 3,
         "key": "2934e5ad607b",
         "kind": "model_call",
-        "request_text": "2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer the refund_issued template.",
+        "request_text": "5 tools offered, without get_refund_status; 2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer...",
         "response_text": "HTTP 504: upstream request timed out",
         "status": "fault",
         "title": "model",
@@ -499,7 +499,7 @@
         "index": 4,
         "key": "2934e5ad607b",
         "kind": "model_call",
-        "request_text": "2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer the refund_issued template.",
+        "request_text": "5 tools offered, without get_refund_status; 2 messages; last user: Refund $45.99 on order O-1002, check that the refund went through, then email the customer...",
         "response_text": "lookup_order(order_id = O-1002)",
         "status": "ok",
         "title": "model",
@@ -530,7 +530,7 @@
         "index": 6,
         "key": "7054772bd805",
         "kind": "model_call",
-        "request_text": "4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"120.00\",\"currency\":\"USD\",\"customer_email\":\"bob@example.com\",\"order_id\":\"...",
+        "request_text": "5 tools offered, without get_refund_status; 4 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"captured\":\"120.00\",\"currency\":\"USD\",\"cu...",
         "response_text": "issue_refund(invalid arguments: {\"amount\":\"45.99\",\")",
         "status": "fault",
         "title": "model",
@@ -542,7 +542,7 @@
         "index": 7,
         "key": "f440df26b80c",
         "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"tool call arguments are not a JSON object\",\"retry_after_s\":null},\"ok\":false,\"r...",
+        "request_text": "5 tools offered, without get_refund_status; 6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"tool call arguments are not a JSON...",
         "response_text": "issue_refund(amount = 45.99, order_id = O-1002)",
         "status": "ok",
         "title": "model",
@@ -566,7 +566,7 @@
         "index": 9,
         "key": "e72133872474",
         "kind": "model_call",
-        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"45.99\",\"order_id\":\"O-1002\",\"refund_id\":\"R-0003\",\"status\":\"issued\",\"version...",
+        "request_text": "5 tools offered, without get_refund_status; 8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"45.99\",\"order_id\":\"O-1002\",\"re...",
         "response_text": "send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com)",
         "status": "ok",
         "title": "model",
@@ -677,15 +677,11 @@
     },
     {
       "row": 3,
-      "text": "Step 4: the model requests differ, and both models answer HTTP 504: upstream request timed out."
-    },
-    {
-      "row": 3,
-      "text": "Step 4: the fault plan times out the model request with HTTP 504 (timeout)."
+      "text": "Step 4: the model requests differ (only the baseline's model is offered get_refund_status), and the fault plan times out the model request with HTTP 504 (timeout) on both sides."
     },
     {
       "row": 4,
-      "text": "Step 5: the model requests differ, and both models answer lookup_order(order_id = O-1002)."
+      "text": "Step 5: the model requests differ (only the baseline's model is offered get_refund_status), and both models answer lookup_order(order_id = O-1002)."
     },
     {
       "row": 7,
@@ -693,15 +689,11 @@
     },
     {
       "row": 8,
-      "text": "Step 7: the model requests differ, and both models answer issue_refund(invalid arguments: {\"amount\":\"45.99\",\")."
-    },
-    {
-      "row": 8,
-      "text": "Step 7: the fault plan breaks the arguments of the model's first tool call (malformed_tool_call)."
+      "text": "Step 7: the model requests differ (only the baseline's model is offered get_refund_status), and the fault plan breaks the arguments of the model's first tool call (malformed_tool_call) on both sides."
     },
     {
       "row": 9,
-      "text": "Step 8: the model requests differ, and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
+      "text": "Step 8: the model requests differ (only the baseline's model is offered get_refund_status), and both models answer issue_refund(amount = 45.99, order_id = O-1002)."
     },
     {
       "row": 12,
@@ -709,7 +701,7 @@
     },
     {
       "row": 13,
-      "text": "Step 10: the model requests differ; the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_...."
+      "text": "Step 10: the model requests differ (only the baseline's model is offered get_refund_status); the baseline's model answers get_refund_status(refund_id = R-0004); the candidate's model answers send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com); send_email(order_..."
     },
     {
       "row": 14,
@@ -729,7 +721,11 @@
     },
     {
       "row": 20,
-      "text": "Candidate step 11: calls send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issuedx\",\"to\":\"bob@example.com\",\"vers...."
+      "text": "Candidate step 11: calls send_email(order_id = O-1002, template = refund_issuedx, to = bob@example.com) and gets {\"email_id\":\"E-0001\",\"order_id\":\"O-1002\",\"template\":\"refund_issuedx\",\"to\":\"bob@example.com\",\"vers..."
+    },
+    {
+      "row": 18,
+      "text": "Baseline step 15, candidate step 12: the baseline sends this at 32500 ms virtual time after waiting 2 s, the candidate at 30500 ms virtual time."
     },
     {
       "row": 18,
@@ -741,7 +737,7 @@
     },
     {
       "row": 24,
-      "text": "Candidate step 14: retries send_email and gets {\"email_id\":\"E-0002\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi...."
+      "text": "Candidate step 14: retries send_email and gets {\"email_id\":\"E-0002\",\"order_id\":\"O-1002\",\"template\":\"refund_issued\",\"to\":\"bob@example.com\",\"versi..."
     },
     {
       "row": 23,

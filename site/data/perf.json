@@ -1,6 +1,6 @@
 {
   "command": "python -m flightdeck.report.perf --runs 5 --out results/perf.json",
-  "commit": "6cd7d2673471",
+  "commit": "eddf6c8b7ab4",
   "machine": "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18",
   "metrics": [
     {
@@ -9,9 +9,9 @@
       "met": null,
       "target": "none (floor)",
       "value": {
-        "maximum": 3233.849,
-        "median": 2592.255,
-        "minimum": 2128.446,
+        "maximum": 2074.537,
+        "median": 1950.133,
+        "minimum": 1739.037,
         "unit": "us"
       }
     },
@@ -21,9 +21,9 @@
       "met": null,
       "target": "none (floor)",
       "value": {
-        "maximum": 14911.925,
-        "median": 9778.18,
-        "minimum": 4122.93,
+        "maximum": 3551.296,
+        "median": 3326.294,
+        "minimum": 3024.092,
         "unit": "us"
       }
     },
@@ -33,21 +33,21 @@
       "met": false,
       "target": "at most 1 ms or 10% of the floor, whichever is larger",
       "value": {
-        "maximum": 19838.82,
-        "median": 18143.929,
-        "minimum": 14949.188,
+        "maximum": 1166.961,
+        "median": 1082.504,
+        "minimum": 1053.12,
         "unit": "us"
       }
     },
     {
       "id": "tool_overhead_p99",
       "label": "MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p99",
-      "met": false,
+      "met": true,
       "target": "at most 3 times the p50 overhead",
       "value": {
-        "maximum": 174977.204,
-        "median": 59484.388,
-        "minimum": 43598.822,
+        "maximum": 1912.619,
+        "median": 1688.346,
+        "minimum": 1292.48,
         "unit": "us"
       }
     },
@@ -57,9 +57,9 @@
       "met": null,
       "target": "none (floor)",
       "value": {
-        "maximum": 1801.951,
-        "median": 1524.81,
-        "minimum": 1370.137,
+        "maximum": 1229.715,
+        "median": 1188.15,
+        "minimum": 1128.533,
         "unit": "us"
       }
     },
@@ -69,9 +69,9 @@
       "met": null,
       "target": "none (floor)",
       "value": {
-        "maximum": 6397.227,
-        "median": 4602.114,
-        "minimum": 3042.481,
+        "maximum": 2466.634,
+        "median": 2225.922,
+        "minimum": 2127.183,
         "unit": "us"
       }
     },
@@ -81,34 +81,73 @@
       "met": false,
       "target": "at most 1 ms or 10% of the floor, whichever is larger",
       "value": {
-        "maximum": 4137.492,
-        "median": 3356.932,
-        "minimum": 2634.757,
+        "maximum": 1988.452,
+        "median": 1590.295,
+        "minimum": 1318.681,
         "unit": "us"
       }
     },
     {
       "id": "model_overhead_p99",
       "label": "HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p99",
-      "met": false,
+      "met": true,
       "target": "at most 3 times the p50 overhead",
       "value": {
-        "maximum": 87744.61,
-        "median": 17756.023,
-        "minimum": 6382.817,
+        "maximum": 5010.734,
+        "median": 4112.768,
+        "minimum": 3642.085,
         "unit": "us"
+      }
+    },
+    {
+      "id": "replay_throughput",
+      "label": "Strict replay of whole trajectories, one process",
+      "met": null,
+      "target": "none",
+      "value": {
+        "maximum": 49.8151,
+        "median": 48.3909,
+        "minimum": 43.303,
+        "unit": "trajectories/s"
       }
     }
   ],
   "runs": 5,
   "stage_breakdown_us": {
-    "cassette": 1.128,
-    "fault_decision": 44.515,
-    "forward": 21.032,
-    "framing": 2.032,
-    "normalise_hash": 7.537,
-    "redaction": 10.581,
-    "spool": 11371.5745
+    "cassette": 0.953,
+    "cassette_lookup": 1.564,
+    "fault_decision": 42.747,
+    "forward": 19.461,
+    "framing": 1.969,
+    "model.cassette": 3.556,
+    "model.faults": 13.672,
+    "model.handler": 157.163,
+    "model.key": 24.1655,
+    "model.provider": 33.604,
+    "model.quota": 209.7735,
+    "model.redaction": 52.599,
+    "model.unattributed": -124.1275,
+    "model.upstream": 1219.8895,
+    "normalise_hash": 7.126,
+    "redaction": 9.797,
+    "replay.key": 600.0487,
+    "replay.load_cassette": 1645.5128,
+    "replay.lookup": 501.7683,
+    "replay.other": 9119.6307,
+    "replay.redaction": 7237.693,
+    "replay.seed_state": 1372.6644,
+    "spool": 12.8415,
+    "tool.cassette": 4.232,
+    "tool.faults": 7.106,
+    "tool.framing": 15.472,
+    "tool.hub": 29.6345,
+    "tool.key": 31.142,
+    "tool.loop": 39.7665,
+    "tool.redaction": 114.7335,
+    "tool.relay_hop": 197.431,
+    "tool.spool": 39.572,
+    "tool.ticket": 413.482,
+    "tool.unattributed": 189.9325
   },
   "status": "measured"
 }

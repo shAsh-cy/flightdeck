@@ -307,11 +307,15 @@
     },
     {
       "row": 2,
-      "text": "Step 3: both send the same request to the model; the baseline gets find_slots(attendee = priya, date = 2027-03-16, duration_min = 60); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
+      "text": "Step 3: the baseline sends this at 2000 ms virtual time after waiting 2 s, the candidate at 0 ms virtual time without waiting the 2 s it was told to."
+    },
+    {
+      "row": 2,
+      "text": "Step 3: both send the same request to the model; the baseline's model answers find_slots(attendee = priya, date = 2027-03-16, duration_min = 60); for the candidate the fault plan answers the model request with HTTP 429 for 2 s (rate_limit)."
     },
     {
       "row": 3,
-      "text": "Baseline step 4: calls find_slots(attendee = priya, date = 2027-03-16, duration_min = 60) and gets {\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:0...."
+      "text": "Baseline step 4: calls find_slots(attendee = priya, date = 2027-03-16, duration_min = 60) and gets {\"items\":[{\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\"},{\"start\":\"2027-03-16T06:0..."
     },
     {
       "row": 4,
@@ -319,7 +323,7 @@
     },
     {
       "row": 5,
-      "text": "Baseline step 6: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 6: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr..."
     },
     {
       "row": 6,

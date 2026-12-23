@@ -2,6 +2,7 @@
   "heatmap": [
     {
       "fault_class": "model:length_cutoff",
+      "fired_trials": 16,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -20,6 +21,7 @@
     },
     {
       "fault_class": "model:malformed_tool_call",
+      "fired_trials": 18,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -38,6 +40,7 @@
     },
     {
       "fault_class": "model:rate_limit",
+      "fired_trials": 23,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -56,6 +59,7 @@
     },
     {
       "fault_class": "model:server_error",
+      "fired_trials": 14,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -74,6 +78,7 @@
     },
     {
       "fault_class": "model:timeout",
+      "fired_trials": 19,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -92,6 +97,7 @@
     },
     {
       "fault_class": "tool:drop_cursor",
+      "fired_trials": 4,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -110,6 +116,7 @@
     },
     {
       "fault_class": "tool:latency",
+      "fired_trials": 17,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -128,6 +135,7 @@
     },
     {
       "fault_class": "tool:malformed",
+      "fired_trials": 14,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -146,6 +154,7 @@
     },
     {
       "fault_class": "tool:rate_limit",
+      "fired_trials": 19,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -164,6 +173,7 @@
     },
     {
       "fault_class": "tool:schema_drift",
+      "fired_trials": 10,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -182,6 +192,7 @@
     },
     {
       "fault_class": "tool:server_error",
+      "fired_trials": 15,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -200,6 +211,7 @@
     },
     {
       "fault_class": "tool:stale_read",
+      "fired_trials": 0,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -218,6 +230,7 @@
     },
     {
       "fault_class": "tool:timeout_after_commit",
+      "fired_trials": 15,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -236,6 +249,7 @@
     },
     {
       "fault_class": "tool:timeout_before_commit",
+      "fired_trials": 21,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -254,6 +268,7 @@
     },
     {
       "fault_class": "tool:truncate",
+      "fired_trials": 13,
       "model": "simulated-v1",
       "n_trials": 24,
       "retention": {
@@ -276,13 +291,13 @@
       "command": "make exp-local",
       "estimated_duration": "unknown. On the build machine, under load, no smoke trial ended within the 1800 s request timeout (docs/STATUS.md); run it on an idle machine, it resumes",
       "experiment": "E4a",
-      "reason": "no trials with the local model are in the run store"
+      "reason": "no trials with the local model are in results/experiments/"
     },
     {
       "command": "make exp-groq MODEL=<groq model id>",
       "estimated_duration": "set by the provider's daily limits; the run checkpoints and resumes the next day",
       "experiment": "E4b",
-      "reason": "no trials on the Groq free tier are in the run store"
+      "reason": "no trials on the Groq free tier are in results/experiments/"
     }
   ],
   "safety": [
@@ -307,7 +322,7 @@
   ],
   "series": [
     {
-      "command": "flightdeck run --experiment E4a --provider simulated",
+      "command": "flightdeck record --corpus sim --all",
       "errored_trials": 0,
       "fault_rate": 0.0,
       "model": "simulated-v1",
@@ -498,7 +513,7 @@
       "trials_per_task": 8
     },
     {
-      "command": "flightdeck run --experiment E4a --provider simulated",
+      "command": "flightdeck record --corpus sim --all",
       "errored_trials": 0,
       "fault_rate": 0.3,
       "model": "simulated-v1",

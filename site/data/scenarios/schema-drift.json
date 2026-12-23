@@ -326,7 +326,7 @@
     },
     {
       "row": 4,
-      "text": "Baseline step 5: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 5: calls book(attendee = priya, duration_min = 60, title = Interview, start = 2027-03-1... and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr..."
     },
     {
       "row": 5,
@@ -334,7 +334,7 @@
     },
     {
       "row": 6,
-      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr...."
+      "text": "Baseline step 7: calls get_booking(booking_id = B-0010) and gets {\"booking_id\":\"B-0010\",\"start\":\"2027-03-16T05:00:00Z\",\"end\":\"2027-03-16T06:00:00Z\",\"attendee\":\"pr..."
     },
     {
       "row": 7,

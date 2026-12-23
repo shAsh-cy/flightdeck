@@ -42,29 +42,66 @@ A target is revised only with the measurement that justifies it, recorded in thi
 ## Results
 
 <!-- PERF:BEGIN -->
-Machine: AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18. Commit: 6cd7d2673471. Runs: 5.
+Machine: AMD Ryzen 7 7840HS w/ Radeon 780M Graphics, 6 logical CPUs, 11.7 GiB memory, Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, Python 3.13.18. Commit: eddf6c8b7ab4. Runs: 5.
 Command: `python -m flightdeck.report.perf --runs 5 --out results/perf.json`.
 
 | Metric | Median | Min | Max | Target | Met |
 |---|---|---|---|---|---|
-| MCP stdio round trip, SDK client to SDK server (floor), p50 | 2.592 ms | 2.128 ms | 3.234 ms | none (floor) | n/a |
-| MCP stdio round trip, SDK client to SDK server (floor), p99 | 9.778 ms | 4.123 ms | 14.912 ms | none (floor) | n/a |
-| MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p50 | 18.144 ms | 14.949 ms | 19.839 ms | at most 1 ms or 10% of the floor, whichever is larger | no |
-| MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p99 | 59.484 ms | 43.599 ms | 174.977 ms | at most 3 times the p50 overhead | no |
-| HTTP round trip, httpx to an OpenAI-compatible stub (floor), p50 | 1.525 ms | 1.370 ms | 1.802 ms | none (floor) | n/a |
-| HTTP round trip, httpx to an OpenAI-compatible stub (floor), p99 | 4.602 ms | 3.042 ms | 6.397 ms | none (floor) | n/a |
-| HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p50 | 3.357 ms | 2.635 ms | 4.137 ms | at most 1 ms or 10% of the floor, whichever is larger | no |
-| HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p99 | 17.756 ms | 6.383 ms | 87.745 ms | at most 3 times the p50 overhead | no |
+| MCP stdio round trip, SDK client to SDK server (floor), p50 | 1.950 ms | 1.739 ms | 2.075 ms | none (floor) | n/a |
+| MCP stdio round trip, SDK client to SDK server (floor), p99 | 3.326 ms | 3.024 ms | 3.551 ms | none (floor) | n/a |
+| MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p50 | 1.083 ms | 1.053 ms | 1.167 ms | at most 1 ms or 10% of the floor, whichever is larger | no |
+| MCP stdio round trip, SDK client to SDK server, overhead through Flightdeck, p99 | 1.688 ms | 1.292 ms | 1.913 ms | at most 3 times the p50 overhead | yes |
+| HTTP round trip, httpx to an OpenAI-compatible stub (floor), p50 | 1.188 ms | 1.129 ms | 1.230 ms | none (floor) | n/a |
+| HTTP round trip, httpx to an OpenAI-compatible stub (floor), p99 | 2.226 ms | 2.127 ms | 2.467 ms | none (floor) | n/a |
+| HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p50 | 1.590 ms | 1.319 ms | 1.988 ms | at most 1 ms or 10% of the floor, whichever is larger | no |
+| HTTP round trip, httpx to an OpenAI-compatible stub, overhead through Flightdeck, p99 | 4.113 ms | 3.642 ms | 5.011 ms | at most 3 times the p50 overhead | yes |
+| Strict replay of whole trajectories, one process | 48.4 trajectories/s | 43.3 trajectories/s | 49.8 trajectories/s | none | n/a |
 
 | Stage | Median per call |
 |---|---|
-| framing | 2.03 us |
-| normalise_hash | 7.54 us |
-| redaction | 10.58 us |
-| cassette | 1.13 us |
-| fault_decision | 44.52 us |
-| forward | 21.03 us |
-| spool | 11371.57 us |
+| framing | 1.97 us |
+| normalise_hash | 7.13 us |
+| redaction | 9.80 us |
+| cassette | 0.95 us |
+| cassette_lookup | 1.56 us |
+| fault_decision | 42.75 us |
+| forward | 19.46 us |
+| spool | 12.84 us |
+
+| Part of the tool channel's p50 overhead | Median | Share |
+|---|---|---|
+| framing | 15 us | 1% |
+| redaction | 115 us | 11% |
+| key | 31 us | 3% |
+| ticket | 413 us | 38% |
+| hub | 30 us | 3% |
+| cassette | 4 us | 0% |
+| spool | 40 us | 4% |
+| faults | 7 us | 1% |
+| loop | 40 us | 4% |
+| relay_hop | 197 us | 18% |
+| unattributed | 190 us | 18% |
+
+| Part of the model channel's p50 overhead | Median | Share |
+|---|---|---|
+| handler | 157 us | 10% |
+| redaction | 53 us | 3% |
+| key | 24 us | 2% |
+| cassette | 4 us | 0% |
+| faults | 14 us | 1% |
+| quota | 210 us | 13% |
+| provider | 34 us | 2% |
+| upstream | 1220 us | 77% |
+| unattributed | -124 us | -8% |
+
+| Part of one trajectory's strict replay | Median | Share |
+|---|---|---|
+| seed_state | 1373 us | 7% |
+| load_cassette | 1646 us | 8% |
+| redaction | 7238 us | 35% |
+| key | 600 us | 3% |
+| lookup | 502 us | 2% |
+| other | 9120 us | 45% |
 <!-- PERF:END -->
 
 ## Notes
@@ -73,7 +110,8 @@ Command: `python -m flightdeck.report.perf --runs 5 --out results/perf.json`.
 - The spool is in the project's `.flightdeck-local/process` folder, on the project's file system. The perf harness makes its project in the system temporary folder, and the `spool` stage writes there too, so the file system of that folder is the one measured. The in-process harness has no spool.
 - The stub's listening socket is created with `IPPROTO_TCP` so that asyncio sets `TCP_NODELAY` on accepted connections. Without it, Nagle's algorithm and delayed acknowledgements add tens of milliseconds to every response, and the floor would measure that instead of HTTP.
 - Floors depend on the machine, the OS scheduler and the Python version. Compare overheads, which are taken within one run, rather than floors across machines.
-- Read the results with the commit they name. Those of commit 6cd7d2673471 are from before the attribution existed and when every step was fsynced: that call was 11.4 ms of the 18.1 ms median tool overhead, and 6.7 ms had no timer.
+- The commit named in the results is from the history before it was condensed for publication.
+- The run before this one (2026-12-20) measured a median tool overhead of 18.1 ms. Every step was fsynced then, which was 11.4 ms of it, and the machine was shared with a mutant run.
 
 ## Decision on the missed targets
 
@@ -90,4 +128,4 @@ A long-lived two-way request for the tickets would save the HTTP parsing of each
 
 **Model channel.** The request crosses two HTTP hops where the floor crosses one. `upstream` is the second hop, and one hop, the floor itself, is already above the 1 ms target on the machine measured. No change inside the gateway can meet the target while the gateway calls the provider over HTTP with the same client. `quota` is two SQLite transactions, which let processes share one provider limit.
 
-**p99.** The parts are medians, so they do not explain a tail, and a missed p99 target is not attributed.
+**p99.** Both targets are met. The parts are medians, so they would not explain a tail.

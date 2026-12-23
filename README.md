@@ -50,8 +50,8 @@ The guide shows what each command prints and how long it took. `make stats-valid
 |---|---|---|---|
 | Replay fidelity | 744 of 744 (simulated model) | `flightdeck replay --corpus sim --all` | `results/replay-fidelity.json` |
 | Mutants detected | 10 of 15 (sequential-impact), 0 of 5 null changes flagged (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
-| Median tokens per gate decision | fixed-n 6924, sequential 2792, sequential-impact 3352 (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
-| Proxy overhead p50 | tool channel 18.144 ms, target missed; model channel 3.357 ms, target missed | `python -m flightdeck.report.perf --runs 5 --out results/perf.json` | `results/perf.json` |
+| Median tokens per gate decision | fixed-n 6,924, sequential 2,792, sequential-impact 3,352 (simulated model) | `flightdeck gate --mutants --tier 1` | `results/mutants.json` |
+| Proxy overhead p50 | tool channel 1.083 ms, target missed; model channel 1.590 ms, target missed | `python -m flightdeck.report.perf --runs 5 --out results/perf.json` | `results/perf.json` |
 
 Reliability (pass^k with 95% task-level bootstrap intervals):
 
@@ -60,13 +60,13 @@ Reliability (pass^k with 95% task-level bootstrap intervals):
 | simulated-v1 (simulated) | 0% | 0.85 [0.79, 0.91], 24 tasks | 0.33 [0.16, 0.55], 24 tasks | 0 |
 | simulated-v1 (simulated) | 30% | 0.78 [0.72, 0.83], 24 tasks | 0.04 [0.00, 0.13], 24 tasks | 0 |
 
-Command: `flightdeck run --experiment E4a --provider simulated`; read from the run store into `site/data/reliability.json` by `flightdeck report`.
+Command: `flightdeck record --corpus sim --all`; read from `cassettes/sim` and `results/experiments/` into `site/data/reliability.json` by `flightdeck report`.
 
 - E4a: not run. Command: `make exp-local`. Duration: unknown. On the build machine, under load, no smoke trial ended within the 1800 s request timeout (docs/STATUS.md); run it on an idle machine, it resumes.
 - E4b: not run. Command: `make exp-groq MODEL=<groq model id>`. Duration: set by the provider's daily limits; the run checkpoints and resumes the next day.
 
 Rows marked simulated: simulated model, not a measurement of any LLM.
-Data from commit a17748ce751c2dda29f7242ceea7847fb9fc0929. Regenerate with `flightdeck report --readme`.
+Data from commit 527138b485fc5e92a7f3b888644214a7af9609ed. Regenerate with `flightdeck report --readme`.
 <!-- RESULTS:END -->
 
 ## Limitations

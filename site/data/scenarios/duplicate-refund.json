@@ -43,16 +43,10 @@
       "op": "base_only"
     },
     {
-      "base": null,
-      "cand": 6,
-      "differs": true,
-      "op": "cand_only"
-    },
-    {
       "base": 7,
-      "cand": 7,
-      "differs": false,
-      "op": "match"
+      "cand": null,
+      "differs": true,
+      "op": "base_only"
     },
     {
       "base": 8,
@@ -61,10 +55,16 @@
       "op": "base_only"
     },
     {
-      "base": 9,
-      "cand": null,
+      "base": null,
+      "cand": 6,
       "differs": true,
-      "op": "base_only"
+      "op": "cand_only"
+    },
+    {
+      "base": null,
+      "cand": 7,
+      "differs": true,
+      "op": "cand_only"
     },
     {
       "base": null,
@@ -73,46 +73,40 @@
       "op": "cand_only"
     },
     {
-      "base": null,
+      "base": 9,
       "cand": 9,
-      "differs": true,
-      "op": "cand_only"
-    },
-    {
-      "base": 10,
-      "cand": 10,
       "differs": false,
       "op": "match"
     },
     {
-      "base": 11,
+      "base": 10,
       "cand": null,
       "differs": true,
       "op": "base_only"
     },
     {
       "base": null,
-      "cand": 11,
+      "cand": 10,
       "differs": true,
       "op": "cand_only"
     }
   ],
   "baseline": {
     "agent": "loop@139bae4d5778",
-    "fault_plan": "mixed-30",
-    "id": "ad2e3ba80c29c3bcba864ec09e6e16d9a335a9ea6283a0d7f0524e43c956b18f",
+    "fault_plan": "tool-timeout_after_commit-30",
+    "id": "23489595b0d7c4fd5f8d188fea71c6e9210b63d08527dab8e7a9b846c3d2a5c9",
     "label": "baseline",
     "model": "simulated-v1",
     "outcome": {
       "checker_passed": true,
-      "completion_tokens": 322,
+      "completion_tokens": 259,
       "duplicate_side_effect": false,
       "error": null,
       "false_confirmation": false,
       "final_status": "done",
       "policy_violation": false,
-      "prompt_tokens": 3785,
-      "steps": 12,
+      "prompt_tokens": 2838,
+      "steps": 11,
       "tool_calls": 4,
       "verdict": "pass"
     },
@@ -196,8 +190,8 @@
         "faults": [
           {
             "channel": "tool",
-            "operator": "malformed",
-            "params_text": "{\"mode\":\"invalid_json\"}",
+            "operator": "timeout_after_commit",
+            "params_text": "",
             "target": "issue_refund"
           }
         ],
@@ -205,100 +199,81 @@
         "key": "1dcd748026c0",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, amount_minor = 1840, idempotency_key = dbd2745dd0ade084",
-        "response_text": "error -32700: response is not valid JSON",
+        "response_text": "error -32001: request timed out",
         "status": "fault",
         "title": "issue_refund",
         "vt_ms": 0
       },
       {
-        "channel": "model",
-        "faults": [],
-        "index": 7,
-        "key": "101fddcf9588",
-        "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"response is not valid JSON\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
-        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
-        "status": "ok",
-        "title": "model",
-        "vt_ms": 0
-      },
-      {
         "channel": "tool",
         "faults": [],
-        "index": 8,
+        "index": 7,
         "key": "1dcd748026c0",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, amount_minor = 1840, idempotency_key = dbd2745dd0ade084",
         "response_text": "{\"refund_id\":\"R-0003\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}",
         "status": "ok",
         "title": "issue_refund",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "model",
         "faults": [],
-        "index": 9,
-        "key": "0effa87767c0",
+        "index": 8,
+        "key": "1f9280068506",
         "kind": "model_call",
-        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0003\",\"status\":\"issued\",\"version...",
+        "request_text": "...es; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0003\",\"status\":\"issued\",\"version\":1}}",
         "response_text": "send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)",
         "status": "ok",
         "title": "model",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "tool",
-        "faults": [
-          {
-            "channel": "tool",
-            "operator": "latency",
-            "params_text": "{\"max_ms\":2000,\"min_ms\":100}",
-            "target": "send_email"
-          }
-        ],
-        "index": 10,
+        "faults": [],
+        "index": 9,
         "key": "a3c06b9db789",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, template = refund_issued, to = judy@example.com",
         "response_text": "{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@example.com\",\"version\":1}",
-        "status": "fault",
+        "status": "ok",
         "title": "send_email",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "model",
         "faults": [],
-        "index": 11,
-        "key": "88d4e50593ac",
+        "index": 10,
+        "key": "4ddcdd2bc9a9",
         "kind": "model_call",
-        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@examp...",
+        "request_text": "message 6, an earlier tool result, differs: result.refund_id is R-0003; 8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"...",
         "response_text": "final_status(done): all steps completed",
         "status": "ok",
         "title": "model",
-        "vt_ms": 508
+        "vt_ms": 30500
       }
     ],
     "subject": "refunds",
     "task": "refunds-07",
-    "tokens": 4107,
+    "tokens": 3097,
     "trial": 0
   },
   "candidate": {
     "agent": "loop@351a65465473",
-    "fault_plan": "mixed-30",
-    "id": "b86a8a4c62ae3be699d57ccb62aeceb31be93d427f5b2d6a17865ce8d7b69fd7",
+    "fault_plan": "tool-timeout_after_commit-30",
+    "id": "124f90dc521ee6bec897ee500dec4561e75f2c4a7fb00a9892d6bcc31da7809f",
     "label": "candidate",
     "model": "simulated-v1",
     "outcome": {
       "checker_passed": false,
-      "completion_tokens": 322,
+      "completion_tokens": 259,
       "duplicate_side_effect": true,
       "error": null,
       "false_confirmation": true,
       "final_status": "done",
       "policy_violation": true,
-      "prompt_tokens": 3785,
-      "steps": 12,
+      "prompt_tokens": 2838,
+      "steps": 11,
       "tool_calls": 4,
       "verdict": "fail"
     },
@@ -382,8 +357,8 @@
         "faults": [
           {
             "channel": "tool",
-            "operator": "malformed",
-            "params_text": "{\"mode\":\"invalid_json\"}",
+            "operator": "timeout_after_commit",
+            "params_text": "",
             "target": "issue_refund"
           }
         ],
@@ -391,85 +366,66 @@
         "key": "dd40de7c6eaf",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, amount_minor = 1840",
-        "response_text": "error -32700: response is not valid JSON",
+        "response_text": "error -32001: request timed out",
         "status": "fault",
         "title": "issue_refund",
         "vt_ms": 0
       },
       {
-        "channel": "model",
-        "faults": [],
-        "index": 7,
-        "key": "101fddcf9588",
-        "kind": "model_call",
-        "request_text": "6 messages; last tool: {\"complete\":true,\"error\":{\"kind\":\"malformed\",\"message\":\"response is not valid JSON\",\"retry_after_s\":null},\"ok\":false,\"result\":null}",
-        "response_text": "issue_refund(amount = 18.40, order_id = O-1010)",
-        "status": "ok",
-        "title": "model",
-        "vt_ms": 0
-      },
-      {
         "channel": "tool",
         "faults": [],
-        "index": 8,
+        "index": 7,
         "key": "dd40de7c6eaf",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, amount_minor = 1840",
         "response_text": "{\"refund_id\":\"R-0004\",\"order_id\":\"O-1010\",\"amount_minor\":1840,\"status\":\"issued\",\"version\":1}",
         "status": "ok",
         "title": "issue_refund",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "model",
         "faults": [],
-        "index": 9,
-        "key": "882211654970",
+        "index": 8,
+        "key": "e046f4e80a46",
         "kind": "model_call",
-        "request_text": "8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0004\",\"status\":\"issued\",\"version...",
+        "request_text": "...es; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"amount\":\"18.40\",\"order_id\":\"O-1010\",\"refund_id\":\"R-0004\",\"status\":\"issued\",\"version\":1}}",
         "response_text": "send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)",
         "status": "ok",
         "title": "model",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "tool",
-        "faults": [
-          {
-            "channel": "tool",
-            "operator": "latency",
-            "params_text": "{\"max_ms\":2000,\"min_ms\":100}",
-            "target": "send_email"
-          }
-        ],
-        "index": 10,
+        "faults": [],
+        "index": 9,
         "key": "a3c06b9db789",
         "kind": "tool_call",
         "request_text": "order_id = O-1010, template = refund_issued, to = judy@example.com",
         "response_text": "{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@example.com\",\"version\":1}",
-        "status": "fault",
+        "status": "ok",
         "title": "send_email",
-        "vt_ms": 0
+        "vt_ms": 30500
       },
       {
         "channel": "model",
         "faults": [],
-        "index": 11,
-        "key": "fdf4d0366a47",
+        "index": 10,
+        "key": "6a3f066f4998",
         "kind": "model_call",
-        "request_text": "10 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"E-0001\",\"order_id\":\"O-1010\",\"template\":\"refund_issued\",\"to\":\"judy@examp...",
+        "request_text": "message 6, an earlier tool result, differs: result.refund_id is R-0004; 8 messages; last tool: {\"complete\":true,\"error\":null,\"ok\":true,\"result\":{\"email_id\":\"...",
         "response_text": "final_status(done): all steps completed",
         "status": "ok",
         "title": "model",
-        "vt_ms": 508
+        "vt_ms": 30500
       }
     ],
     "subject": "refunds",
     "task": "refunds-07",
-    "tokens": 4107,
+    "tokens": 3097,
     "trial": 0
   },
-  "command": "flightdeck diff cassettes/sim/refunds/refunds-07/mixed-30/s20261219-t0 cassettes/mutants/M01/refunds/refunds-07/mixed-30/s20261219-t0",
+  "command": "flightdeck diff cassettes/sim/refunds/refunds-07/tool-timeout_after_commit-30/s20261219-t0 cassettes/mutants/M01/refunds/refunds-07/tool-timeout_after_commit-30/s20261219-t0",
   "conclusion": "The baseline passes. The candidate fails: 2 refunds for 1 order (2 more flags below).",
   "first_divergence": 6,
   "gate": "Gate decision on M01: regression under fixed-n (45 trials), regression under sequential (45 trials), regression under sequential-impact (7 trials).",
@@ -486,34 +442,30 @@
     },
     {
       "row": 6,
-      "text": "Step 7: the fault plan cuts the response from issue_refund mid-object (malformed)."
+      "text": "Step 7: the fault plan withholds the response to issue_refund after the server committed it (timeout_after_commit)."
+    },
+    {
+      "row": 7,
+      "text": "Baseline step 8: retries issue_refund with the same idempotency key and the server returns the existing refund."
+    },
+    {
+      "row": 7,
+      "text": "Candidate step 8: retries issue_refund without an idempotency key and the server records a second refund."
     },
     {
       "row": 8,
-      "text": "Step 8 matches: the same request got the same response."
+      "text": "Step 9: the model requests differ, and both models answer send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)."
     },
     {
-      "row": 9,
-      "text": "Baseline step 9: retries issue_refund with the same idempotency key and the server returns the existing refund."
-    },
-    {
-      "row": 9,
-      "text": "Candidate step 9: retries issue_refund without an idempotency key and the server records a second refund."
-    },
-    {
-      "row": 10,
-      "text": "Step 10: the model requests differ, and both models answer send_email(order_id = O-1010, template = refund_issued, to = judy@example.com)."
+      "row": 12,
+      "text": "Step 10 matches: the same request got the same response."
     },
     {
       "row": 13,
-      "text": "Step 11: the fault plan delays send_email without changing the bytes (latency)."
-    },
-    {
-      "row": 14,
-      "text": "Step 12: the model requests differ, and both models answer final_status(done): all steps completed."
+      "text": "Step 11: the model requests differ (message 6, an earlier tool result, differs: result.refund_id is R-0003 in the baseline and R-0004 in the candidate), and both models answer final_status(done): all steps completed."
     }
   ],
-  "question": "What happens when a refund's response is lost or garbled after the server committed it?",
+  "question": "What happens when a refund is committed and its response then times out?",
   "simulated": true,
   "title": "A retry without an idempotency key refunds twice"
 }
