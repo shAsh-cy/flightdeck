@@ -1,0 +1,175 @@
+/* Charts */
+.chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--font-sans);
+}
+
+.chart text {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.chart .axis__title {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+}
+
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.axis__line {
+  stroke: var(--border-strong);
+}
+
+.series--0 { --series: var(--series-0); }
+.series--1 { --series: var(--series-1); }
+.series--2 { --series: var(--series-2); }
+.series--3 { --series: var(--series-3); }
+
+.series__band {
+  fill: var(--series);
+  opacity: var(--band-opacity);
+}
+
+.series__line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.series__marker {
+  fill: var(--series);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.end-labels text {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legend__swatch {
+  width: 28px;
+  height: 12px;
+}
+
+.legend__swatch--block {
+  width: 16px;
+}
+
+.legend__band {
+  fill: var(--text-muted);
+  opacity: 0.25;
+}
+
+.heat--0 { --heat: var(--heat-0); --heat-ink: var(--heat-ink-0); }
+.heat--1 { --heat: var(--heat-1); --heat-ink: var(--heat-ink-1); }
+.heat--2 { --heat: var(--heat-2); --heat-ink: var(--heat-ink-2); }
+.heat--3 { --heat: var(--heat-3); --heat-ink: var(--heat-ink-3); }
+.heat--4 { --heat: var(--heat-4); --heat-ink: var(--heat-ink-4); }
+.heat--5 { --heat: var(--heat-5); --heat-ink: var(--heat-ink-5); }
+
+.heat rect {
+  fill: var(--heat);
+}
+
+.chart .heat text {
+  fill: var(--heat-ink);
+  font-size: 13px;
+}
+
+.heat__value {
+  font-weight: var(--weight-strong);
+}
+
+.chart .heat__head {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+}
+
+.chart .heat__sub {
+  fill: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.chart .heat__row {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.scroll-x {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.band-chart {
+  width: 100%;
+  max-width: 760px;
+}
+
+/* Narrow screens: the chart scales to the column, so its text is set larger in chart
+   units to stay about 10 px on screen, and nothing needs a sideways scroll. */
+@media (max-width: 600px) {
+  .band-chart text,
+  .band-chart .axis__title {
+    font-size: 18px;
+  }
+}
+
+.figure {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.figure__caption {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.figure__title {
+  font-weight: var(--weight-strong);
+}
+
+.details summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.details[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+.simulated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

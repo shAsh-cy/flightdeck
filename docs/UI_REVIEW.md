@@ -72,3 +72,22 @@ Screenshots at commit 968c97b (UI) with the site data of 43a4118. A new reviewer
 | R2-19 | low | A disabled primary button looked active | Styled as disabled (d564d6d) |
 | R2-20 | low | Heatmap cells at 30% faults can exceed the no-fault pass^1 with no note that they are separate runs | Open, low |
 | R2-21 | low | The evidence notice said "simulated model" twice | Reworded: "Items marked Simulated model are from the simulated model, not a measurement of any LLM." (d564d6d) |
+
+## Round 3
+
+Screenshots at commit 4964d84. A new reviewer found 12 problems: 3 high, 4 medium and 5 low. All seven high and medium findings were reproduced on 2026-12-23. The UI was then rebuilt (ui/DESIGN_BRIEF.md), and these findings are acceptance tests for the new one.
+
+| Id | Severity | Finding | Resolution |
+|---|---|---|---|
+| R3-01 | high | At 390 wide the gate's change tables showed labels with no values | Pending the rebuild |
+| R3-02 | high | On desktop the gate's Scenario column was clipped | Pending the rebuild |
+| R3-03 | high | At 390 wide the pass^k chart cut its end values ("33" for "33%") | Pending the rebuild |
+| R3-04 | medium | At 1366 by 768 the first-divergence card was cut off | Pending the rebuild |
+| R3-05 | medium | The model selector read "(simulated, measured)" | Pending the rebuild |
+| R3-06 | medium | The walkthrough said the models "answer" HTTP 504 and 429 errors that the fault plan injected | Pending the rebuild |
+| R3-07 | medium | The walkthrough showed two responses cut before the point where they differ | Pending the rebuild |
+| R3-08 | low | M06, M08 and M17 had no diff "because no strategy flagged it", but M07, also missed, had one | Pending the rebuild |
+| R3-09 | low | Cells with 0 trials or 0 tokens had no explanation | Pending the rebuild |
+| R3-10 | low | At 390 wide stacked-table captions wrapped one word per line | Pending the rebuild |
+| R3-11 | low | "fixed-n" had spaced hyphens and "x86_64" a multiplication sign, from a font feature | Pending the rebuild |
+| R3-12 | low | An empty Request row in the label view, a disclosure without a marker, and fixture evidence that did not match the page | Pending the rebuild |

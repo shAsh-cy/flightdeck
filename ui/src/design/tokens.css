@@ -1,0 +1,190 @@
+/*
+ * Design tokens: the only home of colours, type, spacing and motion.
+ * Avionics colour semantics: cyan = baseline and information, magenta = candidate and
+ * active selection, green = pass, amber = injected fault, red = regression, white = text.
+ * Every colour also comes with a word or a shape. Night is the default; day is chosen
+ * with data-theme="light". The sky gradients are sampled along a cubic easing curve so
+ * they show no banding. Spacing sits on a 4 px grid.
+ */
+:root {
+  --font-sans: "B612", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "B612 Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --leading-tight: 1.25;
+  --leading: 1.5;
+  --weight-regular: 400;
+  --weight-strong: 700;
+  --tracking-plate: 0.08em;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 2px;
+  --radius: 6px;
+  --radius-bezel: 14px;
+  --header-h: 56px;
+  --content-max: 1440px;
+
+  /* Motion: keep in step with motion.ts (a unit test compares them). */
+  --dur-quick: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 420ms;
+  --dur-reveal: 900ms;
+  --stagger: 28ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-flap: cubic-bezier(0.45, 0.05, 0.6, 1.2);
+  --duration: var(--dur-base);
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050b18;
+  --surface: #0b1629;
+  --surface-2: #13213a;
+  --border: #25385a;
+  --border-strong: #6d84ab;
+  --text: #f5f9ff;
+  --text-muted: #a9bad6;
+  --accent: #5cd9ff;
+  --accent-ink: #041019;
+  --accent-bg: #0b2c40;
+  --focus: #ffffff;
+  --select: #ff7af5;
+  --select-bg: #33113a;
+  --good: #56e891;
+  --good-bg: #0b2d1d;
+  --bad: #ff7b72;
+  --bad-bg: #3a1218;
+  --warn: #ffc247;
+  --warn-bg: #352505;
+  --fault: #ffc247;
+  --fault-bg: #352505;
+  --neutral: #c5d1e6;
+  --neutral-bg: #1b2a44;
+  --track-baseline: #5cd9ff;
+  --track-candidate: #ff7af5;
+  --grid-line: #1c3154;
+  --bezel: #2c4168;
+  --series-0: #5cd9ff;
+  --series-1: #ffc247;
+  --series-2: #ff7b72;
+  --series-3: #ff7af5;
+  --band-opacity: 0.2;
+  --heat-0: #0d2f45;
+  --heat-1: #0f4763;
+  --heat-2: #126486;
+  --heat-3: #2791b8;
+  --heat-4: #5cc4e6;
+  --heat-5: #a5e8ff;
+  --heat-ink-0: #ffffff;
+  --heat-ink-1: #ffffff;
+  --heat-ink-2: #ffffff;
+  --heat-ink-3: #041019;
+  --heat-ink-4: #041019;
+  --heat-ink-5: #041019;
+  --sky: linear-gradient(
+    180deg,
+    #050b18 0.0%,
+    #050b18 7.8%,
+    #050c1a 15.5%,
+    #060e1e 23.2%,
+    #081226 31.0%,
+    #09172d 38.8%,
+    #0a1931 46.5%,
+    #0a1a33 54.2%,
+    #0a1a33 62.0%,
+    #0a1a33 66.8%,
+    #0b1c36 71.5%,
+    #0d203c 76.2%,
+    #102848 81.0%,
+    #143153 85.8%,
+    #163559 90.5%,
+    #17375c 95.2%,
+    #17375c 100%
+  );
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eaf3fb;
+  --surface: #ffffff;
+  --surface-2: #eef4fa;
+  --border: #c3d3e4;
+  --border-strong: #5f7590;
+  --text: #0b1a2e;
+  --text-muted: #41536e;
+  --accent: #00607f;
+  --accent-ink: #ffffff;
+  --accent-bg: #ddf1f8;
+  --focus: #0b1a2e;
+  --select: #97128d;
+  --select-bg: #fbe9f9;
+  --good: #09652f;
+  --good-bg: #e0f4e7;
+  --bad: #ae1c16;
+  --bad-bg: #fdeae8;
+  --warn: #804a00;
+  --warn-bg: #fff0d3;
+  --fault: #804a00;
+  --fault-bg: #fff0d3;
+  --neutral: #3a4b64;
+  --neutral-bg: #e4ecf5;
+  --track-baseline: #00607f;
+  --track-candidate: #97128d;
+  --grid-line: #c9d9e9;
+  --bezel: #9fb4cb;
+  --series-0: #00607f;
+  --series-1: #804a00;
+  --series-2: #ae1c16;
+  --series-3: #97128d;
+  --band-opacity: 0.14;
+  --heat-0: #d3ecf6;
+  --heat-1: #a5d6ea;
+  --heat-2: #6db8d6;
+  --heat-3: #4ea3c6;
+  --heat-4: #0b6c91;
+  --heat-5: #04465f;
+  --heat-ink-0: #0b1a2e;
+  --heat-ink-1: #0b1a2e;
+  --heat-ink-2: #0b1a2e;
+  --heat-ink-3: #0b1a2e;
+  --heat-ink-4: #ffffff;
+  --heat-ink-5: #ffffff;
+  --sky: linear-gradient(
+    180deg,
+    #cfe4f7 0.0%,
+    #cfe4f7 7.2%,
+    #d1e5f7 14.5%,
+    #d5e7f8 21.8%,
+    #dcecf9 29.0%,
+    #e4f0fa 36.2%,
+    #e8f2fb 43.5%,
+    #eaf3fb 50.8%,
+    #eaf3fb 58.0%,
+    #eaf3fb 63.2%,
+    #ebf3fa 68.5%,
+    #eef4f7 73.8%,
+    #f4f4f2 79.0%,
+    #f9f5ee 84.2%,
+    #fcf6eb 89.5%,
+    #fdf6ea 94.8%,
+    #fdf6ea 100%
+  );
+}

@@ -46,6 +46,7 @@ These files are contracts. Change them only on `main`, together with their schem
 - **Errors.** Each package has a typed exception hierarchy (`flightdeck.contracts.errors`). Catch `Exception` only at process boundaries, log it with context and turn it into an exit code or an `errored` trial.
 - **Types.** `mypy --strict` and TypeScript `strict`. No `Any`/`any` without a comment naming the reason.
 - **Hot paths** (frame parsing, normalisation, hashing, cassette lookup) parse once, avoid re-serialising and have microbenchmarks.
+- **UI styles.** Colours, type, spacing and motion come only from `ui/src/design/tokens.css` and `motion.ts`; each view keeps its CSS beside it. Canvas code uses `design/useCanvas.ts`. The look is described in `ui/DESIGN_BRIEF.md`.
 - **React.** Hooks only where state or effects are real. No `useEffect` for derived data, no memoisation without a measured reason, no context for data passed one level down. Recorded content is always rendered as text; `dangerouslySetInnerHTML` is banned by lint.
 - **Comments** explain why, not what. No commented-out code. No TODO without an entry in `docs/STATUS.md`.
 

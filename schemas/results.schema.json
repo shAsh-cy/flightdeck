@@ -134,6 +134,50 @@
       "title": "EvidenceItem",
       "type": "object"
     },
+    "ExperimentItem": {
+      "description": "One pre-registered experiment, or one part of one (E4a and E4b are parts of E4).",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "$ref": "#/$defs/ProgressStatus"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "experiment",
+        "title",
+        "status",
+        "detail",
+        "command"
+      ],
+      "title": "ExperimentItem",
+      "type": "object"
+    },
     "FaultMark": {
       "properties": {
         "channel": {
@@ -641,6 +685,30 @@
       "title": "NotRun",
       "type": "object"
     },
+    "OpenItems": {
+      "description": "site/data/open-items.json: experiments still to run, each with its command.",
+      "properties": {
+        "complete": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ExperimentItem"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "complete",
+        "total"
+      ],
+      "title": "OpenItems",
+      "type": "object"
+    },
     "PerfMetric": {
       "properties": {
         "id": {
@@ -717,6 +785,15 @@
       ],
       "title": "PerfReport",
       "type": "object"
+    },
+    "ProgressStatus": {
+      "description": "How far a pre-registered experiment got.",
+      "enum": [
+        "complete",
+        "not_run",
+        "partial"
+      ],
+      "title": "ProgressStatus"
     },
     "ReliabilityReport": {
       "properties": {
@@ -1014,6 +1091,9 @@
         "meta": {
           "$ref": "#/$defs/SiteMeta"
         },
+        "open_items": {
+          "$ref": "#/$defs/OpenItems"
+        },
         "perf": {
           "$ref": "#/$defs/PerfReport"
         },
@@ -1043,7 +1123,8 @@
         "labels",
         "stats",
         "perf",
-        "gate_result"
+        "gate_result",
+        "open_items"
       ],
       "title": "SiteData",
       "type": "object"

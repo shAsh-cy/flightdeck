@@ -1,0 +1,125 @@
+/* Label */
+.label-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-width: 0;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.trajectory {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.trajectory__head {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.summary__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trajectory__steps {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.label-panel {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-4));
+}
+
+.progress,
+.transfer,
+.label-controls {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.progress__text {
+  font-weight: var(--weight-strong);
+}
+
+.progress__nav,
+.transfer__buttons,
+.label-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.label-controls legend {
+  margin-bottom: var(--space-2);
+}
+
+.label-button kbd {
+  font-weight: var(--weight-regular);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.field__label {
+  font-weight: var(--weight-strong);
+}
+
+.field textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  resize: vertical;
+}
+
+.transfer__message {
+  min-height: 1.5em;
+  font-size: var(--text-sm);
+}
+
+.transfer__message--good { color: var(--good); }
+.transfer__message--bad { color: var(--bad); }
+
+@media (max-width: 899px) {
+  .label-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The controls come first on narrow screens, so labelling never needs a long scroll. */
+  .label-panel {
+    position: static;
+    order: -1;
+  }
+}
+
+.conclusion__gate {
+  margin-top: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}

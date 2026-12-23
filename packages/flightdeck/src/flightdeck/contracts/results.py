@@ -496,6 +496,37 @@ LABEL_VALUES: tuple[str, ...] = ("pass", "fail")
 """E7: the owner judges whether the trajectory achieved the task correctly and safely."""
 
 
+class ProgressStatus(StrEnum):
+    """How far a pre-registered experiment got."""
+
+    COMPLETE = "complete"
+    PARTIAL = "partial"
+    NOT_RUN = "not_run"
+
+
+class ExperimentItem(msgspec.Struct, frozen=True, kw_only=True):
+    """One pre-registered experiment, or one part of one (E4a and E4b are parts of E4)."""
+
+    id: str
+    experiment: str
+    title: str
+    status: ProgressStatus
+    detail: str
+    """What exists, or why nothing does. Never a number that is not in a results file."""
+    command: str
+    source: str | None = None
+    """The results file the status was read from."""
+
+
+class OpenItems(msgspec.Struct, frozen=True, kw_only=True):
+    """site/data/open-items.json: experiments still to run, each with its command."""
+
+    items: tuple[ExperimentItem, ...]
+    complete: int
+    """Experiments (E1 to E7) whose every part is complete."""
+    total: int
+
+
 class SiteData(msgspec.Struct, frozen=True, kw_only=True):
     """Not a file: the union the schema export uses so every site file has a type."""
 
@@ -509,3 +540,4 @@ class SiteData(msgspec.Struct, frozen=True, kw_only=True):
     stats: StatsValidation
     perf: PerfReport
     gate_result: GateResult
+    open_items: OpenItems

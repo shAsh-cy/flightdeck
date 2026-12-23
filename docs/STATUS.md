@@ -1,6 +1,6 @@
 # Status
 
-Phase: 2 (integration). Workstreams W1 to W9, the e2e harness, the mutant set and the head-to-head are merged. Phase 0 contracts are tagged `phase0`; the mutant predictions are tagged `e2-predictions`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
+Phase: 3 (hardening), closing out. The closeout run started 2026-12-23 12:25 UTC with a six hour time box. Workstreams W1 to W9, the e2e harness, the mutant set and the head-to-head are merged, and the security, statistics and claims reviews and the soak run are done. A fresh-clone `make full` was run once, on 2026-12-20 at e660339, and failed: 1 of 2012 tests (`test_serve_writes_the_same_bytes_as_real_stdio`) timed out at a load average near 30. Phase 0 contracts are tagged `phase0`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
 
 ## Gates
 
@@ -17,9 +17,32 @@ C1 and C2 values are from the simulated model: simulated model, not a measuremen
 
 | Claim | Measured value | Command |
 |---|---|---|
-| C1 replay is sound and free | 744 of 744 trajectories replayed with identical chain, final state and verdict, 0 model tokens, 0 tool side effects, simulated model (`results/replay-fidelity.json`; last run at f9284ee). 0 masked changes in 60 mutant gate runs (`results/mutants.json`). | `flightdeck replay --corpus sim --all --json`, `make mutants` |
+| C1 replay is sound and free | 744 of 744 trajectories replayed with identical chain, final state and verdict, 0 model tokens, 0 tool side effects, simulated model (`results/replay-fidelity.json`; last run at f9284ee). 0 masked changes in the 20 impact-selection runs, the only ones that audit replayed tasks (`results/mutants.json`). | `flightdeck replay --corpus sim --all --json`, `make mutants` |
 | C2 the gate has teeth at a stated cost | Tier 1, simulated model: fixed-n 11 of 15 mutants in 5051 candidate trials, sequential 10 of 15 in 885, sequential with impact selection 10 of 15 in 378; 0 of 5 null changes flagged by each; median estimated tokens per decision 6924, 2792 and 3352 (`results/mutants.json`; docs/MUTANTS.md has a decision for every miss). Monte Carlo of the decision rule: verdict pass, type I error at most 0.038, power at delta 0.2 at least 0.92 (`results/stats-validation.json`). | `make mutants`, `make stats-validate` |
 | C3 reliability is reported honestly | not run on a real model. The reporting is exercised with the simulated model (`site/data/reliability.json`). The local-model smoke run (refunds-01, 8 trials, clean plan) started at 08:42 UTC at commit 5fa3ded and was stopped at about 13:38 UTC. Two trials ended in that time, both errored on the provider's 1800 s read timeout (llama-server prompt processing fell to 0.01 tokens per second while other jobs held the 6 cores at load averages of 15 to 35); none passed or failed. E4a's duration is therefore not calibrated here. | `make exp-local`, `make exp-groq MODEL=...` |
+
+## Mutants
+
+Tier 1, simulated model, 15 mutants and 5 null changes, each under three strategies (`results/mutants.json`, `make mutants`, 8140 s for the run in the file; docs/MUTANTS.md has every row).
+
+| Strategy | Mutants detected | Null changes flagged | Candidate trials | Median estimated tokens per decision |
+|---|---|---|---|---|
+| fixed-n | 11 of 15 | 0 of 5 | 5051 | 6924 |
+| sequential | 10 of 15 | 0 of 5 | 885 | 2792 |
+| sequential with impact selection | 10 of 15 | 0 of 5 | 378 | 3352 |
+
+Missed by every strategy: M06, M07, M08 and M17; missed by the two sequential strategies: M12. Each miss has the decision "accept" (docs/MUTANTS.md): for M06, M07, M08 and M17 the effect is below the gate's resolution at the configured minimum effect; M12 is a safety outcome on a trial the sequential strategies stopped before reaching. 59 of 60 written predictions held; M12 under fixed-n was predicted to pass and was detected. 0 masked changes.
+
+## Reviews
+
+- Security review: three gaps fixed (docs/WRONG.md, item 14); known redaction misses are listed under known issues.
+- Statistics review: the gate's alternative hypothesis was corrected (docs/WRONG.md, item 18; docs/ADR/0012-gate-tests.md, addendum).
+- Claims audit of README, docs and site data against `results/`: 17 findings, all fixed; wording now says which numbers are from the simulated model and which experiments are not run.
+- UI review: two rounds recorded in docs/UI_REVIEW.md. A third found 3 high, 4 medium and 5 low problems; the UI is being rebuilt, and those findings are acceptance tests for the new one.
+
+Screenshots: `docs/screenshots/`, 192 files: `<view>-<state>-<size>-<theme>.png` for every view and state with test fixtures, and `real-<view>-<size>-<theme>.png` for the main views with the shipped data, at 1440 by 900, 1366 by 768 and 390 by 844 in light and dark. For example `docs/screenshots/real-diff-duplicate-refund-1440x900-light.png`, `docs/screenshots/real-gate-1440x900-dark.png`, `docs/screenshots/real-reliability-390x844-light.png`.
+
+The interaction checks (`ui/tests/e2e/interaction.spec.ts`, run first and alone by `make screenshots`) include a long-task budget of 50 ms. At load averages of 17 to 35 on this machine it failed intermittently (tasks of 55 to 262 ms) and passed on a rerun; at load 10 it passed 3 of 3.
 
 ## Soak
 
@@ -54,11 +77,14 @@ The targets are unchanged. Meeting them would need an in-process transport or an
 - P1 built: the judge labeller. `flightdeck judge` labels the labelling set pass or fail with a model (default `local`, prompt `judge-v1`, temperature 0, fixed seed) into a judge file that `judge-agreement --judge` reads; the owner-label readers refuse a judge file (docs/ADR/0014-judge-file.md). Exercised on 3 trajectories of `cassettes/sim` with the local model, 208.7 to 242.9 s per call (timed in the shell during development, not recorded under `results/`). The 100-trajectory judge run and E7 are not run: E7 waits for the owner's labels.
 - P2: forking a trajectory at a step from the UI is not built.
 
+## Dependency advisories
+
+`make audit` on 2026-12-23 at 4964d84: npm 0; Python 4, all in orjson 3.13.0 and none with a fixed version (PYSEC-2026-4403, 4404, 4405 and 4406). orjson is installed only by the optional LangGraph extra (through langgraph-sdk and langsmith). Flightdeck, its proxy, its gateway and the default `loop` agent never import it, so only the `graph` agent is exposed.
+
 ## Known issues
 
 - A replay-then-live trial that stops inside the replayed prefix, without going live, writes a cassette with no steps (the genesis hash). It is scored correctly on the live state (docs/ADR/0003-execution-modes.md), but its trajectory cannot be shown: M11's gate row in the site has no diff for this reason.
 - Recorded faults: the duplicate-refund scenario shows a refund whose response was malformed after commit, not a timeout after commit; the Tier 1 run recorded no duplicate refund under a timeout after commit.
-
 - Process mode (gateway plus proxy) and the in-process harness give different virtual times under timeout and latency faults (docs/ADR/0003-execution-modes.md, addendum).
 - Logs are not redacted. The gate worker and `flightdeck proxy` write warnings and errors to stderr with exception text that has not passed through the redactor; cassettes, results and site data are redacted and scanned. Low: the subjects carry no secrets, and the logs are not committed.
 - `flightdeck.toml` is trusted input. A change to it can add upstream hosts to the allow-list or point `api_key_env` at another variable; review it like code (docs/THREAT_MODEL.md).
@@ -78,4 +104,12 @@ The runner, statistics, gate and report work (one workstream in the original pla
 
 ## Next steps
 
-Finish the Tier 1 mutant run and `docs/MUTANTS.md`, run `make perf`, generate the report and site data, then Phase 3: reviews, the UI review loop, the soak run and a fresh-clone `make full`.
+The experiments that need the owner, in order. Durations are as measured on the build machine (6 logical CPUs under WSL2, shared with other work); docs/EXPERIMENTS.md has each command's output files.
+
+1. Label trajectories for E7 in the Label view (`uv run flightdeck report && make ui-build && uv run flightdeck ui`), at least 30, target 100, then `uv run flightdeck label-export <file>`. Owner time only.
+2. `uv run flightdeck judge`, then `uv run flightdeck judge-agreement .flightdeck-local/labels.json --judge .flightdeck-local/judge-labels.json`. Measured 209 to 243 s per trajectory with the local model, so about 6 to 7 hours for 100.
+3. `make exp-local` (E4a, 576 trials with the local model). Duration unknown: the smoke run here ended no trial within the 1800 s request timeout under load. Run it on an idle machine; it resumes.
+4. `make exp-groq MODEL=<model id>` (E4b, 192 trials per model, needs `GROQ_API_KEY`). Duration set by the free-tier quotas; it checkpoints at the daily limit and resumes.
+5. `make mutants-local` (E2 Tier 2 with the local model, including the prompt mutants M09 and M10). Not run. The Tier 1 run took 8140 s with the simulated model; a local-model call took 209 to 243 s here, so plan in days on an idle machine.
+
+After each: `uv run flightdeck report --readme`, commit `results/` and then `site/data` and README.

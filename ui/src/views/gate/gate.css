@@ -1,0 +1,48 @@
+/* Gate */
+.table--changes {
+  min-width: 1080px;
+}
+
+.table--changes .group-head {
+  border-left: 1px solid var(--border);
+  text-align: center;
+  color: var(--text);
+}
+
+.cell-change {
+  min-width: 260px;
+  font-weight: var(--weight-regular);
+}
+
+.change-id {
+  font-weight: var(--weight-strong);
+}
+
+.cell-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.cell-miss {
+  color: var(--text);
+}
+
+.cell-note {
+  max-width: 48ch;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.cell-note summary {
+  cursor: pointer;
+}
+
+.cell-note p {
+  white-space: pre-line;
+}
+
+.cell-decision,
+.cell-link {
+  white-space: nowrap;
+}

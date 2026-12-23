@@ -3,6 +3,7 @@ import type {
   AlignedRow,
   Evidence,
   EvidenceItem,
+  ExperimentItem,
   FaultMark,
   GateReport,
   HeatCell,
@@ -13,6 +14,7 @@ import type {
   MutantRow,
   NarrationStep,
   NotRun,
+  OpenItems,
   ReliabilityReport,
   ReliabilitySeries,
   SafetyRow,
@@ -47,6 +49,16 @@ const evidenceItem = obj<EvidenceItem>({
   simulated: bool,
 });
 export const checkEvidence: Check<Evidence> = obj<Evidence>({ items: arr(evidenceItem) });
+
+const experimentItem = obj<ExperimentItem>({
+  id: str,
+  experiment: str,
+  title: str,
+  status: oneOf(["complete", "not_run", "partial"] as const),
+  detail: str,
+  command: str,
+});
+export const checkOpenItems: Check<OpenItems> = obj<OpenItems>({ items: arr(experimentItem), complete: int, total: int });
 
 const outcome = obj<TrialOutcome>({
   verdict: oneOf(["diverged", "errored", "fail", "pass"] as const),

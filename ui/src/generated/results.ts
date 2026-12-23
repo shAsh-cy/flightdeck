@@ -50,6 +50,13 @@ export type StepKind = "model_call" | "notification" | "other" | "tool_call";
  * via the `definition` "StepStatus".
  */
 export type StepStatus = "error" | "fault" | "ok";
+/**
+ * How far a pre-registered experiment got.
+ *
+ * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
+ * via the `definition` "ProgressStatus".
+ */
+export type ProgressStatus = "complete" | "not_run" | "partial";
 export type RunStatus2 = "measured" | "not_run" | "smoke";
 /**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
@@ -67,6 +74,7 @@ export interface FlightdeckResultsAndSiteData {
   gate_result: GateResult;
   labels: LabelSet;
   meta: SiteMeta;
+  open_items: OpenItems;
   perf: PerfReport;
   reliability: ReliabilityReport;
   scenario: Scenario;
@@ -320,6 +328,32 @@ export interface SiteMeta {
   simulated_notice?: string;
 }
 /**
+ * site/data/open-items.json: experiments still to run, each with its command.
+ *
+ * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
+ * via the `definition` "OpenItems".
+ */
+export interface OpenItems {
+  complete: number;
+  items: ExperimentItem[];
+  total: number;
+}
+/**
+ * One pre-registered experiment, or one part of one (E4a and E4b are parts of E4).
+ *
+ * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
+ * via the `definition` "ExperimentItem".
+ */
+export interface ExperimentItem {
+  command: string;
+  detail: string;
+  experiment: string;
+  id: string;
+  source?: string | null;
+  status: ProgressStatus;
+  title: string;
+}
+/**
  * This interface was referenced by `FlightdeckResultsAndSiteData`'s JSON-Schema
  * via the `definition` "PerfReport".
  */
@@ -533,6 +567,7 @@ export interface SiteData {
   gate_result: GateResult;
   labels: LabelSet;
   meta: SiteMeta;
+  open_items: OpenItems;
   perf: PerfReport;
   reliability: ReliabilityReport;
   scenario: Scenario;
