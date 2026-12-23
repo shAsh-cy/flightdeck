@@ -4,7 +4,7 @@ The injected regressions and null changes behind claim C2 (docs/EXPERIMENTS.md, 
 
 ## The run
 
-Tier 1: the simulated model (simulated model, not a measurement of any LLM), every harness-level mutant (15) and every null change (5), under the three strategies: fixed-n (8 trials per task and gate fault plan, 384 in all), sequential (docs/ADR/0012-gate-tests.md) and sequential with impact selection. Gate parameters: alpha 0.05, beta 0.20, minimum effect 0.20, budget 400 candidate trials. Run at commit cbc9577 in 8140 s on a shared 6-core machine (both from the run's shell log; `results/mutants.json` records neither). M09 and M10 change prompts, which the simulated model does not read, so they are Tier 2 only (`make mutants-local`, not run).
+Tier 1: the simulated model (simulated model, not a measurement of any LLM), every harness-level mutant (15) and every null change (5), under the three strategies: fixed-n (8 trials per task and gate fault plan, 384 in all), sequential (docs/ADR/0012-gate-tests.md) and sequential with impact selection. Gate parameters: alpha 0.05, beta 0.20, minimum effect 0.20, budget 400 candidate trials. Run from scratch on 2026-12-23 with `make mutants-full`, in 245 s with 4 runs at once on a 6-core machine (from the shell; `results/mutants.json` does not record it). Every decision, trial count and token count equals that of the run of 2026-12-20, which took 8140 s one row after another. M09 and M10 change prompts, which the simulated model does not read, so they are Tier 2 only (`make mutants-local`, not run).
 
 Tokens are the simulated model's estimated tokens. A candidate trial that replays from the recording without going live spends none, which is why some rows show 0 tokens.
 

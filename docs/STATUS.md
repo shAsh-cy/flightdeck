@@ -1,5 +1,7 @@
 # Status
 
+Commit ids quoted here are from the history before it was condensed for publication and do not resolve in this repository, unless a line says otherwise.
+
 Phase: 3 (hardening), closing out. The closeout run started 2026-12-23 12:25 UTC with a six hour time box. Workstreams W1 to W9, the e2e harness, the mutant set and the head-to-head are merged, and the security, statistics and claims reviews and the soak run are done. A fresh-clone `make full` was run once, on 2026-12-20 at e660339, and failed: 1 of 2012 tests (`test_serve_writes_the_same_bytes_as_real_stdio`) timed out at a load average near 30. Phase 0 contracts are tagged `phase0`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
 
 ## Gates
@@ -17,13 +19,13 @@ C1 and C2 values are from the simulated model: simulated model, not a measuremen
 
 | Claim | Measured value | Command |
 |---|---|---|
-| C1 replay is sound and free | 744 of 744 trajectories replayed with the same requests in the same order and the same final status, 0 model tokens, 0 tool side effects (a replay runs no tool, so the final state and verdict are the recorded ones), simulated model (`results/replay-fidelity.json`; last run at f9284ee). 0 masked changes; only the impact-selection runs audit replayed tasks, and at most 16 of those 20 had any (`results/mutants.json`). | `flightdeck replay --corpus sim --all --json`, `make mutants` |
+| C1 replay is sound and free | 744 of 744 trajectories replayed with the same requests in the same order and the same final status, 0 model tokens, 0 tool side effects (a replay runs no tool, so the final state and verdict are the recorded ones), simulated model (`results/replay-fidelity.json`; last run on 2026-12-23). 0 masked changes; only the impact-selection runs audit replayed tasks, and at most 16 of those 20 had any (`results/mutants.json`). | `flightdeck replay --corpus sim --all --json`, `make mutants` |
 | C2 the gate has teeth at a stated cost | Tier 1, simulated model: fixed-n 11 of 15 mutants in 5051 candidate trials, sequential 10 of 15 in 885, sequential with impact selection 10 of 15 in 378; 0 of 5 null changes flagged by each; median estimated tokens per decision 6924, 2792 and 3352 (`results/mutants.json`; docs/MUTANTS.md has a decision for every miss). Monte Carlo of the decision rule: verdict pass, type I error at most 0.038, power at delta 0.2 at least 0.92 (`results/stats-validation.json`). | `make mutants`, `make stats-validate` |
 | C3 reliability is reported honestly | not run on a real model. The reporting is exercised with the simulated model (`site/data/reliability.json`). The local-model smoke run (refunds-01, 8 trials, clean plan) started at 08:42 UTC at commit 5fa3ded and was stopped at about 13:38 UTC. Two trials ended in that time, both errored on the provider's 1800 s read timeout (llama-server prompt processing fell to 0.01 tokens per second while other jobs held the 6 cores at load averages of 15 to 35); none passed or failed. E4a's duration is therefore not calibrated here. | `make exp-local`, `make exp-groq MODEL=...` |
 
 ## Mutants
 
-Tier 1, simulated model, 15 mutants and 5 null changes, each under three strategies (`results/mutants.json`, `make mutants`, 8140 s for the run in the file; docs/MUTANTS.md has every row).
+Tier 1, simulated model, 15 mutants and 5 null changes, each under three strategies (`results/mutants.json`; docs/MUTANTS.md has every row). The last complete run was on 2026-12-23: `make mutants-full`, 245 s with 4 runs at once, and every decision, trial count and token count equal to the run of 2026-12-20. `make mutants` reuses these rows only while the code, the corpus and the settings they depend on are unchanged. `make full` no longer relies on that: it reruns a seeded sample of 3 mutants and 1 null change under all three strategies and fails on any difference (docs/ADR/0018-mutant-result-reuse.md).
 
 | Strategy | Mutants detected | Null changes flagged | Candidate trials | Median estimated tokens per decision |
 |---|---|---|---|---|
@@ -93,9 +95,12 @@ E4a was not started. Ollama 0.40.25 with `qwen3:8b` runs on the Windows side of 
 
 ## Known issues
 
-- A replay-then-live trial that stops inside the replayed prefix, without going live, writes a cassette with no steps (the genesis hash). It is scored correctly on the live state (docs/ADR/0003-execution-modes.md), but its trajectory cannot be shown: M11's gate row in the site has no diff for this reason.
-- Recorded faults: the duplicate-refund scenario shows a refund whose response was malformed after commit, not a timeout after commit; the Tier 1 run recorded no duplicate refund under a timeout after commit.
+- In process mode a trajectory that ends without a final status still leaves no cassette. The in-process harness writes the steps of every trial that sent a request (docs/ADR/0003-execution-modes.md).
 - Process mode (gateway plus proxy) and the in-process harness give different virtual times under timeout and latency faults (docs/ADR/0003-execution-modes.md, addendum).
+- Process mode, `rate_limit`: the proxy and the gateway each keep a virtual clock, and nothing moves the proxy's while the agent waits. After one injected rate limit, every later call to that tool in the trajectory is refused too, where the in-process harness lets it through once the wait is over. All committed results come from the harness.
+- `stale_read` returns the answer an identical earlier request got, so it needs the same read twice around a write. No task in the corpus does that, and the operator fired in 0 of 744 trajectories. The site marks its cell "not exercised".
+- A recording made against a tool server that sends requests to the client (sampling, elicitation, ping) cannot be replayed strictly: the server's request is forwarded but not recorded, so the client's answer to it never comes in the replay. The subjects' servers send none.
+- A secret used as the JSON-RPC method name of a message is redacted in the recorded body but not in the record's `method` field.
 - Logs are not redacted. The gate worker and `flightdeck proxy` write warnings and errors to stderr with exception text that has not passed through the redactor; cassettes, results and site data are redacted and scanned. Low: the subjects carry no secrets, and the logs are not committed.
 - `flightdeck.toml` is trusted input. A change to it can add upstream hosts to the allow-list or point `api_key_env` at another variable; review it like code (docs/THREAT_MODEL.md).
 - Known redaction misses, found by the security review: a 48-character hex string, a secret split by dots into short segments, and an `sk-` key shorter than the pattern requires. The corpus is synthetic and carries none.
@@ -120,6 +125,6 @@ The experiments that need the owner, in order. Durations are as measured on the 
 2. `uv run flightdeck judge`, then `uv run flightdeck judge-agreement .flightdeck-local/labels.json --judge .flightdeck-local/judge-labels.json`. Measured 209 to 243 s per trajectory with the local model, so about 6 to 7 hours for 100.
 3. `make exp-local` (E4a, 576 trials with the local model). Duration unknown: the smoke run here ended no trial within the 1800 s request timeout under load. Run it on an idle machine; it resumes.
 4. `make exp-groq MODEL=<model id>` (E4b, 192 trials per model, needs `GROQ_API_KEY`). Duration set by the free-tier quotas; it checkpoints at the daily limit and resumes.
-5. `make mutants-local` (E2 Tier 2 with the local model, including the prompt mutants M09 and M10). Not run. The Tier 1 run took 8140 s with the simulated model; a local-model call took 209 to 243 s here, so plan in days on an idle machine.
+5. `make mutants-local` (E2 Tier 2 with the local model, including the prompt mutants M09 and M10). Not run. It needs a baseline recorded with the same model first, and prints the command for it. A local-model call took 209 to 243 s on the CPU here, so plan in days there; on the GPU it has not been timed.
 
 After each: `uv run flightdeck report --readme`, commit `results/` and then `site/data` and README.

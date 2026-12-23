@@ -262,7 +262,7 @@ def test_evidence_from_results(tmp_path) -> None:
     assert items[0].source == "results/replay-fidelity.json"
     assert items[1].value == "14 of 15 (sequential-impact), 0 of 5 null changes flagged"
     assert items[1].detail.startswith("sequential-impact strategy, tier 1. fixed-n: 15 of 15 mutants")
-    assert items[2].value == "fixed-n 9999, sequential-impact 1235"
+    assert items[2].value == "fixed-n 9,999, sequential-impact 1,235"
     assert "estimated tokens of the simulated model" in items[2].detail
     assert items[3].value == "tool channel 0.420 ms, target met"
     assert items[3].detail == (

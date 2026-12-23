@@ -123,7 +123,7 @@ def tokens_item(results: ResultsDir, report: GateReport | None) -> EvidenceItem:
     source = results.source(MUTANTS_FILE)
     if report is None or not report.strategies:
         return not_run("tokens-per-decision", "Tokens per gate decision", MUTANTS_COMMAND, source)
-    value = ", ".join(f"{s.strategy.value} {s.median_tokens_per_decision:.0f}" for s in report.strategies)
+    value = ", ".join(f"{s.strategy.value} {s.median_tokens_per_decision:,.0f}" for s in report.strategies)
     kind = "estimated tokens of the simulated model" if report.simulated else "tokens"
     return EvidenceItem(
         id="tokens-per-decision",

@@ -161,8 +161,8 @@ def proxy_overhead(results: ResultsDir) -> Progress:
     report = results.load(PERF_FILE, PerfReport)
     if report is None or not report.metrics:
         return _not_run(PERF_COMMAND)
-    missed = sum(metric.met is False for metric in report.metrics)
-    detail = f"{report.runs} runs; {missed} of the targets missed." if missed else f"{report.runs} runs."
+    targets = [metric.met for metric in report.metrics if metric.met is not None]
+    detail = f"{report.runs} runs; {targets.count(True)} of {len(targets)} targets met."
     return _progress(ProgressStatus.COMPLETE, detail, PERF_COMMAND, results.source(PERF_FILE))
 
 

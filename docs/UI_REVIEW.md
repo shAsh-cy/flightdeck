@@ -1,5 +1,7 @@
 # UI review
 
+Commit ids quoted here are from the history before it was condensed for publication and do not resolve in this repository.
+
 Each round, a reviewer who did not write the UI looks at the Playwright screenshots of every view and state, at 1440 by 900, 1366 by 768 and 390 by 844 in both themes, and judges them against the UI requirements: the hero answers its question and is fully visible at 1366 by 768; the diff marks faults and expands the first divergence; each gate row opens its trajectories; every view has designed loading, empty, error and not-run states; both themes are equal; simulated data carries its notice. Findings are filed high, medium or low. Highs and mediums are fixed before the next round, and rounds continue until none remain open.
 
 There are two sets of screenshots in `docs/screenshots/`:
@@ -79,15 +81,15 @@ Screenshots at commit 4964d84. A new reviewer found 12 problems: 3 high, 4 mediu
 
 | Id | Severity | Finding | Resolution |
 |---|---|---|---|
-| R3-01 | high | At 390 wide the gate's change tables showed labels with no values | Pending the rebuild |
-| R3-02 | high | On desktop the gate's Scenario column was clipped | Pending the rebuild |
-| R3-03 | high | At 390 wide the pass^k chart cut its end values ("33" for "33%") | Pending the rebuild |
-| R3-04 | medium | At 1366 by 768 the first-divergence card was cut off | Pending the rebuild |
-| R3-05 | medium | The model selector read "(simulated, measured)" | Pending the rebuild |
-| R3-06 | medium | The walkthrough said the models "answer" HTTP 504 and 429 errors that the fault plan injected | Pending the rebuild |
-| R3-07 | medium | The walkthrough showed two responses cut before the point where they differ | Pending the rebuild |
-| R3-08 | low | M06, M08 and M17 had no diff "because no strategy flagged it", but M07, also missed, had one | Pending the rebuild |
-| R3-09 | low | Cells with 0 trials or 0 tokens had no explanation | Pending the rebuild |
-| R3-10 | low | At 390 wide stacked-table captions wrapped one word per line | Pending the rebuild |
-| R3-11 | low | "fixed-n" had spaced hyphens and "x86_64" a multiplication sign, from a font feature | Pending the rebuild |
-| R3-12 | low | An empty Request row in the label view, a disclosure without a marker, and fixture evidence that did not match the page | Pending the rebuild |
+| R3-01 | high | At 390 wide the gate's change tables showed labels with no values | Fixed: each value sits beside its label |
+| R3-02 | high | On desktop the gate's Scenario column was clipped | Fixed: the column is gone and nothing is clipped at 1366 or 1440 |
+| R3-03 | high | At 390 wide the pass^k chart cut its end values ("33" for "33%") | Fixed: "33%" and "4%" are whole at 390 |
+| R3-04 | medium | At 1366 by 768 the first-divergence card was cut off | Fixed: the card at the first divergence is fully visible in the hero |
+| R3-05 | medium | The model selector read "(simulated, measured)" | Fixed: "simulated-v1 (simulated)" |
+| R3-06 | medium | The walkthrough said the models "answer" HTTP 504 and 429 errors that the fault plan injected | Fixed: "the fault plan answers the model request with HTTP 429" |
+| R3-07 | medium | The walkthrough showed two responses cut before the point where they differ | Partly fixed: the walkthrough names the fields that differ. The rest is R4-05 |
+| R3-08 | low | M06, M08 and M17 had no diff "because no strategy flagged it", but M07, also missed, had one | Fixed: each row without a diff gives its own reason |
+| R3-09 | low | Cells with 0 trials or 0 tokens had no explanation | Fixed: rows say why nothing had to run |
+| R3-10 | low | At 390 wide stacked-table captions wrapped one word per line | Fixed: the captions fit one line |
+| R3-11 | low | "fixed-n" had spaced hyphens and "x86_64" a multiplication sign, from a font feature | Fixed with the change of typeface |
+| R3-12 | low | An empty Request row in the label view, a disclosure without a marker, and fixture evidence that did not match the page | Fixed: no empty row, and the disclosure has a marker |

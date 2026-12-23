@@ -6,7 +6,7 @@ Date: 2026-12-23. Status: accepted.
 
 `make mutants` is resumable: it skips every (change, strategy) row that `results/mutants.json` already holds. It decided that by the gate's parameters alone (tier, alpha, beta, minimum effect, budget). In a clone, where the results are committed, every row was present, so the command ran nothing and exited 0 whatever the code did. `make full` relied on it, so the claim that the gate has teeth (C2) was checked only when somebody deleted the file.
 
-A full run took 8140 s one row after another, so running it on every `make full` is not an option either.
+A full run took 8140 s one row after another, so running it on every `make full` was not an option either. (With this change and worker state in memory it took 245 s on 2026-12-23. `make full` keeps the sample, because on a machine without `/dev/shm` or with fewer cores the run is still long.)
 
 ## Decision
 

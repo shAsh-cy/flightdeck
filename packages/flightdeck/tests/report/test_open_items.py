@@ -104,6 +104,16 @@ def test_the_other_experiments_are_complete_once_their_file_exists(tmp_path: Pat
     assert build_open_items(ResultsDir(tmp_path)).complete == 4
 
 
+def test_the_overhead_result_says_how_many_of_its_targets_were_met(tmp_path: Path) -> None:
+    report = json.loads((REPO / "results" / "perf.json").read_text())
+    targets = [metric for metric in report["metrics"] if metric["met"] is not None]
+    for count, metric in enumerate(targets):
+        metric["met"] = count == 0
+    write(tmp_path / "perf.json", report)
+    expected = f"{report['runs']} runs; 1 of {len(targets)} targets met."
+    assert items(tmp_path)["E5"].detail == expected
+
+
 def test_the_committed_results_leave_the_owner_runs_open() -> None:
     found = {item.id: item for item in build_open_items(ResultsDir(REPO / "results")).items}
     assert found["E1"].status is ProgressStatus.COMPLETE

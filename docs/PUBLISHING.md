@@ -8,12 +8,12 @@ What runs on GitHub after a push to `main`, how the site gets online, how to use
 
 | Job | Systems | What it runs |
 |---|---|---|
-| `test` | Ubuntu, macOS, Windows | the unit tests without the end-to-end ones, then `flightdeck replay --corpus sim --all --json`, which must match 744 of 744 |
+| `test` | Ubuntu, macOS, Windows | the unit tests without the end-to-end ones (not on Windows), then `flightdeck replay --corpus sim --all --json`, which must match 744 of 744, and `flightdeck gate --baseline loop --candidate loop --json`, which must pass by replay |
 | `checks` | Ubuntu | `make check`: lint, types, coverage, import rules, duplication, the secret scan, schemas, and the UI's tests, build and size limit |
 
 The tests need no network once the packages are installed. A test that opens a connection to anything but the local machine fails.
 
-Not everything runs on Windows. The process guard for tool servers uses Unix resource limits, and the end-to-end tests, which start real processes, are run on Linux only (`make e2e`).
+On Windows only the replay and the gate are checked. Many unit tests use Unix features (named pipes, symbolic links, file modes, resource limits), and the end-to-end tests, which start real processes, are run on Linux only (`make e2e`).
 
 ## 2. The site
 
@@ -46,7 +46,7 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/flightdeck-gate
         with:
           strategy: sequential-impact
@@ -62,14 +62,16 @@ jobs:
 
 The output `decision` holds the decision for later steps. The Action posts nothing outside the job log.
 
-**Secrets.** The simulated provider needs none. For a hosted provider, add the key under Settings, Secrets and variables, Actions, and pass it to the job:
+**Secrets.** The simulated provider needs none. For a hosted provider, add the key under Settings, Secrets and variables, Actions, and pass it as an input of the Action, which cannot read secrets by itself:
 
 ```yaml
-    env:
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        with:
+          provider: groq
+          model: <model id>
+          groq-api-key: ${{ secrets.GROQ_API_KEY }}
 ```
 
-The names are the `api_key_env` values in `flightdeck.toml` (`GROQ_API_KEY`, `OPENROUTER_API_KEY`). Keys are read from the environment and never written to a file. The gate runs the agent's code in the same process, with that environment (docs/THREAT_MODEL.md), so do not pass a key to a job that runs code from forks. GitHub withholds secrets from `pull_request` runs of forks; do not work around that with `pull_request_target`.
+The other input is `openrouter-api-key`. A key that is already an environment variable of the job (`GROQ_API_KEY`, `OPENROUTER_API_KEY`) works too. Keys are never written to a file. The gate runs the agent's code in the same process, with that environment (docs/THREAT_MODEL.md), so do not pass a key to a job that runs code from forks. GitHub withholds secrets from `pull_request` runs of forks; do not work around that with `pull_request_target`.
 
 A hosted provider also needs a baseline recorded with the same provider and model. The committed corpus was recorded with the simulated model.
 
