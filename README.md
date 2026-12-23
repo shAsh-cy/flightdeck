@@ -2,6 +2,8 @@
 
 Flightdeck is a regression gate for tool-using LLM agents. New to agents, or to tools like this one? Start with the [plain-language guide](docs/ELI5.md): the problem in one story, how to try it, and what every word means.
 
+See it in the browser: [the live site](https://shash-cy.github.io/flightdeck/) replays recorded runs step by step and shows every result in this repository. The runs shown are from a simulated model.
+
 Flightdeck sits between an agent and both of its dependencies, the model API (OpenAI-compatible HTTP) and its MCP tool servers, records whole trajectories across both channels into one hash chain, replays them, injects seeded faults on either channel, and decides whether a candidate version of an agent regressed against a baseline: pass, regression or inconclusive, with stated error rates and a stated token cost.
 
 It works without changes to the agent: the agent is pointed at Flightdeck's model URL and its MCP server command (stdio) or URL (Streamable HTTP) is wrapped by `flightdeck proxy`. The test subjects include the same agent written two ways, a hand-written loop (`loop`) and LangGraph graphs (`graph`, optional extra `flightdeck-subjects[langgraph]`), and Flightdeck intercepts both.

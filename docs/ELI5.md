@@ -4,6 +4,8 @@ This guide is for you if you have never heard of agents, tools or MCP. It needs 
 
 One thing to know first: **the measured results in this guide come from a simulated model.** That is a small program that plays the part of a language model in the same way every time. The numbers show how Flightdeck behaves. They are not a measurement of any real language model.
 
+You can follow along on [the live site](https://shash-cy.github.io/flightdeck/). It opens on the story below.
+
 ## 1. The problem in one story
 
 A shop has an assistant. It is a program that uses a language model to decide what to do, and it can press a few buttons: look up an order, issue a refund, send an email. A program like that is called an **agent**. The buttons are called **tools**.
