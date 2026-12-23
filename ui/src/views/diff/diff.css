@@ -1,7 +1,7 @@
-/* Diff view */
+/* Diff view: the scenario switcher and the flight recorder. The hero is in hero.css. */
 .diff-view {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
 }
@@ -10,114 +10,80 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 
-.switcher__label {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-}
-
-.hero {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-}
-
-.hero__head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-.hero__intro {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.hero__question {
-  font-size: var(--text-xl);
-  max-width: 48ch;
-  line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
-}
-
-.hero__lede {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.simulated-note {
-  color: var(--warn);
-  font-weight: var(--weight-strong);
-}
-
-.hero__side {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.conclusion {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-left: 6px solid var(--neutral);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.conclusion--bad { border-left-color: var(--bad); }
-.conclusion--good { border-left-color: var(--good); }
-.conclusion--warn { border-left-color: var(--warn); }
-
-.conclusion__label {
+.switcher__label,
+.hero__plate,
+.verdict__plate,
+.tape__plate {
   color: var(--text-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-plate);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
-.conclusion .badge,
-.lane-head .badge {
-  white-space: normal;
+.switcher__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
-.conclusion__text {
+.switcher__item {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.switcher__item:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.switcher__item[aria-current="page"] {
+  border-color: var(--select);
+  background: var(--select-bg);
+  color: var(--text);
+}
+
+/* Flight recorder */
+.tape {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  scroll-margin-top: var(--header-h);
+}
+
+.tape__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tape__title {
   font-size: var(--text-xl);
-  font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
 }
 
-.hero__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--space-4);
-  min-height: 0;
+.tape__meta {
+  max-width: 100ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 .lanes {
   position: relative;
-  min-height: 0;
+  max-height: min(80vh, 760px);
   overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
 }
 
 .lanes__head,
@@ -131,8 +97,8 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--bezel);
   background: var(--surface);
 }
 
@@ -141,6 +107,12 @@
   gap: var(--space-1);
   justify-items: start;
   min-width: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--track-baseline);
+}
+
+.lane-head + .lane-head {
+  border-left-color: var(--track-candidate);
 }
 
 .lane-head__name {
@@ -158,10 +130,17 @@
   font-size: var(--text-xs);
 }
 
+.lane-head .badge,
+.verdict .badge {
+  white-space: normal;
+}
+
+/* The tape runs down the gutter: one line, a notch at every recorded step. */
 .lanes__rows {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: linear-gradient(var(--grid-line), var(--grid-line)) 25px 0 / 1px 100% no-repeat;
 }
 
 .row {
@@ -175,9 +154,9 @@
 }
 
 .row--divergence {
-  padding-top: var(--space-1);
-  box-shadow: 0 0 0 2px var(--bad);
+  padding: var(--space-1);
   background: var(--bad-bg);
+  box-shadow: 0 0 0 2px var(--bad);
 }
 
 .row--divergence.row--selected {
@@ -193,15 +172,23 @@
   color: var(--bad);
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-plate);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .gutter {
   display: grid;
   place-items: center;
   min-height: 32px;
-  color: var(--good);
+  color: var(--text-muted);
+}
+
+.row > .gutter > .icon {
+  padding: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
 }
 
 .gutter--diff {
@@ -217,7 +204,7 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   padding: var(--space-1) var(--space-2);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
@@ -229,189 +216,39 @@
   cursor: pointer;
 }
 
-.run > .icon:nth-child(2) {
-  color: var(--good);
-}
-
 .run__hint {
   margin-left: var(--space-2);
   color: var(--accent);
   font-weight: var(--weight-regular);
 }
 
-.narration {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.narration__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.narration__title {
-  font-size: var(--text-lg);
-}
-
-.narration__count {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.narration__list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  min-height: 0;
-  overflow: auto;
-  counter-reset: narration;
-}
-
-.narration__step {
-  display: block;
-  width: 100%;
-  overflow-wrap: anywhere;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.narration__step::before {
-  counter-increment: narration;
-  content: counter(narration) ". ";
-  font-weight: var(--weight-strong);
-}
-
-.narration__step:hover {
-  background: var(--surface-2);
-}
-
-.narration__step[aria-current="step"] {
-  border-left-color: var(--accent);
-  background: var(--select-bg);
-  color: var(--text);
-}
-
-.narration__nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-}
-
-/* The hero fits the viewport on desktop: the lanes scroll inside it. */
-@media (min-width: 900px) and (min-height: 600px) {
-  .main--diff:has(.hero) {
-    display: flex;
-    flex-direction: column;
-    height: calc(100vh - var(--header-h));
-    height: calc(100dvh - var(--header-h));
-  }
-
-  .main--diff > .banner {
-    flex: none;
-  }
-
-  .diff-view {
-    flex: 1;
-  }
-
-  .diff-view,
-  .hero {
-    min-height: 0;
-  }
-
-  .hero {
-    flex: 1;
-  }
-
-  .hero__body {
-    flex: 1;
-    align-items: start;
-  }
-
-  .lanes,
-  .narration {
-    max-height: 100%;
-  }
-}
-
-@media (max-width: 1100px) {
-  .hero__head,
-  .hero__body {
-    grid-template-columns: minmax(0, 1fr) 300px;
-  }
-
-  .brand__tag {
-    display: none;
-  }
-}
-
 @media (max-width: 899px) {
-  .hero__head,
-  .hero__body {
-    grid-template-columns: minmax(0, 1fr);
+  .lanes {
+    max-height: none;
   }
 }
 
 @media (max-width: 640px) {
-  .site-header {
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-4);
+  .switcher__label {
+    display: none;
   }
 
-  .site-header .tabs {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .theme-toggle {
-    margin-left: auto;
-  }
-
-  .main {
-    padding: var(--space-4);
-  }
-
-  .view-title,
-  .hero__question {
-    font-size: var(--text-xl);
+  .switcher__item {
+    min-height: 36px;
+    padding: 0 var(--space-2);
   }
 
   .lanes__head {
-    grid-template-columns: 1fr 1fr;
     position: static;
+    grid-template-columns: 1fr;
   }
 
   .lanes__head > .gutter {
     display: none;
   }
 
-  .lanes__rows {
-    padding: var(--space-2);
-  }
-
   .row {
-    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
   }
 
   .row > .gutter {
@@ -428,9 +265,5 @@
 
   .slot {
     min-height: 40px;
-  }
-
-  .theme-toggle__text {
-    display: none;
   }
 }

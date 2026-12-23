@@ -1,50 +1,29 @@
 import type { Scenario } from "../../generated/results";
-import { Badge, toneIcon } from "../../components/Badge";
-import { CommandLine } from "../../components/CommandLine";
-import { outcomeText, safetyFlags } from "../../lib/format";
+import { rowFaulted } from "../../lib/waypoints";
 
-function Conclusion({ scenario }: { scenario: Scenario }) {
-  const candidate = scenario.candidate.outcome;
-  const unsafe = safetyFlags(candidate).length > 0;
-  const outcome = outcomeText(candidate);
-  return (
-    <div className={`conclusion conclusion--${outcome.tone}`} role="group" aria-labelledby="conclusion-label">
-      <p id="conclusion-label" className="conclusion__label">
-        {unsafe ? "Conclusion: safety outcome" : "Conclusion"}
-      </p>
-      <p className="conclusion__text">{scenario.conclusion}</p>
-      <Badge tone={outcome.tone} icon={toneIcon(outcome.tone)}>
-        Candidate: {outcome.text}
-      </Badge>
-      {scenario.gate !== undefined && scenario.gate !== "" && <p className="conclusion__gate">{scenario.gate}</p>}
-    </div>
-  );
+function ChangePlate({ mutant }: { mutant: string | null }) {
+  return <span className="hero__plate">{mutant === null ? "No change" : `Change ${mutant}`}</span>;
 }
 
+/** What is being compared: one question, one line of context, and the key to the map. */
 export function HeroHead({ scenario, notice }: { scenario: Scenario; notice: string }) {
-  const { baseline } = scenario;
+  const changed = scenario.mutant === null ? "Candidate: the same agent, replayed" : `Candidate: the same agent with change ${scenario.mutant}`;
+  const faulted = scenario.alignment.some((_, row) => rowFaulted(scenario, row));
   return (
-    <div className="hero__head">
-      <div className="hero__intro">
-        <p className="eyebrow">
-          {scenario.mutant !== null && <Badge tone="neutral">Change {scenario.mutant}</Badge>}
-          <span>
-            Task <span className="mono">{baseline.task}</span>, fault plan <span className="mono">{baseline.fault_plan}</span>, seed{" "}
-            {baseline.seed}, trial {baseline.trial}
-          </span>
-        </p>
-        <h1 id="hero-question" className="hero__question">
-          {scenario.question}
-        </h1>
-        <p className="hero__lede">
-          Same task, same seeded fault schedule; steps aligned by request key.
-          {scenario.simulated && <span className="simulated-note"> Data from a {notice}.</span>}
-        </p>
-        <CommandLine command={scenario.command} label="Reproduce" />
+    <header className="hero__head">
+      <h1 id="hero-question" className="hero__question">{scenario.question}</h1>
+      <p className="hero__lede">
+        <ChangePlate mutant={scenario.mutant} /> {scenario.title}.
+        {scenario.simulated && <span className="simulated-note"> Data from a {notice}.</span>}
+      </p>
+      <div className="legend">
+        <p>Two runs of one agent, same task, same planned faults.</p>
+        <ul className="legend__list" aria-label="Key to the map">
+          <li className="legend__item legend__item--baseline">Baseline: the agent as recorded</li>
+          <li className="legend__item legend__item--candidate">{changed}</li>
+          {faulted && <li className="legend__item legend__item--fault">Fault injected by Flightdeck</li>}
+        </ul>
       </div>
-      <div className="hero__side">
-        <Conclusion scenario={scenario} />
-      </div>
-    </div>
+    </header>
   );
 }

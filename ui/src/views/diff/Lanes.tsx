@@ -1,5 +1,6 @@
-import type { AlignedRow, Scenario, TrajectoryView } from "../../generated/results";
+import type { AlignedRow, Scenario } from "../../generated/results";
 import { rowsOf, type VisualRow } from "../../lib/alignment";
+import { stepAt } from "../../lib/waypoints";
 import { Icon } from "../../components/Icon";
 import { EmptySlot, StepCard } from "../../components/StepCard";
 
@@ -9,10 +10,6 @@ export interface LaneContext {
   onSelect: (row: number) => void;
   expandedRuns: ReadonlySet<number>;
   onToggleRun: (first: number) => void;
-}
-
-function stepAt(trajectory: TrajectoryView, index: number | null) {
-  return index === null ? undefined : trajectory.steps.find((s) => s.index === index);
 }
 
 interface CellProps {
@@ -28,7 +25,7 @@ function timesDiffer(ctx: LaneContext, aligned: AlignedRow | undefined): boolean
   if (aligned === undefined) return false;
   const base = stepAt(ctx.scenario.baseline, aligned.base);
   const cand = stepAt(ctx.scenario.candidate, aligned.cand);
-  return base !== undefined && cand !== undefined && (base.vt_ms ?? 0) !== (cand.vt_ms ?? 0);
+  return base !== null && cand !== null && (base.vt_ms ?? 0) !== (cand.vt_ms ?? 0);
 }
 
 function Cell({ ctx, row, side, rows }: CellProps) {
@@ -37,7 +34,7 @@ function Cell({ ctx, row, side, rows }: CellProps) {
   const trajectory = side === "base" ? ctx.scenario.baseline : ctx.scenario.candidate;
   const position = aligned?.[side] ?? null;
   const step = stepAt(trajectory, position);
-  if (row === null || position === null || step === undefined) return <EmptySlot lane={lane} />;
+  if (row === null || position === null || step === null) return <EmptySlot lane={lane} />;
   // Numbered within its own trajectory, from 1, as the walkthrough names it.
   return <StepCard step={step} number={position + 1} showTime={timesDiffer(ctx, aligned)} lane={lane} expanded={ctx.selected !== null && rows.includes(ctx.selected)} onSelect={() => { ctx.onSelect(row); }} />;
 }

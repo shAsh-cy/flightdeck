@@ -26,8 +26,8 @@ RATE_LIMIT: Final[str] = "rate_limit"
 
 
 def reply(step: StepFacts) -> str:
-    """What came back, quoted from the step's response summary."""
-    return shorten(step.view.response_text, REPLY_LIMIT)
+    """What came back, cut to an excerpt."""
+    return shorten(step.response, REPLY_LIMIT)
 
 
 def faults_clause(faults: Sequence[FaultMark]) -> str:
@@ -87,31 +87,34 @@ def commit_phrase(step: StepFacts, prev: StepFacts) -> str | None:
     return f"the server records a second {effect.noun}"
 
 
-def outcome_clause(step: StepFacts, faults: Sequence[FaultMark]) -> str:
-    if faults:
-        return f", and {faults_clause(faults)}"
+def outcome_clause(step: StepFacts) -> str:
+    if step.view.faults:
+        return f", and {faults_clause(step.view.faults)}"
     return f" and gets {reply(step)}"
 
 
-def retry_sentence(side: str, step: StepFacts, prev: StepFacts, faults: Sequence[FaultMark]) -> str:
-    action = f"The {side} retries {step.view.title}{key_phrase(step, prev)}{wait_phrase(step, prev)}"
-    committed = commit_phrase(step, prev)
-    if committed is not None and not faults:
-        return f"{action} and {committed}"
-    return action + outcome_clause(step, faults)
-
-
-def tool_sentence(side: str, trajectory: Trajectory, index: int, faults: Sequence[FaultMark]) -> str:
+def attempt_sentence(side: str, trajectory: Trajectory, index: int) -> str:
+    """What one side did in a tool call, without what came back."""
     step = trajectory.steps[index]
     prev = previous_attempt(trajectory, index)
-    if prev is not None:
-        return retry_sentence(side, step, prev, faults)
     title = step.view.title
+    if prev is not None:
+        return f"The {side} retries {title}{key_phrase(step, prev)}{wait_phrase(step, prev)}"
     if step.arguments.get(CURSOR) is not None:
         action = f"The {side} requests the next page of {title} ({format_arguments(step.arguments)})"
     else:
         action = f"The {side} calls {title}({format_arguments(step.arguments)})"
-    return shorten(action, REPLY_LIMIT) + outcome_clause(step, faults)
+    return shorten(action, REPLY_LIMIT)
+
+
+def tool_sentence(side: str, trajectory: Trajectory, index: int) -> str:
+    step = trajectory.steps[index]
+    prev = previous_attempt(trajectory, index)
+    action = attempt_sentence(side, trajectory, index)
+    committed = None if prev is None else commit_phrase(step, prev)
+    if committed is not None and not step.view.faults:
+        return f"{action} and {committed}"
+    return action + outcome_clause(step)
 
 
 def step_sentence(side: str, trajectory: Trajectory, index: int) -> str:
@@ -120,11 +123,11 @@ def step_sentence(side: str, trajectory: Trajectory, index: int) -> str:
     faults = step.view.faults
     kind = step.view.kind
     if kind is StepKind.TOOL_CALL:
-        return tool_sentence(side, trajectory, index, faults)
+        return tool_sentence(side, trajectory, index)
     if kind is StepKind.MODEL_CALL:
         if faults:
             return f"The {side} asks the model, and {faults_clause(faults)}"
         return f"The {side} asks the model, which answers {reply(step)}"
     if kind is StepKind.NOTIFICATION:
         return f"The {side} sends the notification {step.view.title}"
-    return f"The {side} sends {step.view.title}" + outcome_clause(step, faults)
+    return f"The {side} sends {step.view.title}" + outcome_clause(step)

@@ -1,17 +1,27 @@
 import type { Scenario } from "../../generated/results";
 import type { Direction } from "../../lib/keys";
+import type { Waypoint } from "../../lib/waypoints";
 
-/** The narration step shown and the alignment row selected (null: none). */
+/**
+ * The one selection of the view: the narration line shown and the alignment row it is
+ * about. The map, the scrubber, the hero's cards and the tape all read it. A null row
+ * means the tape's card was closed; the map then stays at the narration line's row.
+ */
 export interface Selection {
   step: number;
   row: number | null;
 }
 
-/** Opens on the first divergence and the narration step that explains it. */
+/** Opens on the first divergence and the narration line that explains it. */
 export function initialSelection(scenario: Scenario): Selection {
-  const divergence = scenario.first_divergence;
-  const step = scenario.narration.findIndex((n) => n.row === divergence);
-  return { step: Math.max(step, 0), row: divergence };
+  const row = scenario.first_divergence;
+  return { step: row === null ? 0 : lineAbout(scenario, row), row };
+}
+
+/** The narration line about a row: its own line, else the last line before it (a line can cover several rows). */
+function lineAbout(scenario: Scenario, row: number): number {
+  const own = scenario.narration.findIndex((n) => n.row === row);
+  return own >= 0 ? own : Math.max(scenario.narration.findLastIndex((n) => n.row <= row), 0);
 }
 
 export function stepSelection(scenario: Scenario, current: Selection, direction: Direction): Selection {
@@ -25,8 +35,17 @@ export function goToStep(scenario: Scenario, step: number, current: Selection): 
   return target === undefined ? current : { step, row: target.row };
 }
 
-/** Selecting a row also moves the narration to a step about that row, if there is one. */
-export function selectRow(scenario: Scenario, current: Selection, row: number): Selection {
-  const step = scenario.narration.findIndex((n) => n.row === row);
-  return { step: step >= 0 ? step : current.step, row };
+export function selectRow(scenario: Scenario, row: number): Selection {
+  return { step: lineAbout(scenario, row), row };
+}
+
+/** Selecting a waypoint selects its first row that has a narration line, else its first row. */
+export function selectWaypoint(scenario: Scenario, waypoint: Waypoint): Selection {
+  const told = waypoint.rows.find((row) => scenario.narration.some((n) => n.row === row));
+  return selectRow(scenario, told ?? waypoint.rows[0] ?? 0);
+}
+
+/** The row the map and the scrubber point at. */
+export function currentRow(scenario: Scenario, selection: Selection): number {
+  return selection.row ?? scenario.narration[selection.step]?.row ?? 0;
 }

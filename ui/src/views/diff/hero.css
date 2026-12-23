@@ -1,0 +1,418 @@
+/* The hero: map, scrubber and cards on the left, the story and its ending on the right. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+.hero__head {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hero__question {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+.hero__lede {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.hero__plate {
+  margin-right: var(--space-1);
+  padding: 1px var(--space-2);
+  border: 1px solid var(--track-candidate);
+  border-radius: var(--radius-sm);
+  color: var(--track-candidate);
+  white-space: nowrap;
+}
+
+.simulated-note {
+  color: var(--warn);
+}
+
+.legend,
+.legend__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legend__item::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track-baseline);
+}
+
+.legend__item--candidate::before {
+  background: var(--track-candidate);
+}
+
+.legend__item--fault::before {
+  width: 12px;
+  height: 10px;
+  margin: 0 var(--space-1);
+  border-radius: 0;
+  background: var(--fault);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.hero__flight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.hero__story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Cards of the selected waypoint */
+.waypoint {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.waypoint--divergence {
+  border-color: var(--bad);
+}
+
+.waypoint__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.waypoint--divergence .waypoint__state {
+  color: var(--bad);
+}
+
+.waypoint__sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.side-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--track-baseline);
+  font-size: var(--text-sm);
+}
+
+.side-card--candidate {
+  border-left-color: var(--track-candidate);
+}
+
+.side-card--empty {
+  border-left-style: dashed;
+}
+
+.side-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+
+.side-card__lane {
+  color: var(--track-baseline);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-plate);
+  text-transform: uppercase;
+}
+
+.side-card--candidate .side-card__lane {
+  color: var(--track-candidate);
+}
+
+.side-card__text {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.side-card__text dt {
+  color: var(--text-muted);
+}
+
+.side-card__text dd {
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Walkthrough */
+.narration {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.narration__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.narration__title {
+  font-size: var(--text-md);
+}
+
+.narration__count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.narration__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+}
+
+.narration__list > li:last-child {
+  padding-bottom: 20px;
+}
+
+.narration__step {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 3px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.narration__step:hover {
+  background: var(--surface-2);
+}
+
+.narration__step[aria-current="step"] {
+  border-left-color: var(--select);
+  background: var(--select-bg);
+  color: var(--text);
+}
+
+/* The ending */
+.verdict,
+.verdict__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.verdict {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--neutral);
+  border-top-width: 4px;
+  border-radius: var(--radius-bezel);
+  background: var(--surface);
+}
+
+.verdict__body {
+  animation: settle var(--dur-slow) var(--ease-out) both;
+}
+
+.verdict--bad { border-color: var(--bad); }
+.verdict--warn { border-color: var(--warn); }
+.verdict--good { border-color: var(--good); }
+
+.verdict__title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+}
+
+.verdict--bad .verdict__title strong { color: var(--bad); }
+.verdict--warn .verdict__title strong { color: var(--warn); }
+.verdict--good .verdict__title strong { color: var(--good); }
+
+.verdict__text,
+.verdict__link {
+  font-size: var(--text-sm);
+}
+
+.bars {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.bars__title {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.bars__list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.bars__row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.bars__rail {
+  height: 10px;
+  background: var(--surface-2);
+}
+
+.bars__fill {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--accent);
+}
+
+.bars__fill--bad { background: var(--bad); }
+.bars__fill--warn { background: var(--warn); }
+.bars__fill--good { background: var(--good); }
+
+.bars__value {
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars__note {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+@keyframes settle {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/*
+ * On a desktop screen the banner (if any), the switcher and the hero fill exactly the space
+ * under the site header, and the tape follows. The pseudo element spans their rows and has
+ * that height; the hero adds no height of its own, so its row takes what is left and the map
+ * and the walkthrough adapt.
+ */
+@media (min-width: 1000px) and (min-height: 640px) {
+  .main--diff:has(.hero) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding-top: var(--space-3);
+  }
+
+  .main--diff:has(.hero)::before {
+    content: "";
+    grid-area: 1 / 1 / 4 / 2;
+    height: calc(100vh - var(--header-h) - var(--space-6));
+    height: calc(100dvh - var(--header-h) - var(--space-6));
+    pointer-events: none;
+  }
+
+  .main--diff:has(.hero) > .diff-view {
+    display: contents;
+  }
+
+  .main--diff:has(.hero) > .banner {
+    grid-area: 1 / 1;
+    margin-bottom: var(--space-3);
+  }
+
+  .main--diff:has(.hero) .switcher {
+    grid-area: 2 / 1;
+    margin-bottom: var(--space-3);
+  }
+
+  .main--diff .hero {
+    grid-area: 3 / 1;
+    contain: size;
+  }
+
+  .main--diff:has(.hero) .tape {
+    grid-area: 4 / 1;
+  }
+}
+
+@media (max-width: 999px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .narration__list {
+    max-height: 280px;
+  }
+}
+
+@media (max-width: 640px) {
+  .legend,
+  .legend__list {
+    font-size: var(--text-xs);
+  }
+
+  .waypoint__sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .narration__keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verdict__body {
+    animation: none;
+  }
+}

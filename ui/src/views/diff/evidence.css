@@ -1,4 +1,11 @@
 /* Evidence */
+.evidence,
+.hero,
+.tape {
+  /* Contextual forms turn "x86_64" into a multiplication sign and space out hyphens. */
+  font-variant-ligatures: no-contextual;
+}
+
 .evidence {
   max-width: var(--content-max);
   margin: 0 auto;
@@ -8,6 +15,11 @@
 .evidence__title {
   margin-bottom: var(--space-3);
   font-size: var(--text-lg);
+}
+
+/* The plate that marks simulated data has its own border: keep it off the cards. */
+.evidence > .simulated {
+  margin-bottom: var(--space-4);
 }
 
 .evidence__list {
@@ -21,15 +33,23 @@
   align-content: start;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--bezel);
+  border-radius: var(--radius-bezel);
   background: var(--surface);
 }
 
 .evidence__label {
   color: var(--text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-plate);
+  text-transform: uppercase;
+}
+
+.particles {
+  display: block;
+  width: min(100%, 240px);
+  height: 84px;
 }
 
 .evidence__value {
@@ -37,6 +57,11 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
+}
+
+.evidence__value--sentence {
+  font-size: var(--text-md);
+  line-height: var(--leading);
 }
 
 .evidence__item--not_run .evidence__value {
@@ -72,10 +97,6 @@
   .evidence__list {
     grid-template-columns: 1fr;
   }
-}
-
-.heatmap {
-  max-width: none;
 }
 
 .step__time {

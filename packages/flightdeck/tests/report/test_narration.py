@@ -226,8 +226,8 @@ def test_same_request_with_different_responses(fx) -> None:
     base = [fx.tool("get_booking", {"booking_id": "B-1"}, {"status": "booked"})]
     cand = [fx.tool("get_booking", {"booking_id": "B-1"}, {"status": "cancelled"})]
     assert _texts(fx, base, cand) == [
-        'Step 1: both send the same request to get_booking; the baseline gets {"status":"booked"}; '
-        'the candidate gets {"status":"cancelled"}.'
+        "Step 1: both send the same request to get_booking; the responses differ: "
+        "status is booked in the baseline and cancelled in the candidate."
     ]
 
 
@@ -258,9 +258,117 @@ def test_other_pair(fx) -> None:
         "tools/list",
         '{"jsonrpc":"2.0","id":1,"result":{}}',
     )
-    assert _texts(fx, [a], [b]) == [
-        "Step 1: both send tools/list with different content; the baseline gets {}; the candidate gets {}."
+    assert _texts(fx, [a], [b]) == ["Step 1: both send tools/list with different content; both get {}."]
+
+
+MODEL_FAULTS = [
+    ("timeout", {"status": 504}),
+    ("rate_limit", {"status": 429}),
+    ("server_error", {"status": 500}),
+    ("length_cutoff", {"content": "cut of", "finish": "length"}),
+    (
+        "malformed_tool_call",
+        {"calls": [{"function": {"name": "issue_refund", "arguments": '{"order_id": "A'}}]},
+    ),
+]
+
+
+@pytest.mark.parametrize(("operator", "answer"), MODEL_FAULTS)
+def test_a_model_fault_both_sides_met_is_told_once_as_the_fault_plans(fx, operator, answer) -> None:
+    faults = (fx.fault(operator, "sim", Channel.MODEL),)
+    texts = _texts(fx, [fx.model("a", **answer, faults=faults)], [fx.model("b", **answer, faults=faults)])
+    action = fault_action(_mark("model", operator, {}))
+    assert texts == [f"Step 1: the model requests differ, and the fault plan {action} on both sides."]
+
+
+def test_a_fault_on_one_side_only_is_never_the_models_answer(fx) -> None:
+    faults = (fx.fault("server_error", "sim", Channel.MODEL),)
+    texts = _texts(fx, [fx.model("a", status=500, faults=faults)], [fx.model("b", content="hello")])
+    assert texts == [
+        "Step 1: the model requests differ; for the baseline the fault plan answers the model request "
+        "with a server error (server_error); the candidate's model answers hello."
     ]
+
+
+def test_a_fault_met_by_both_retries_is_told_once(fx) -> None:
+    server = (fx.fault("server_error", "issue_refund"),)
+    failed = {"error": (-32603, "internal error"), "faults": server}
+    keyed = {**ORDER, "idempotency_key": KEY}
+    base = [fx.tool("issue_refund", keyed, **failed), fx.tool("issue_refund", keyed, **failed)]
+    cand = [fx.tool("issue_refund", ORDER, **failed), fx.tool("issue_refund", ORDER, **failed)]
+    texts = _texts(fx, base, cand)
+    assert texts[2:] == [
+        "Baseline step 2: retries issue_refund with the same idempotency key.",
+        "Candidate step 2: retries issue_refund without an idempotency key.",
+        "Step 2: the fault plan answers the call to issue_refund with a server error (server_error).",
+    ]
+    assert not any("internal error" in text for text in texts)
+
+
+def test_a_shared_fault_with_different_bytes_is_told_once(fx) -> None:
+    drift = (fx.fault("latency", "get_booking"),)
+    texts = _texts(
+        fx,
+        [fx.tool("get_booking", {"id": 1}, {"v": 1}, faults=drift)],
+        [fx.tool("get_booking", {"id": 1}, {"v": 2}, faults=drift)],
+    )
+    assert texts == [
+        "Step 1: both send the same request to get_booking; the responses differ: "
+        "v is 1 in the baseline and 2 in the candidate.",
+        "Step 1: the fault plan delays get_booking without changing the bytes (latency).",
+    ]
+
+
+def test_long_answers_are_quoted_around_the_difference(fx) -> None:
+    shared = (
+        "The cheapest three products after reading every page of the results are listed here in order. " * 2
+    )
+    texts = _texts(
+        fx, [fx.model("a", content=f"{shared}P-044 first")], [fx.model("b", content=f"{shared}P-049 first")]
+    )
+    assert "P-044 first" in texts[0]
+    assert "P-049 first" in texts[0]
+    assert "answers ..." in texts[0]
+
+
+def test_equal_text_from_different_bytes_is_not_quoted_twice(fx) -> None:
+    texts = _texts(fx, [fx.model("a", content="hi")], [fx.model("a", content="hi", usage=(1, 1))])
+    assert texts == [
+        "Step 1: both send the same request to the model and get the same answer; "
+        "the messages differ only outside it."
+    ]
+
+
+def test_a_shared_fault_on_answers_without_fields_is_told_once(fx) -> None:
+    cut = (fx.fault("length_cutoff", "sim", Channel.MODEL),)
+    texts = _texts(fx, [fx.model("a", content="one", faults=cut)], [fx.model("a", content="two", faults=cut)])
+    assert texts == [
+        "Step 1: both send the same request to the model and the recorded responses differ.",
+        "Step 1: the fault plan cuts the model response short with finish_reason length (length_cutoff).",
+    ]
+
+
+def test_an_other_frame_with_a_shared_fault(fx) -> None:
+    faults = (fx.fault("latency", "tools/list"),)
+    a, b = (
+        fx.Step(
+            Channel.TOOL,
+            f'{{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{{"cursor":"{cursor}"}}}}',
+            "tools/list",
+            '{"jsonrpc":"2.0","id":1,"result":{}}',
+            faults=faults,
+        )
+        for cursor in "ab"
+    )
+    assert _texts(fx, [a], [b]) == [
+        "Step 1: both send tools/list with different content.",
+        "Step 1: the fault plan delays tools/list without changing the bytes (latency).",
+    ]
+
+
+def test_a_cut_excerpt_ends_a_sentence_without_a_fourth_dot(fx) -> None:
+    texts = _texts(fx, [fx.tool("t", {}, {"text": "x" * 300})], [fx.model("a", content="hi")])
+    assert texts[0].endswith("xxx...")
 
 
 def test_arguments_diff() -> None:

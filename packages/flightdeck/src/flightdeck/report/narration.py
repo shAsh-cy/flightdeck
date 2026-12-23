@@ -4,7 +4,10 @@ Nothing here is written per scenario. Each alignment row becomes events chosen b
 the step kind, the faults recorded on it and whether the two sides agree:
 
 - consecutive matching rows with the same responses: "Steps 1 to 4 match: ...";
-- a fault both sides met: "Step 5: the fault plan withholds the response ...";
+- a fault both sides met: "Step 5: the fault plan withholds the response ...", once, and
+  what came back is then the fault's and is not quoted as a model's or a tool's answer;
+- two answers that differ: the JSON fields that differ with both values, or excerpts cut
+  around the first difference;
 - inside a run of differences, the two sides are aligned again by step kind and
   title, so a call both sides made is described once with what differs, and a
   step only one side made is told as that side's action and what came back;
@@ -23,10 +26,19 @@ from itertools import groupby
 from typing import Final
 
 from flightdeck.contracts.results import AlignedRow, AlignOp, FaultMark, NarrationStep, StepKind
-from flightdeck.report.alignment import Alignment, align
+from flightdeck.report.alignment import Alignment
+from flightdeck.report.differences import ABSENT, FieldDifference, fields_clause, json_differences, regroup
 from flightdeck.report.fault_text import fault_action
-from flightdeck.report.steps_text import faults_clause, previous_attempt, reply, step_sentence, tool_sentence
-from flightdeck.report.text import compact
+from flightdeck.report.steps_text import (
+    REPLY_LIMIT,
+    attempt_sentence,
+    faults_clause,
+    previous_attempt,
+    reply,
+    step_sentence,
+    tool_sentence,
+)
+from flightdeck.report.text import ELLIPSIS, compact, windows
 from flightdeck.report.views import StepFacts, Trajectory
 
 BASELINE: Final[str] = "baseline"
@@ -68,6 +80,11 @@ def step_label(first: At, last: At) -> str:
     return ", ".join(parts)
 
 
+def _sentence(text: str) -> str:
+    """``text`` with a full stop, unless it ends in the ellipsis of a cut excerpt."""
+    return text if text.endswith(ELLIPSIS) else f"{text}."
+
+
 def _render(first: Event, last: Event, count: int) -> str:
     label = step_label(first.at, last.at)
     body = first.body
@@ -81,10 +98,10 @@ def _render(first: Event, last: Event, count: int) -> str:
             return f"{label} matches: the same request got the same response."
         return f"{label} match: the same requests got the same responses."
     if count > 1:
-        return f"{label}, {count} times: {lower}."
+        return _sentence(f"{label}, {count} times: {lower}")
     if first.style == "numbered":
-        return f"{label}: {first.body}."
-    return f"{label}: {lower}."
+        return _sentence(f"{label}: {first.body}")
+    return _sentence(f"{label}: {lower}")
 
 
 def merge(events: Sequence[Event]) -> tuple[NarrationStep, ...]:
@@ -100,23 +117,44 @@ def _target(step: StepFacts) -> str:
     return "the model" if step.view.kind is StepKind.MODEL_CALL else step.view.title
 
 
-def _side_clause(side: str, step: StepFacts, faults: Sequence[FaultMark]) -> str:
-    if faults:
-        return f"for the {side} {faults_clause(faults)}"
-    return f"the {side} gets {reply(step)}"
+def _side_clause(side: str, step: StepFacts, text: str) -> str:
+    """What one side got: the fault plan's doing when a fault met the step, else ``text``."""
+    if step.view.faults:
+        return f"for the {side} {faults_clause(step.view.faults)}"
+    if step.view.kind is StepKind.MODEL_CALL:
+        return f"the {side}'s model answers {text}"
+    return f"the {side} gets {text}"
+
+
+def _answers(base: StepFacts, cand: StepFacts) -> str:
+    """Both sides' different answers: by JSON field, or as excerpts around the difference."""
+    met = base.view.faults or cand.view.faults
+    fields = () if met else json_differences(base, cand)
+    if fields:
+        return f"the responses differ: {fields_clause(fields)}"
+    left, right = windows(base.response, cand.response, REPLY_LIMIT)
+    return f"{_side_clause(BASELINE, base, left)}; {_side_clause(CANDIDATE, cand, right)}"
+
+
+def _fault_events(row: int, at: At, faults: Sequence[FaultMark]) -> list[Event]:
+    return [Event(row, at, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
 
 
 def _match_events(row: int, at: At, base: StepFacts, cand: StepFacts) -> list[Event]:
-    faults = base.view.faults
-    if faults == cand.view.faults and base.response_digest == cand.response_digest:
-        if not faults:
-            return [Event(row, at, "", "match")]
-        return [Event(row, at, f"the fault plan {fault_action(mark)}", "numbered") for mark in faults]
-    body = (
-        f"both send the same request to {_target(base)}; "
-        f"{_side_clause(BASELINE, base, faults)}; {_side_clause(CANDIDATE, cand, cand.view.faults)}"
-    )
-    return [Event(row, at, body, "numbered")]
+    shared = base.view.faults if base.view.faults == cand.view.faults else ()
+    if base.response_digest == cand.response_digest and base.view.faults == cand.view.faults:
+        return _fault_events(row, at, shared) or [Event(row, at, "", "match")]
+    head = f"both send the same request to {_target(base)}"
+    fields = json_differences(base, cand)
+    if shared and fields:
+        body = f"{head}; the responses differ: {fields_clause(fields)}"
+    elif base.response == cand.response:
+        body = f"{head} and get the same answer; the messages differ only outside it"
+    elif shared:
+        body = f"{head} and the recorded responses differ"
+    else:
+        body = f"{head}; {_answers(base, cand)}"
+    return [Event(row, at, body, "numbered"), *_fault_events(row, at, shared)]
 
 
 def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> str:
@@ -124,16 +162,12 @@ def arguments_diff(base: Mapping[str, object], cand: Mapping[str, object]) -> st
     changed = [key for key in keys if base.get(key, _ABSENT) != cand.get(key, _ABSENT)]
     if not changed:
         return "the arguments are the same and the requests differ elsewhere"
-    parts = [
-        f"{key} is {_shown(base, key)} in the baseline and {_shown(cand, key)} in the candidate"
-        for key in changed[:MAX_ARGUMENT_DIFFS]
-    ]
-    extra = len(changed) - MAX_ARGUMENT_DIFFS
-    return "; ".join(parts) + (f"; and {extra} more" if extra > 0 else "")
+    fields = [FieldDifference(key, *windows(_shown(base, key), _shown(cand, key))) for key in changed]
+    return fields_clause(fields, MAX_ARGUMENT_DIFFS)
 
 
 def _shown(arguments: Mapping[str, object], key: str) -> str:
-    return compact(arguments[key]) if key in arguments else "absent"
+    return compact(arguments[key]) if key in arguments else ABSENT
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,60 +185,61 @@ class _Pair:
     def steps(self) -> tuple[StepFacts, StepFacts]:
         return self.base.steps[self.bi], self.cand.steps[self.ci]
 
-    def own_faults(self) -> tuple[tuple[FaultMark, ...], tuple[FaultMark, ...], tuple[FaultMark, ...]]:
-        """(faults both met, baseline only, candidate only)."""
+    def shared(self) -> tuple[FaultMark, ...]:
+        """The faults of the step when both sides met the same ones, else none: told once."""
         b, c = (step.view.faults for step in self.steps())
-        shared = tuple(mark for mark in b if mark in c)
-        return shared, tuple(m for m in b if m not in shared), tuple(m for m in c if m not in shared)
+        return b if b == c else ()
+
+    def retrying(self) -> bool:
+        return bool(previous_attempt(self.base, self.bi) or previous_attempt(self.cand, self.ci))
+
+
+def _retry_events(pair: _Pair) -> list[Event]:
+    shared = pair.shared()
+    sentence = attempt_sentence if shared else tool_sentence
+    return [
+        Event(pair.row, (pair.bi, None), sentence(BASELINE, pair.base, pair.bi), "side"),
+        Event(pair.row, (None, pair.ci), sentence(CANDIDATE, pair.cand, pair.ci), "side"),
+        *_fault_events(pair.row, pair.at, shared),
+    ]
 
 
 def _tool_pair(pair: _Pair) -> list[Event]:
+    if pair.retrying():
+        return _retry_events(pair)
     b, c = pair.steps()
-    shared, b_own, c_own = pair.own_faults()
-    events = [Event(pair.row, pair.at, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
-    retrying = previous_attempt(pair.base, pair.bi) or previous_attempt(pair.cand, pair.ci)
-    if retrying:
-        return [
-            *events,
-            Event(pair.row, (pair.bi, None), tool_sentence(BASELINE, pair.base, pair.bi, b_own), "side"),
-            Event(pair.row, (None, pair.ci), tool_sentence(CANDIDATE, pair.cand, pair.ci, c_own), "side"),
-        ]
     head = f"both call {b.view.title} with different arguments: {arguments_diff(b.arguments, c.arguments)}"
-    events.insert(0, Event(pair.row, pair.at, head, "numbered"))
-    if b_own or c_own or (not shared and reply(b) != reply(c)):
-        tail = f"{_side_clause(BASELINE, b, b_own)}; {_side_clause(CANDIDATE, c, c_own)}"
-        events.append(Event(pair.row, pair.at, tail, "numbered"))
+    events = [Event(pair.row, pair.at, head, "numbered")]
+    if pair.shared():
+        return [*events, *_fault_events(pair.row, pair.at, pair.shared())]
+    if b.response != c.response or b.view.faults != c.view.faults:
+        events.append(Event(pair.row, pair.at, _answers(b, c), "numbered"))
     return events
 
 
 def _model_pair(pair: _Pair) -> list[Event]:
     b, c = pair.steps()
-    shared, b_own, c_own = pair.own_faults()
-    if not (b_own or c_own) and reply(b) == reply(c):
+    if pair.shared():
+        # The answer is the fault's, so it is never quoted as something a model said.
+        body = f"the model requests differ, and {faults_clause(pair.shared())} on both sides"
+    elif b.view.faults == c.view.faults and b.response == c.response:
         body = f"the model requests differ, and both models answer {reply(b)}"
     else:
-        body = (
-            "the model requests differ; "
-            f"{_model_clause(BASELINE, b, b_own)}; {_model_clause(CANDIDATE, c, c_own)}"
-        )
-    faults = [Event(pair.row, pair.at, f"the fault plan {fault_action(mark)}", "numbered") for mark in shared]
-    return [Event(pair.row, pair.at, body, "numbered"), *faults]
-
-
-def _model_clause(side: str, step: StepFacts, faults: Sequence[FaultMark]) -> str:
-    if faults:
-        return f"for the {side} {faults_clause(faults)}"
-    return f"the {side}'s model answers {reply(step)}"
+        body = f"the model requests differ; {_answers(b, c)}"
+    return [Event(pair.row, pair.at, body, "numbered")]
 
 
 def _other_pair(pair: _Pair) -> list[Event]:
     b, c = pair.steps()
-    _, b_own, c_own = pair.own_faults()
-    body = (
-        f"both send {b.view.title} with different content; "
-        f"{_side_clause(BASELINE, b, b_own)}; {_side_clause(CANDIDATE, c, c_own)}"
-    )
-    return [Event(pair.row, pair.at, body, "numbered")]
+    head = f"both send {b.view.title} with different content"
+    if pair.shared():
+        return [
+            Event(pair.row, pair.at, head, "numbered"),
+            *_fault_events(pair.row, pair.at, pair.shared()),
+        ]
+    same = b.response == c.response and b.view.faults == c.view.faults
+    tail = f"both get {reply(b)}" if same else _answers(b, c)
+    return [Event(pair.row, pair.at, f"{head}; {tail}", "numbered")]
 
 
 def _pair_events(pair: _Pair) -> list[Event]:
@@ -216,28 +251,22 @@ def _pair_events(pair: _Pair) -> list[Event]:
     return _other_pair(pair)
 
 
-def _shape(step: StepFacts) -> str:
-    return f"{step.view.kind.value}:{step.view.title}"
-
-
 def _divergent_events(
     rows: Sequence[tuple[int, AlignedRow]], base: Trajectory, cand: Trajectory
 ) -> list[Event]:
-    """Re-align the differing steps by kind and title to describe shared calls together."""
-    b_rows = [(row, aligned.base) for row, aligned in rows if aligned.base is not None]
-    c_rows = [(row, aligned.cand) for row, aligned in rows if aligned.cand is not None]
-    inner = align([_shape(base.steps[i]) for _, i in b_rows], [_shape(cand.steps[i]) for _, i in c_rows])
+    """The differing steps, with shared calls described together."""
     events: list[Event] = []
-    for sub in inner.rows:
-        if sub.base is not None and sub.cand is not None:
-            (row, bi), (_, ci) = b_rows[sub.base], c_rows[sub.cand]
-            events.extend(_pair_events(_Pair(row, base, cand, bi, ci)))
-        elif sub.base is not None:
-            row, bi = b_rows[sub.base]
-            events.append(Event(row, (bi, None), step_sentence(BASELINE, base, bi), "side"))
-        elif sub.cand is not None:
-            row, ci = c_rows[sub.cand]
-            events.append(Event(row, (None, ci), step_sentence(CANDIDATE, cand, ci), "side"))
+    for pair in regroup(rows, base, cand):
+        if pair.base is not None and pair.cand is not None:
+            events.extend(_pair_events(_Pair(pair.row, base, cand, pair.base, pair.cand)))
+        elif pair.base is not None:
+            events.append(
+                Event(pair.row, (pair.base, None), step_sentence(BASELINE, base, pair.base), "side")
+            )
+        elif pair.cand is not None:
+            events.append(
+                Event(pair.row, (None, pair.cand), step_sentence(CANDIDATE, cand, pair.cand), "side")
+            )
     return events
 
 

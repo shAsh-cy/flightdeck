@@ -43,6 +43,41 @@ def shorten(text: str, limit: int = SUMMARY_LIMIT) -> str:
     return escaped[: limit - len(ELLIPSIS)] + ELLIPSIS
 
 
+def _shared_prefix(first: str, second: str) -> int:
+    pairs = enumerate(zip(first, second, strict=False))
+    return next((index for index, (a, b) in pairs if a != b), min(len(first), len(second)))
+
+
+def _window_start(first: str, second: str, limit: int) -> int:
+    """Where both excerpts start: 0 while the first difference shows from the beginning,
+    otherwise a third of a window before it."""
+    longest = max(len(first), len(second))
+    room = limit - 2 * len(ELLIPSIS)
+    lead = room // 3
+    split = _shared_prefix(first, second)
+    if longest <= limit or split + lead <= room:
+        return 0
+    return min(split - lead, longest - room)
+
+
+def _cut(text: str, start: int, limit: int) -> str:
+    head = ELLIPSIS if start else ""
+    rest = text[start:]
+    if len(head) + len(rest) <= limit:
+        return head + rest
+    return head + rest[: limit - len(head) - len(ELLIPSIS)] + ELLIPSIS
+
+
+def windows(first: str, second: str, limit: int = SUMMARY_LIMIT) -> tuple[str, str]:
+    """Excerpts of two different texts that show where they first differ.
+
+    The difference is found in the full texts. Both excerpts start at the same place, and
+    an ellipsis marks each cut side, so two different texts never get the same excerpt."""
+    a, b = escape(first), escape(second)
+    start = _window_start(a, b, limit)
+    return _cut(a, start, limit), _cut(b, start, limit)
+
+
 def compact(value: object) -> str:
     """Compact JSON for a value, or the string itself for strings."""
     if isinstance(value, str):

@@ -20,6 +20,7 @@ from flightdeck.contracts.results import AlignedRow, AlignOp, MissDecision, Muta
 from flightdeck.report.alignment import align
 from flightdeck.report.cassettes import cassette_dirs, read_cassette, read_manifest
 from flightdeck.report.conclusion import CheckerDetails, conclude, is_identical
+from flightdeck.report.differences import focused
 from flightdeck.report.errors import ReportError
 from flightdeck.report.narration import BASELINE, CANDIDATE, narrate
 from flightdeck.report.views import Trajectory, trajectory
@@ -136,6 +137,7 @@ def scenario_from(
     text: ScenarioText, base: Trajectory, cand: Trajectory, details: CheckerDetails | None = None
 ) -> Scenario:
     keys = align([s.identity for s in base.steps], [s.identity for s in cand.steps])
+    base, cand = focused(base, cand, keys)
     # A replay that never diverged served every response from the cassette: it cost nothing.
     cand_tokens = 0 if is_identical(base, cand, keys) else None
     rows = tuple(_marked(row, base, cand) for row in keys.rows)

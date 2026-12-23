@@ -1,5 +1,7 @@
 import type { Evidence, EvidenceItem as Item } from "../generated/results";
 import type { Resource } from "../lib/useResource";
+import { parseCount } from "../views/diff/particles";
+import { ParticleNumber } from "../views/diff/ParticleNumber";
 import { Badge } from "./Badge";
 import { CommandLine } from "./CommandLine";
 import { SimulatedNotice } from "./SimulatedNotice";
@@ -14,11 +16,17 @@ function StatusBadges({ item }: { item: Item }) {
   );
 }
 
+const REPLAY_FIDELITY = "replay-fidelity";
+/** A longer value is several readings in a sentence and is set as text, not as a headline. */
+const HEADLINE = 16;
+
 export function EvidenceItem({ item }: { item: Item }) {
+  const replayed = item.id === REPLAY_FIDELITY ? parseCount(item.value) : null;
   return (
     <li className={`evidence__item evidence__item--${item.status}`}>
       <p className="evidence__label">{item.label}</p>
-      <p className="evidence__value">{item.value}</p>
+      {replayed !== null && replayed.done > 0 && <ParticleNumber key={replayed.done} count={replayed.done} />}
+      <p className={`evidence__value${item.value.length > HEADLINE ? " evidence__value--sentence" : ""}`}>{item.value}</p>
       <StatusBadges item={item} />
       <p className="evidence__detail">{item.detail}</p>
       <CommandLine command={item.command} label={item.status === "not_run" ? "Run it" : "Reproduce"} />

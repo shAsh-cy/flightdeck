@@ -1,10 +1,10 @@
-import type { ScenarioIndexEntry } from "../generated/results";
+import type { GateReport } from "../generated/results";
 import { ErrorPanel, LoadingPanel, StatePanel } from "../components/StatePanel";
-import { Tabs } from "../components/Tabs";
 import { hrefFor } from "../lib/routing";
-import { checkScenario, checkScenarioIndex } from "../lib/schemas";
-import { useResource } from "../lib/useResource";
+import { checkGate, checkScenario, checkScenarioIndex } from "../lib/schemas";
+import { useResource, type Resource } from "../lib/useResource";
 import { ScenarioDiff } from "./diff/ScenarioDiff";
+import { ScenarioSwitcher } from "./diff/ScenarioSwitcher";
 
 interface DiffViewProps {
   scenario: string | null;
@@ -19,6 +19,7 @@ function Heading() {
 /** Landing view: resolves the scenario from the index, then loads it. */
 export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
   const [index, retry] = useResource("data/scenarios/index.json", checkScenarioIndex);
+  const [gate] = useResource("data/gate.json", checkGate);
   if (index.status === "loading") return <><Heading /><LoadingPanel what="scenarios" /></>;
   if (index.status === "error") return <><Heading /><ErrorPanel what="scenario index" error={index.error} retry={retry} regenerate={regenerate} /></>;
   const entries = index.data;
@@ -38,7 +39,7 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
     <div className="diff-view">
       <ScenarioSwitcher entries={entries} current={id} />
       {entries.some((e) => e.id === id) ? (
-        <ScenarioLoader key={id} id={id} notice={notice} regenerate={regenerate} />
+        <ScenarioLoader key={id} id={id} notice={notice} regenerate={regenerate} gate={gate} />
       ) : (
         <><Heading /><StatePanel kind="empty" title={`No scenario named "${id}"`} action={<a href={hrefFor("diff", first.id)}>Open {first.title}</a>} /></>
       )}
@@ -46,21 +47,16 @@ export function DiffView({ scenario, notice, regenerate }: DiffViewProps) {
   );
 }
 
-function ScenarioSwitcher({ entries, current }: { entries: readonly ScenarioIndexEntry[]; current: string }) {
-  // The curated scenarios, and the open one when it was reached from a gate row.
-  const shown = entries.filter((e) => e.curated !== false || e.id === current);
-  const items = shown.map((e) => ({ id: e.id, label: e.title, href: hrefFor("diff", e.id) }));
-  return (
-    <div className="switcher">
-      <span className="switcher__label" id="switcher-label">Scenario</span>
-      <Tabs label="Scenarios" items={items} current={current} size="small" />
-    </div>
-  );
+interface LoaderProps {
+  id: string;
+  notice: string;
+  regenerate: string;
+  gate: Resource<GateReport>;
 }
 
-function ScenarioLoader({ id, notice, regenerate }: { id: string; notice: string; regenerate: string }) {
+function ScenarioLoader({ id, notice, regenerate, gate }: LoaderProps) {
   const [resource, retry] = useResource(`data/scenarios/${encodeURIComponent(id)}.json`, checkScenario);
   if (resource.status === "loading") return <><Heading /><LoadingPanel what="the scenario" /></>;
   if (resource.status === "error") return <><Heading /><ErrorPanel what="scenario" error={resource.error} retry={retry} regenerate={regenerate} /></>;
-  return <ScenarioDiff scenario={resource.data} notice={notice} />;
+  return <ScenarioDiff scenario={resource.data} notice={notice} gate={gate} />;
 }

@@ -1,8 +1,8 @@
 """Trajectory views: recorded step records turned into what the UI and narration show.
 
-A view is a summary. Each StepFacts keeps, next to the StepView, the few parsed
-values narration needs (arguments, the response digest), so nothing downstream
-parses a body a second time.
+A view is a summary. Each StepFacts keeps, next to the StepView, what narration needs
+from the record (arguments, the response digest, the request and response text before
+they were cut), so two sides are compared in full and not by their excerpts.
 """
 
 from __future__ import annotations
@@ -53,6 +53,10 @@ class StepFacts:
     final: FinalCall | None
     tokens: int | None
     """prompt plus completion tokens from the response's usage, None when absent."""
+    request: str
+    """The request text of the view, uncut."""
+    response: str
+    """The response text of the view, uncut."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +153,8 @@ def step_facts(index: int, record: StepRecord, blobs: BlobLoader) -> StepFacts:
         arguments=parts.arguments,
         final=parts.final,
         tokens=parts.tokens,
+        request=parts.request.text,
+        response=parts.response.text,
     )
 
 
