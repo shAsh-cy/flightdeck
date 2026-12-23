@@ -193,16 +193,17 @@ sys.stdout.write(json.dumps(report))
 
 async def test_a_python_server_started_by_the_proxy_has_no_network_and_no_keys() -> None:
     parent = {**PARENT, "PATH": os.environ["PATH"]}
-    process = await spawn_tool_server(
-        (sys.executable, "-c", CHILD_SCRIPT), child_environment(parent), ResourceLimits()
-    )
+    passed = child_environment(parent)
+    process = await spawn_tool_server((sys.executable, "-c", CHILD_SCRIPT), passed, ResourceLimits())
     stdout, _ = await process.communicate()
     assert process.returncode == 0
     report = json.loads(stdout)
     assert report["inet"].startswith("blocked: flightdeck proxy")
     assert report["inet6"].startswith("blocked: flightdeck proxy")
     assert not [name for name in report["env"] if name.endswith(("_KEY", "_TOKEN", "_SECRET"))]
-    assert set(report["env"]) <= {"PATH", "HOME", "LANG", "TMPDIR", "PYTHONPATH", "LC_CTYPE"}
+    assert set(passed) <= {"PATH", "HOME", "LANG", "TMPDIR", "PYTHONPATH"}
+    # Python and macOS each set one variable of their own in the new process.
+    assert set(report["env"]) - set(passed) <= {"LC_CTYPE", "__CF_USER_TEXT_ENCODING"}
     assert report["nofile"] == [256, 256]
     assert report["cpu"] == [600, 600]
     if platform.system() == "Linux":  # macOS refuses this one
