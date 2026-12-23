@@ -1,10 +1,10 @@
 # ADR 0004: Fault schedule coordinates use a per-target ordinal
 
-Status: accepted, 2026-12-19. Amends the coordinate list in the design brief.
+Status: accepted, 2026-12-19. Changes the coordinate list of the first design.
 
 ## Context
 
-The brief defines the fault draw as a function of (plan, seed, subject, task, trial, channel, step, attempt). If `step` is the global step index, any change that adds or removes one earlier step (an extra model call, a re-read) shifts every later fault. Baseline and candidate would then face different faults at the same logical call, which breaks the pairing the regression test relies on and turns harmless changes into apparent regressions.
+The first design defined the fault draw as a function of (plan, seed, subject, task, trial, channel, step, attempt). If `step` is the global step index, any change that adds or removes one earlier step (an extra model call, a re-read) shifts every later fault. Baseline and candidate would then face different faults at the same logical call, which breaks the pairing the regression test relies on and turns harmless changes into apparent regressions.
 
 ## Decision
 

@@ -49,7 +49,8 @@ A cassette is a directory with `manifest.json` and `frames.jsonl` (one canonical
 
 - **Canonical JSON** (`flightdeck/canonical/json.py`): UTF-8, sorted keys, no insignificant whitespace, integers unchanged, shortest round-trip floats; NaN and infinities are rejected.
 - **Request key**: `sha256(channel || 0x00 || canonical(normalise(request)))`. Normalisation is a declared, versioned rule set per channel; it never touches message content, tool arguments, tool schemas, model name, temperature or seed.
-- **Occurrence index**: identical requests in one trajectory are matched by `(key, occurrence)`, so a retried request replays the second recorded response.
+- **Occurrence index**: identical requests in one trajectory are told apart by `(key, occurrence)`, so a retried request replays the second recorded response.
+- **Matching rule**: strict replay answers a request only from the step with the same channel, key, occurrence and frame kind, and only when the virtual time is also the same. Virtual time moves when the agent waits, so an agent that stops honouring Retry-After sends the same bytes earlier and diverges. No header is part of the key.
 - **Hash chain**: each record stores `prev`; the trajectory hash is the last record's hash. Replay recomputes the chain.
 - **Bodies are stored as exact text** inside the canonical record, not as parsed JSON, so replay serves the bytes the agent saw when recording. Agents that serialise tool results into the next prompt would otherwise see reordered keys and diverge.
 - **Streamed model responses** (`"stream": true`) are one response frame holding the whole event stream: the provider reads it to the end, redaction joins the text the chunks spread over several events, faults edit chunks, and the cassette stores the exact bytes with their `text/event-stream` content type. The gateway writes the stream one event per body chunk in record and in replay; `stream` is part of the request key; virtual time does not advance between chunks. Readers that need structure assemble the chunks with `flightdeck_core.chatstream.assemble` (ADR 0015).
@@ -64,17 +65,20 @@ Infrastructure errors that Flightdeck did not inject (a real 429, a crashed tool
 
 - Per-task success: Wilson 95% interval.
 - pass^k: unbiased estimator C(c, k) / C(n, k) per task, averaged over tasks, with a task-level bootstrap interval (10,000 seeded resamples). Tasks with fewer than k completed trials are excluded and listed (I9).
-- Regression test: a candidate trial is paired with the baseline trial with the same (task, fault plan, seed, trial index), so both face the same fault schedule. Wald's SPRT runs on discordant pairs: H0 q = 0.5 against H1 q = q1, where q is the probability that a discordant pair is a regression (baseline passed, candidate failed) and q1 follows from the minimum detectable effect. Safety outcomes are gated separately with zero tolerance.
-- Strategies: fixed-n (n = 8 per task per fault setting), sequential (round-robin until the SPRT decides or the budget is spent), and sequential with replay-based impact selection (tasks whose recorded trajectories all replay without divergence cost nothing). Impact selection proves nothing about paths that were never recorded; the mutant suite measures how often that matters.
+- Pairing: a candidate trial is paired with the baseline trial with the same (task, fault plan, seed, trial index), so both face the same fault schedule.
+- Two sequential tests run on the pairs (ADR 0012). The first looks only at discordant pairs, where one agent passed and the other failed: H0 q = 0.5 against H1 q = q1, where q is the probability that such a pair is a regression and q1 = (1 + minimum effect) / 2. It decides `regression`. The second looks at the rate of regression pairs among all pairs, so a candidate that behaves like the baseline can pass. Safety outcomes are gated separately: one duplicate side effect or false confirmation that the baseline did not show is a regression at once.
+- Sampling order: keys are drawn in rounds. Each round holds every task under every gate fault plan once, in an order shuffled from the gate seed, and no pass is allowed before one full round has been counted.
+- Strategies: fixed-n (n = 8 per task per gate fault plan), sequential (seeded rounds until one of the two tests decides or the budget is spent), and sequential with replay-based impact selection. Impact selection first replays the candidate against the recorded trajectories of the gate's own fault plans (`clean` and `mixed-30`: 384 of the 744 in the corpus); tasks whose trajectories all replay without divergence cost nothing. It proves nothing about paths that were never recorded; the mutant suite measures how often that matters.
+- What is compared: `flightdeck gate` runs the agent code in the working tree against the baseline outcomes recorded with the corpus, so a change is never compared with itself (docs/CLI.md, `gate`).
 
 ## 5. Invariants
 
 Each has Hypothesis property tests and, where cheap, a runtime check.
 
 - **I1.** Replay never serves a response for a request that does not match a recorded request exactly after declared normalisation.
-- **I2.** A replayed trajectory that completes without divergence reproduces the recorded hash chain, final state and verdict.
+- **I2.** A replayed trajectory that completes without divergence made the recorded requests in the recorded order, got the recorded responses and declared the recorded final status, so it stands for the recorded hash chain and keeps the recorded verdict. Replay checks the recorded chain and compares step, channel, key and occurrence. It does not recompute the final state: no tool server runs in strict replay, so there is no state to compare. That the state would be the same rests on I7.
 - **I3.** Fault schedules are a pure function of (plan, seed, subject, task, trial, channel, target ordinal, attempt). They do not depend on execution order or concurrency.
-- **I4.** No value matched by the redaction rules is ever written to a cassette, the run store, a log or `site/data/`.
+- **I4.** No value matched by the redaction rules is ever written in a frame body to a cassette, or to the run store, the log file or `site/data/`. Two gaps are known. The gate worker and `flightdeck proxy` write warnings and exception text to standard error without passing it through the redactor. A step record also stores the JSON-RPC method name as it was sent, so a secret used as a method name would be kept; the corpus scan is the check for that.
 - **I5.** Infrastructure errors are never counted as agent failures.
 - **I6.** The gate never returns `pass` without either a complete replay match for every affected task or a completed sequential test at the stated error rates. Budget exhaustion returns `inconclusive`, never `pass`.
 - **I7.** Tool servers are deterministic in (seed state, request sequence, virtual clock).
@@ -87,17 +91,17 @@ Each has Hypothesis property tests and, where cheap, a runtime check.
 - Run store: every trial of the last 20 runs per suite plus every run marked baseline; `flightdeck gc` prunes the rest and vacuums.
 - Cassettes: blobs no manifest references are garbage-collected.
 - Logs: rotating, size-capped (`retention.log_max_bytes`, `retention.log_backups`).
-- `site/data/` holds only aggregates and the curated demo scenarios, never raw corpora.
+- `site/data/` holds aggregates, the demo scenarios and the labelling set (`labels.json`: at most 100 trajectories, with the text of each step cut short). It never holds a whole corpus.
 
-## 7. Fork
+## 7. Fork (not built)
 
-`flightdeck fork <trajectory> --step N --fault <spec>` (P2) replays a prefix for free and runs the suffix live. It is a debugging tool. It is not used to estimate pass^k: conditioning every trial on one sampled prefix estimates success given that prefix, not success of the agent, and the error compounds with how informative the prefix is.
+`flightdeck fork <trajectory> --step N --fault <spec>` is reserved for a debugging tool that would replay a prefix for free and run the suffix live. It is not implemented: the command exits 3 and changes nothing. If it is built it will not be used to estimate pass^k: conditioning every trial on one sampled prefix estimates success given that prefix, not success of the agent, and the error compounds with how informative the prefix is.
 
 ## 8. Rejected alternatives
 
 | Alternative | Why not |
 |---|---|
-| Fuzzy or nearest-neighbour matching inside the gate | Serving a recorded response for a changed request masks exactly the regressions the gate exists to find. `explore` mode exists for debugging and a test forbids it in the gate. |
+| Fuzzy or nearest-neighbour matching inside the gate | Serving a recorded response for a changed request masks exactly the regressions the gate exists to find. An `explore` mode for debugging has a reserved name but is not built: every command refuses it, and a test pins that for the gate. |
 | SQLite as the cassette source format | Not diffable in review. Cassettes are directories of canonical JSON lines; SQLite is used for the run store. |
 | An LLM judge as the primary scorer | Adds cost and non-determinism to every verdict. Deterministic state checks score outcomes; a judge is optional and only for free-text quality. |
 | Wilson intervals for pass^k | Wrong unit of resampling: trials within a task are not independent draws of the quantity. The task is resampled (bootstrap). |
@@ -105,7 +109,7 @@ Each has Hypothesis property tests and, where cheap, a runtime check.
 | Interception through FastMCP's proxy | It decodes and re-encodes frames and bridges eras, so what is recorded is not what was on the wire (ADR 0006). |
 | Encryption at rest for cassettes | No threat it addresses for redacted, synthetic data, and it adds key management. |
 | A FastAPI backend | There is no public API to document; the UI reads static files. |
-| Chart libraries | Bundle size and frame rate; the charts needed are a line chart with bands and a heatmap. |
+| Chart, animation and 3D libraries | Bundle size and frame rate; what the site draws is small enough to write by hand (section 10). |
 | Claiming a network sandbox without OS isolation | Tool servers get audit hooks, a scrubbed environment and resource limits. That is stated as what it is, not as a sandbox. |
 | Behavioural fingerprint tests as the gate signal | Verdicts that cannot be explained to a reviewer. The gate explains each decision with paired trajectories. |
 
@@ -117,3 +121,13 @@ Deterministic state checks are the score. The judge is optional and exists only 
 - **Strict answers.** Only an exact label value (case, surrounding whitespace and one trailing full stop aside) is a label. Anything else is stored as `unparseable` with the raw answer and is left out of kappa and counted, rather than mapped to the nearest label.
 - **Owner labels stay the owner's.** The build produces the labelling view, the judge and the agreement computation; it never creates, simulates or pre-fills owner labels. The judge file is a JSON object with `kind` `flightdeck-judge-labels`; owner labels are the list the UI exports. `judge-agreement` and `label-export` refuse a judge file in place of owner labels, and `judge-agreement` accepts only a judge file as `--judge` (docs/ADR/0014-judge-file.md).
 - **Cost.** One request per trajectory, sequential, through the same provider adapter, key rules and quota ledger as trials. The file is rewritten after every answer, so a stopped run resumes with `--resume`.
+
+## 10. The UI
+
+The site in `ui/` is static. It has no server of its own and shows only what `flightdeck report` wrote.
+
+- **Files are the API.** The pages fetch JSON from `site/data/`, which is copied next to the build. The types in `ui/src/generated/` are generated from `schemas/`, so a change of contract fails the type check. `flightdeck ui` and a static host serve the same files. The labelling view keeps labels in the browser's local storage and exports a file; nothing is sent anywhere.
+- **Views.** The flight-track replay of one scenario (the landing view), reliability, the gate board, labelling, and the open items with the command for each experiment that has not run.
+- **Canvas without libraries.** Animated instruments are drawn on a 2D canvas through `ui/src/design/useCanvas.ts`, which scales for the device pixel ratio, stops the loop when the canvas is off screen or the tab is hidden, and draws the settled frame once under reduced motion. Text, tables and controls stay in the document, so they can be read, searched and used from the keyboard.
+- **Night and day tokens.** Colours, type, spacing and motion live in `ui/src/design/tokens.css` and `motion.ts`. Night is the default and day is chosen with `data-theme`. A colour has one meaning in both themes and always comes with a word or a shape. `ui/DESIGN_BRIEF.md` describes the look.
+- **Recorded content is hostile input.** It is rendered as text only, under a Content-Security-Policy that allows no inline script and no remote origin (docs/THREAT_MODEL.md).

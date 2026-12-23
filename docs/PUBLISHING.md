@@ -1,50 +1,87 @@
 # Publishing
 
-What the build could not exercise on this machine, and how to exercise it. Each step says what you should see.
+What runs on GitHub after a push to `main`, how the site gets online, how to use the gate in a workflow, and what has not been exercised yet. The repository is https://github.com/shAsh-cy/flightdeck and the site is https://shash-cy.github.io/flightdeck/.
 
-## 1. Push the repository
+## 1. Continuous integration
 
-```
-git remote add origin <your remote>
-git push -u origin main --tags
-```
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. It needs no key: every model and tool response comes from `cassettes/`.
 
-You should see the `ci` workflow start on GitHub.
+| Job | Systems | What it runs |
+|---|---|---|
+| `test` | Ubuntu, macOS, Windows | the unit tests without the end-to-end ones, then `flightdeck replay --corpus sim --all --json`, which must match 744 of 744 |
+| `checks` | Ubuntu | `make check`: lint, types, coverage, import rules, duplication, the secret scan, schemas, and the UI's tests, build and size limit |
 
-## 2. The three-OS CI run
+The tests need no network once the packages are installed. A test that opens a connection to anything but the local machine fails.
 
-`.github/workflows/ci.yml` runs unit tests and replay of the committed corpus on Ubuntu, macOS and Windows, and `make check` on Ubuntu. Expected: all green. Replay needs no keys and no network: every response comes from `cassettes/`. If Windows fails, the likely causes are path separators in cassette refs or the stdio transport's line endings; both are covered by tests on Linux only.
+Not everything runs on Windows. The process guard for tool servers uses Unix resource limits, and the end-to-end tests, which start real processes, are run on Linux only (`make e2e`).
 
-## 3. Hosted model runs (optional)
+## 2. The site
 
-1. Create free accounts on Groq and OpenRouter and create API keys.
-2. Locally, export them only in your shell (`export GROQ_API_KEY=...`), or put each in a file outside the repository with `chmod 600` and set `api_key_file` in `flightdeck.toml`.
-3. Re-check the free-tier limits on each provider's page and update `[providers.groq.limits]` and `[providers.openrouter.limits]` in `flightdeck.toml`.
-4. Run `make exp-groq MODEL=<model id>`. It prints an estimated duration, stops with exit code 75 when a daily limit is reached and continues with the same command the next day.
-5. For CI, add the keys as GitHub Actions secrets with the same names. Nothing in the workflow writes them to disk.
+`.github/workflows/pages.yml` builds the UI and deploys it to GitHub Pages. This is the way the site is published. The build sets `SITE_BASE=/flightdeck/`, because the site lives in a folder of the domain and not at its root.
 
-## 4. The gate Action
+1. In the repository settings, under Pages, set the source to "GitHub Actions". This is needed once.
+2. Push to `main`, or start the workflow by hand from the Actions tab.
+3. Open https://shash-cy.github.io/flightdeck/. The flight replay opens on the first scenario. An address that does not exist shows the site's own 404 page.
 
-`.github/actions/flightdeck-gate/action.yml` runs `flightdeck gate` in replay-then-live mode. Use it from a workflow:
+The site is static files only: the build in `ui/dist/` with a copy of `site/data/`. The workflow does not run any experiment. To change a number on the site, regenerate the data and commit it: `uv run flightdeck report --readme`.
 
-```yaml
-- uses: actions/checkout@v4
-- uses: ./.github/actions/flightdeck-gate
-  with:
-    strategy: sequential-impact
-    provider: simulated
-```
-
-Expected: exit 0 on pass, a failed job on regression, a neutral notice on inconclusive. It is listed as unexercised in `docs/STATUS.md` until it has run on GitHub.
-
-## 5. Deploy the static site to Cloudflare
-
-The UI is static files: `ui/dist/` plus the data copied from `site/data/` at build time.
+To look at the same build locally:
 
 ```
 make ui-build
-npx wrangler login
-npx wrangler deploy --assets ui/dist --name flightdeck --compatibility-date 2026-12-01
+uv run flightdeck ui
 ```
 
-This uses Workers static assets on the free plan. Expected: the Diff view opens on the first scenario with its divergence selected. The Content-Security-Policy is in `ui/index.html` as a meta tag; to also send it as a header, add a `_headers` file in `ui/public/` with the same policy before building.
+The Content-Security-Policy is a meta tag in `ui/index.html`, so it applies on any host. GitHub Pages does not let a project set response headers. `flightdeck ui` also sends the policy as a header.
+
+## 3. The gate as an Action
+
+`.github/actions/flightdeck-gate/action.yml` runs `flightdeck gate` on the code that the workflow checked out and compares it with the baseline recorded in the corpus.
+
+```yaml
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/flightdeck-gate
+        with:
+          strategy: sequential-impact
+          provider: simulated
+```
+
+| Decision | Exit code of the gate | Job |
+|---|---|---|
+| pass | 0 | succeeds |
+| regression | 1 | fails |
+| inconclusive | 2 | succeeds, with a notice that no decision was reached. GitHub has no neutral result for a step, so read the notice or the `decision` output |
+| error | 3 or other | fails |
+
+The output `decision` holds the decision for later steps. The Action posts nothing outside the job log.
+
+**Secrets.** The simulated provider needs none. For a hosted provider, add the key under Settings, Secrets and variables, Actions, and pass it to the job:
+
+```yaml
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+```
+
+The names are the `api_key_env` values in `flightdeck.toml` (`GROQ_API_KEY`, `OPENROUTER_API_KEY`). Keys are read from the environment and never written to a file. The gate runs the agent's code in the same process, with that environment (docs/THREAT_MODEL.md), so do not pass a key to a job that runs code from forks. GitHub withholds secrets from `pull_request` runs of forks; do not work around that with `pull_request_target`.
+
+A hosted provider also needs a baseline recorded with the same provider and model. The committed corpus was recorded with the simulated model.
+
+## 4. Hosted model runs from your own machine
+
+1. Create a key with the provider, then export it in your shell (`export GROQ_API_KEY=...`), or put it in a file outside the repository with `chmod 600` and set `api_key_file` in `flightdeck.toml`.
+2. Check the provider's current limits and update `[providers.groq.limits]` or `[providers.openrouter.limits]` in `flightdeck.toml`.
+3. Run `make exp-groq MODEL=<model id>`. It prints an estimated duration first, stops with exit code 75 at a quota limit, and continues with the same command later.
+
+## 5. Not exercised yet
+
+- CI on macOS and Windows, the Pages deployment and the gate Action, until `docs/STATUS.md` records a run of each.
+- The gate Action with a hosted provider and a real secret.
+- Hosted providers in general: tested against a local fake of the OpenAI-compatible API only.
+- The Streamable HTTP proxy with a server that is not built on the MCP SDK.
