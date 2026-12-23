@@ -11,19 +11,26 @@ from flightdeck.contracts.errors import ConfigError, InfrastructureError
 from flightdeck.contracts.ports import HubInfo, StepTicket
 from flightdeck_core.types import Channel
 
-__all__ = ["HubCoordinator", "HubIncidents", "HubInfo", "fetch_hub_info", "hub_client"]
+__all__ = ["HubCoordinator", "HubIncidents", "HubInfo", "fetch_hub_info", "hub_address", "hub_client"]
 
 _LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost"})
+_HTTP_PORT: Final = 80
 _ENCODER: Final = msgspec.json.Encoder()
 
 
-def hub_client(hub_url: str, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
-    """A client for the gateway hub, which must be on this machine: the gateway only
+def hub_address(hub_url: str) -> tuple[str, int]:
+    """Host and port of the gateway hub, which must be on this machine: the gateway only
     listens on loopback, and the trajectory token must not travel anywhere else."""
     url = httpx.URL(hub_url)
     if url.scheme != "http" or url.host not in _LOOPBACK_HOSTS:
         raise ConfigError(f"the hub URL must be http://127.0.0.1:<port>, not {hub_url!r}")
-    return httpx.AsyncClient(base_url=url, transport=transport, trust_env=False, timeout=30.0)
+    return url.host, url.port or _HTTP_PORT
+
+
+def hub_client(hub_url: str, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+    """A client for the gateway hub, checked by ``hub_address``."""
+    hub_address(hub_url)
+    return httpx.AsyncClient(base_url=hub_url, transport=transport, trust_env=False, timeout=30.0)
 
 
 async def _call[T](client: httpx.AsyncClient, request: httpx.Request, result: type[T]) -> T:

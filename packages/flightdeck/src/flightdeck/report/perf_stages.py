@@ -6,11 +6,12 @@ Each probe runs one stage of the tool pipeline once with the real module:
 - normalise_hash: normalise the redacted request and hash it into its key;
 - redaction: the redactor over the frame (nothing matches, the common case);
 - cassette: the record stage's write, one StepDraft appended to the writer;
+- cassette_lookup: the replay stage's exact lookup and the recorded response's frame, over
+  the steps of a recorded trajectory in turn;
 - fault_decision: the seeded schedule's decision under mixed-30;
 - forward: the request to a server over in-memory transports and its response back;
-- spool: process mode's durable step write, one draft appended to the trajectory's
-  spool file and fsynced (``FileDraftSpool.append``), which the stdio proxy does
-  before it answers. Its cost is the file system's fsync.
+- spool: process mode's step write, one draft appended to the trajectory's spool file
+  (``FileDraftSpool.append``), which the stdio proxy does before it answers.
 
 The fixtures (a temporary cassette folder, a redaction salt, a loaded plan) are
 measurement scaffolding, built here like a test's, not product wiring.
@@ -48,6 +49,9 @@ RESPONSE: Final[bytes] = (
 )
 SALT: Final[bytes] = b"flightdeck perf stage salt, public"
 PLAN: Final[str] = "mixed-30"
+LOOKUP_TRAJECTORY: Final[CassetteRef] = CassetteRef(
+    corpus="sim", subject="refunds", task="refunds-01", fault_plan="clean", seed=20261219, trial=0
+)
 
 
 def _frame(body: bytes, direction: Direction) -> Frame:
@@ -99,6 +103,20 @@ def _cassette_write(root: Path, request: Frame, response: Frame) -> StageProbe:
         return draft
 
     return append
+
+
+def _cassette_lookup() -> StageProbe:
+    """Every step of LOOKUP_TRAJECTORY in turn, by its own coordinates, so each is a hit."""
+    root = fault_plans().parent / "cassettes"
+    reader = FilesystemCassetteStore(root).reader(LOOKUP_TRAJECTORY)
+    steps = itertools.cycle(reader.steps())
+
+    def lookup() -> object:
+        step = next(steps)
+        record = reader.lookup(step.channel, step.key, step.occurrence)
+        return None if record is None else reader.response_frame(record)
+
+    return lookup
 
 
 def _spool_append(root: Path, request: Frame, response: Frame) -> StageProbe:
@@ -169,6 +187,7 @@ def stage_probes() -> Mapping[str, StageProbe]:
         "normalise_hash": lambda: key_of(Channel.TOOL, request),
         "redaction": lambda: redactor.redact_frame(request),
         "cassette": _cassette_write(scratch, request, response),
+        "cassette_lookup": _cassette_lookup(),
         "fault_decision": _fault_decision(),
         "forward": _Forward(request),
         "spool": _spool_append(scratch, request, response),

@@ -25,6 +25,11 @@ MIN_SALT_BYTES: Final[int] = 16
 _MAX_SALT_BYTES: Final[int] = 4096
 _PRIVATE_DIR: Final[int] = 0o700
 _GROUP_OR_OTHER: Final[int] = 0o077
+_HAS_MODES: Final[bool] = os.name == "posix"
+"""Windows reports the same mode for every writable file, whoever may read it."""
+_READ_FLAGS: Final[int] = (
+    os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0)
+)
 
 
 class SaltStore:
@@ -78,12 +83,12 @@ class SaltStore:
 
     def _read(self) -> bytes:
         # Non-blocking so a FIFO planted at the salt path is reported, not waited on.
-        fd = os.open(self._path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        fd = os.open(self._path, _READ_FLAGS)
         with os.fdopen(fd, "rb") as handle:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode):
                 raise SaltFileError(f"redaction salt {self._path} is not a regular file")
-            if info.st_mode & _GROUP_OR_OTHER:
+            if _HAS_MODES and info.st_mode & _GROUP_OR_OTHER:
                 raise SaltFileError(
                     f"redaction salt {self._path} is accessible by group or others; run chmod 600 on it"
                 )

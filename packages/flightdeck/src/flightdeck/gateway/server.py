@@ -16,6 +16,10 @@ __all__ = ["LOOPBACK", "RunningGateway", "serve_gateway"]
 
 LOOPBACK: Final = "127.0.0.1"
 _STARTUP_POLL_S: Final = 0.005
+_KEEP_ALIVE_S: Final = 3600
+"""uvicorn drops a connection after 5 s without a request, and a trajectory is often
+quiet for longer while a model answers. The clients are local and few, and idle
+connections are closed at shutdown, so they are kept."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +66,9 @@ async def serve_gateway(app: ASGIApp, port: int, host: str = LOOPBACK) -> Runnin
         raise ConfigError(f"the gateway listens on {LOOPBACK} only, not {host!r}")
     sock = _bind(host, port)
     config = uvicorn.Config(
-        app, lifespan="off", log_level="warning", access_log=False, server_header=False, date_header=False
-    )
+        app, lifespan="off", log_level="warning", access_log=False, server_header=False, date_header=False,
+        timeout_keep_alive=_KEEP_ALIVE_S,
+    )  # fmt: skip
     server = uvicorn.Server(config)
     task = asyncio.create_task(server.serve(sockets=[sock]))
     while not server.started:

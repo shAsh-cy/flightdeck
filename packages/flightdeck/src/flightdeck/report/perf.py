@@ -20,6 +20,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +33,12 @@ from flightdeck.report.machine import describe_machine
 from flightdeck.report.markers import update_file
 from flightdeck.report.perf_model import percentile
 from flightdeck.report.perf_probes import HttpFloor, McpStdioFloor, Probe, StageProbe
-from flightdeck.report.perf_registry import stage_probes, through_flightdeck_probes
+from flightdeck.report.perf_registry import (
+    PartsProbe,
+    parts_probes,
+    stage_probes,
+    through_flightdeck_probes,
+)
 from flightdeck.report.perf_report import Measurements, RunStats, build_perf_report, render_perf_table
 
 type Timer = Callable[[], int]
@@ -59,15 +65,20 @@ class Harness:
         self._plan = plan
         self._timer = timer
 
-    async def run_once(self, probe: Probe) -> RunStats:
+    async def windows(self, probe: Probe) -> list[tuple[int, int]]:
+        """Start and end of every timed round trip of one fresh session."""
         async with probe.session() as round_trip:
             for _ in range(self._plan.warmup):
                 await round_trip()
-            samples = []
+            timed = []
             for _ in range(self._plan.iterations):
                 start = self._timer()
                 await round_trip()
-                samples.append((self._timer() - start) / NS_PER_US)
+                timed.append((start, self._timer()))
+        return timed
+
+    async def run_once(self, probe: Probe) -> RunStats:
+        samples = [(end - start) / NS_PER_US for start, end in await self.windows(probe)]
         return RunStats(p50_us=percentile(samples, 0.50), p99_us=percentile(samples, 0.99))
 
     async def stage_once(self, stage: StageProbe) -> float:
@@ -83,13 +94,17 @@ class Harness:
         return statistics.median(samples)
 
     async def collect(
-        self, floors: Mapping[str, Probe], through: Mapping[str, Probe], stages: Mapping[str, StageProbe]
+        self,
+        floors: Mapping[str, Probe],
+        through: Mapping[str, Probe],
+        stages: Mapping[str, StageProbe],
+        parts: Mapping[str, PartsProbe] | None = None,
     ) -> Measurements:
         """Runs interleave floor and through-Flightdeck probes, so each overhead is taken
         against a floor measured under the same machine conditions."""
         floor_runs: dict[str, list[RunStats]] = {channel: [] for channel in floors}
         through_runs: dict[str, list[RunStats]] = {channel: [] for channel in through if channel in floors}
-        stage_runs: dict[str, list[float]] = {name: [] for name in stages}
+        stage_runs: dict[str, list[float]] = defaultdict(list)
         for _ in range(self._plan.runs):
             for channel, probe in floors.items():
                 floor_runs[channel].append(await self.run_once(probe))
@@ -97,6 +112,9 @@ class Harness:
                     through_runs[channel].append(await self.run_once(through[channel]))
             for name, stage in stages.items():
                 stage_runs[name].append(await self.stage_once(stage))
+            for measure_parts in (parts or {}).values():
+                for name, value in (await measure_parts(self.windows)).items():
+                    stage_runs[name].append(value)
         return Measurements(floors=floor_runs, through=through_runs, stages=stage_runs)
 
 
@@ -156,7 +174,9 @@ def measure(plan: Plan, timer: Timer, command: str) -> PerfReport:
     python = sys.executable
     harness = Harness(plan, timer)
     collected = asyncio.run(
-        harness.collect(floors(python), through_flightdeck_probes(python), stage_probes())
+        harness.collect(
+            floors(python), through_flightdeck_probes(python), stage_probes(), parts_probes(python)
+        )
     )
     return build_perf_report(
         collected,

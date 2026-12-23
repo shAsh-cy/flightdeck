@@ -3,11 +3,15 @@
 Run as ``python -m flightdeck.report.perf_servers mcp`` (an MCP SDK server over
 stdio with one tool) or ``... http`` (an OpenAI-compatible stub served by
 uvicorn on 127.0.0.1; the first line on stdout is the port). Both answer with
-fixed content, so a floor measures transport and framing, not work.
+fixed content, so a floor measures transport and framing, not work. ``... relay``
+is the MCP server behind a second process that only copies bytes both ways, with the
+proxy's own transports: what it adds to the floor is the price of the extra stdio hop.
 """
 
 from __future__ import annotations
 
+import asyncio
+import os
 import socket
 import sys
 from collections.abc import Sequence
@@ -20,6 +24,17 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 from starlette.types import ASGIApp
+
+from flightdeck.proxy import (
+    Handlers,
+    RelaySession,
+    ResourceLimits,
+    StreamTransport,
+    child_environment,
+    open_stdio,
+    spawn_tool_server,
+)
+from flightdeck.report.errors import ReportError
 
 LOOPBACK: Final[str] = "127.0.0.1"
 CHAT_PATH: Final[str] = "/v1/chat/completions"
@@ -71,6 +86,15 @@ def serve_announced(app: ASGIApp) -> None:
     uvicorn.Server(config).run(sockets=[sock])
 
 
+async def relay() -> None:
+    command = [sys.executable, "-m", "flightdeck.report.perf_servers", "mcp"]
+    process = await spawn_tool_server(command, child_environment(os.environ), ResourceLimits())
+    if process.stdin is None or process.stdout is None:  # pragma: no cover - PIPE always sets both
+        raise ReportError("the relayed server has no stdio pipes")
+    await RelaySession(Handlers()).run(await open_stdio(), StreamTransport(process.stdout, process.stdin))
+    await process.wait()
+
+
 def main(argv: Sequence[str]) -> int:
     if list(argv) == ["mcp"]:
         mcp_server().run("stdio")
@@ -78,7 +102,10 @@ def main(argv: Sequence[str]) -> int:
     if list(argv) == ["http"]:
         serve_http()
         return 0
-    sys.stderr.write("usage: python -m flightdeck.report.perf_servers mcp|http\n")
+    if list(argv) == ["relay"]:
+        asyncio.run(relay())
+        return 0
+    sys.stderr.write("usage: python -m flightdeck.report.perf_servers mcp|http|relay\n")
     return 64
 
 

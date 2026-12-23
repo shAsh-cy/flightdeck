@@ -22,7 +22,7 @@ import httpx
 from flightdeck.contracts.errors import FlightdeckError, ToolServerError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.proxy.child import ResourceLimits, child_environment, spawn_tool_server
-from flightdeck.proxy.hub import HubCoordinator, HubIncidents, fetch_hub_info, hub_client
+from flightdeck.proxy.join import join_hub
 from flightdeck.proxy.relay import Handlers, HubContext, ProxySession, ProxySessionFactory, relay_sessions
 from flightdeck.proxy.stdio import StreamTransport, open_stdio
 
@@ -93,13 +93,7 @@ async def _serve(options: ProxyOptions, session: ProxySession, agent: StreamTran
     return _exit_code(returncode)
 
 
-async def _relay(options: ProxyOptions, client: httpx.AsyncClient) -> int:
-    info = await fetch_hub_info(client, options.token)
-    hub = HubContext(
-        info=info,
-        coordinator=HubCoordinator(client, options.token),
-        incidents=HubIncidents(client, options.token),
-    )
+async def _relay(options: ProxyOptions, hub: HubContext) -> int:
     session = options.session_factory(hub)
     agent = await options.stdio()
     try:
@@ -112,8 +106,8 @@ async def run_proxy(options: ProxyOptions) -> int:
     """Run the proxy until the tool server exits. Returns the server's exit code, or
     ExitCode.ERROR when the proxy itself failed."""
     try:
-        async with hub_client(options.hub_url, options.hub_transport) as client:
-            return await _relay(options, client)
+        async with join_hub(options.hub_url, options.token, options.hub_transport) as hub:
+            return await _relay(options, hub)
     except FlightdeckError as exc:
         _log.error("proxy stopped: %s", exc)
         return ExitCode.ERROR

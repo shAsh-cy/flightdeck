@@ -22,7 +22,7 @@ import httpx
 from flightdeck.contracts.errors import FlightdeckError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.proxy.http_upstream import HttpUpstream, check_upstream_url, upstream_client
-from flightdeck.proxy.hub import HubCoordinator, HubIncidents, fetch_hub_info, hub_client
+from flightdeck.proxy.join import join_hub
 from flightdeck.proxy.relay import HubContext
 from flightdeck_core.http_listener import StreamableHttpListener, rpc_error
 from flightdeck_core.local_callers import LOOPBACK_HOSTS, AsgiApp, LocalCallersOnly, Receive, Scope, Send
@@ -108,13 +108,7 @@ class HttpProxyOptions:
     upstream_transport: httpx.AsyncBaseTransport | None = None
 
 
-async def _serve(options: HttpProxyOptions, client: httpx.AsyncClient) -> None:
-    info = await fetch_hub_info(client, options.token)
-    hub = HubContext(
-        info=info,
-        coordinator=HubCoordinator(client, options.token),
-        incidents=HubIncidents(client, options.token),
-    )
+async def _serve(options: HttpProxyOptions, hub: HubContext) -> None:
     calls = CallScope()
     upstream = HttpUpstream(options.upstream_url, calls, upstream_client(options.upstream_transport))
     try:
@@ -134,8 +128,8 @@ async def run_http_proxy(options: HttpProxyOptions) -> int:
     the proxy could not join the trajectory or start listening."""
     try:
         check_upstream_url(options.upstream_url)
-        async with hub_client(options.hub_url, options.hub_transport) as client:
-            await _serve(options, client)
+        async with join_hub(options.hub_url, options.token, options.hub_transport) as hub:
+            await _serve(options, hub)
     except FlightdeckError as exc:
         _log.error("proxy stopped: %s", exc)
         return ExitCode.ERROR

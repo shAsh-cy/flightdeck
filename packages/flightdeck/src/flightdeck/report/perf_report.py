@@ -7,17 +7,27 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from flightdeck.contracts.results import PerfMetric, PerfReport
+from flightdeck.contracts.results import Distribution, PerfMetric, PerfReport
 from flightdeck.report.encoding import round4
 from flightdeck.report.perf_model import (
+    NO_REPLAY_TARGET,
     NO_TARGET,
+    OTHER,
     P50_TARGET,
     P99_TARGET,
+    PARTS,
+    RATE_UNIT,
+    REPLAY,
+    REPLAY_STAGES,
+    REPLAY_THROUGHPUT,
     STAGES,
+    TRAJECTORY,
+    UNATTRIBUTED,
     distribution,
     milliseconds,
     p50_met,
     p99_met,
+    part_id,
 )
 
 CHANNELS: Final[dict[str, str]] = {
@@ -41,7 +51,7 @@ class Measurements:
     through: Mapping[str, Sequence[RunStats]]
     """The same round trips through Flightdeck, for the channels registered."""
     stages: Mapping[str, Sequence[float]]
-    """Per stage, the median microseconds of each run."""
+    """Per stage or named part, the median microseconds of each run."""
 
 
 def _floor_metrics(channel: str, runs: Sequence[RunStats]) -> list[PerfMetric]:
@@ -85,6 +95,38 @@ def _overhead_metrics(
     ]
 
 
+def _replay_metrics(per_trajectory_us: Sequence[float]) -> list[PerfMetric]:
+    if not per_trajectory_us:
+        return []
+    return [
+        PerfMetric(
+            id=REPLAY_THROUGHPUT,
+            label="Strict replay of whole trajectories, one process",
+            value=distribution([1e6 / us for us in per_trajectory_us], RATE_UNIT),
+            target=NO_REPLAY_TARGET,
+            met=None,
+        )
+    ]
+
+
+def _breakdown(stages: Mapping[str, Sequence[float]], metrics: Sequence[PerfMetric]) -> dict[str, float]:
+    """The published median of every stage and part. A channel's parts, with what they
+    leave ``unattributed``, add up to its p50 overhead in the same report."""
+
+    def medians(names: Sequence[str]) -> dict[str, float]:
+        return {name: round4(statistics.median(stages[name])) for name in names if stages.get(name)}
+
+    breakdown = medians(STAGES)
+    overheads = {metric.id: metric.value.median for metric in metrics}
+    for channel, parts in PARTS.items():
+        attributed = medians([part_id(channel, part) for part in parts])
+        overhead = overheads.get(f"{channel}_overhead_p50")
+        if attributed and overhead is not None:
+            rest = round4(overhead - sum(attributed.values()))
+            breakdown |= attributed | {part_id(channel, UNATTRIBUTED): rest}
+    return breakdown | medians([part_id(REPLAY, stage) for stage in (*REPLAY_STAGES, OTHER)])
+
+
 def build_perf_report(
     measurements: Measurements, *, machine: str, commit: str, runs: int, command: str
 ) -> PerfReport:
@@ -96,47 +138,65 @@ def build_perf_report(
             through = measurements.through.get(channel)
             if through:
                 metrics += _overhead_metrics(channel, floor, through)
-    breakdown = {
-        stage: round4(statistics.median(measurements.stages[stage]))
-        for stage in STAGES
-        if measurements.stages.get(stage)
-    }
+    metrics += _replay_metrics(measurements.stages.get(part_id(REPLAY, TRAJECTORY), ()))
     return PerfReport(
         machine=machine,
         commit=commit,
         runs=runs,
         metrics=tuple(metrics),
-        stage_breakdown_us=breakdown,
+        stage_breakdown_us=_breakdown(measurements.stages, metrics),
         command=command,
     )
 
 
+def _amount(value: float, unit: str) -> str:
+    return f"{value:.1f} {unit}" if unit == RATE_UNIT else milliseconds(value)
+
+
+def _metric_row(metric: PerfMetric) -> str:
+    met = {True: "yes", False: "no", None: "n/a"}[metric.met]
+    v: Distribution = metric.value
+    amounts = " | ".join(_amount(value, v.unit) for value in (v.median, v.minimum, v.maximum))
+    return f"| {metric.label} | {amounts} | {metric.target} | {met} |"
+
+
+def _group_table(report: PerfReport, group: str, title: str) -> list[str]:
+    """The parts of one channel, or of replay, with their share of the group's total."""
+    prefix = part_id(group, "")
+    parts = {k.removeprefix(prefix): v for k, v in report.stage_breakdown_us.items() if k.startswith(prefix)}
+    total = sum(parts.values())
+    if total <= 0:
+        return []
+    rows = [f"| {name} | {us:.0f} us | {100 * us / total:.0f}% |" for name, us in parts.items()]
+    return ["", f"| {title} | Median | Share |", "|---|---|---|", *rows]
+
+
+def _stage_table(report: PerfReport) -> list[str]:
+    stages = {name: us for name, us in report.stage_breakdown_us.items() if name in STAGES}
+    if not stages:
+        return ["Stage breakdown: not run (no stage probes are registered in report/perf_registry.py)."]
+    rows = [f"| {stage} | {us:.2f} us |" for stage, us in stages.items()]
+    return ["| Stage | Median per call |", "|---|---|", *rows]
+
+
 def render_perf_table(report: PerfReport) -> str:
     """The block docs/PERF.md holds between its PERF markers."""
-    met = {True: "yes", False: "no", None: "n/a"}
     lines = [
         f"Machine: {report.machine}. Commit: {report.commit}. Runs: {report.runs}.",
         f"Command: `{report.command}`.",
         "",
         "| Metric | Median | Min | Max | Target | Met |",
         "|---|---|---|---|---|---|",
+        *(_metric_row(metric) for metric in report.metrics),
     ]
-    for metric in report.metrics:
-        v = metric.value
-        lines.append(
-            f"| {metric.label} | {milliseconds(v.median)} | {milliseconds(v.minimum)} | "
-            f"{milliseconds(v.maximum)} | {metric.target} | {met[metric.met]} |"
-        )
     measured = {m.id.rsplit("_", 2)[0] for m in report.metrics if "_overhead_" in m.id}
     lines += [
         f"| {CHANNELS[c]}, overhead through Flightdeck | not run | | | {P50_TARGET} | |"
         for c in CHANNELS
         if c not in measured
     ]
-    lines.append("")
-    if report.stage_breakdown_us:
-        lines += ["| Stage | Median per call |", "|---|---|"]
-        lines += [f"| {stage} | {us:.2f} us |" for stage, us in report.stage_breakdown_us.items()]
-    else:
-        lines.append("Stage breakdown: not run (no stage probes are registered in report/perf_registry.py).")
+    lines += ["", *_stage_table(report)]
+    lines += _group_table(report, "tool", "Part of the tool channel's p50 overhead")
+    lines += _group_table(report, "model", "Part of the model channel's p50 overhead")
+    lines += _group_table(report, REPLAY, "Part of one trajectory's strict replay")
     return "\n".join(lines) + "\n"

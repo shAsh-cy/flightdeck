@@ -24,3 +24,6 @@ ui/node_modules/.tmp/
 
 # Never commit model weights
 *.gguf
+
+# Live trajectories of gate runs: they belong to one machine
+cassettes/sim-branches-*/

@@ -8,6 +8,7 @@ before its line passes the 16 MiB line limit.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final
 
@@ -33,10 +34,15 @@ def encode_draft(draft: StepDraft) -> bytes:
 
 def read_spool(path: Path) -> list[StepDraft]:
     """Every draft in the spool at ``path``; none if the file does not exist (the
-    other process recorded nothing). Raises CassetteError on a malformed line."""
+    other process recorded nothing). Raises CassetteError on a malformed line.
+
+    A spool is read when its trajectory is finished, so this is where it is made
+    durable: one fsync before anything is sealed from it, instead of one per step
+    (docs/ADR/0017-spool-durability.md)."""
     if not path.exists():
         return []
     data = read_limited(path, MAX_FRAMES_BYTES)
+    _sync(path)
     drafts = []
     for number, line in enumerate(data.split(b"\n"), start=1):
         if not line:
@@ -49,3 +55,13 @@ def read_spool(path: Path) -> list[StepDraft]:
         except msgspec.DecodeError as exc:
             raise CassetteError(f"{path}:{number} is not a step draft: {exc}") from exc
     return drafts
+
+
+def _sync(path: Path) -> None:
+    """Flush the file's pages to the device, whichever process wrote them."""
+    # Writable, because Windows flushes only such files; Unix also refuses a symlink here.
+    fd = os.open(path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)

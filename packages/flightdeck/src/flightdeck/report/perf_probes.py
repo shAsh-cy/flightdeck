@@ -39,14 +39,17 @@ class Probe(Protocol):
 
 
 class McpStdioFloor:
-    """MCP SDK client to an MCP SDK server in a subprocess, over stdio: one tools/call."""
+    """MCP SDK client to an MCP SDK server in a subprocess, over stdio: one tools/call.
+    ``server`` is the perf_servers mode to start: "mcp", or "relay" for the same server
+    behind a process that only copies bytes."""
 
-    def __init__(self, python: str) -> None:
+    def __init__(self, python: str, server: str = "mcp") -> None:
         self._python = python
+        self._server = server
 
     @asynccontextmanager
     async def session(self) -> AsyncIterator[RoundTrip]:
-        params = StdioServerParameters(command=self._python, args=["-m", SERVERS_MODULE, "mcp"])
+        params = StdioServerParameters(command=self._python, args=["-m", SERVERS_MODULE, self._server])
         async with Client(params) as client:
 
             async def call() -> object:

@@ -75,7 +75,7 @@ def test_the_cli_loads_where_the_resource_module_does_not_exist() -> None:
     """As on Windows. The import used to fail there, and with it every command."""
     script = (
         "import sys; sys.modules['resource'] = None\n"
-        "import os; [delattr(os, n) for n in ('O_NOFOLLOW',)]\n"
+        "import os; [delattr(os, n) for n in ('O_NOFOLLOW', 'O_CLOEXEC', 'O_NONBLOCK')]\n"
         "from flightdeck.cli.main import main; sys.exit(main(['--help']))"
     )
     done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)

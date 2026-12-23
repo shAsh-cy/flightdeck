@@ -69,6 +69,9 @@ CREATE TABLE IF NOT EXISTS quota_reservations (
     settled          INTEGER NOT NULL DEFAULT 0
 );
 
+-- Every reservation deletes the settled ones of earlier days.
+CREATE INDEX IF NOT EXISTS quota_reservations_day ON quota_reservations (day_start);
+
 -- Resumable runs: the next trial index to execute and opaque runner state.
 CREATE TABLE IF NOT EXISTS checkpoints (
     run_id     TEXT PRIMARY KEY REFERENCES runs (run_id) ON DELETE CASCADE,

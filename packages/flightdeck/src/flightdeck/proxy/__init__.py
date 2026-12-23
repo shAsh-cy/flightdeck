@@ -5,6 +5,7 @@ from flightdeck.proxy.child import ResourceLimits, child_environment, spawn_tool
 from flightdeck.proxy.http_main import HttpProxyOptions, HttpSessionFactory, run_http_proxy
 from flightdeck.proxy.http_upstream import HttpUpstream
 from flightdeck.proxy.hub import HubCoordinator, HubIncidents, HubInfo, fetch_hub_info, hub_client
+from flightdeck.proxy.join import join_hub
 from flightdeck.proxy.main import ProxyOptions, run_proxy
 from flightdeck.proxy.relay import (
     Handlers,
@@ -21,6 +22,7 @@ from flightdeck.proxy.relay import (
     relay_sessions,
 )
 from flightdeck.proxy.stdio import StreamTransport, open_stdio
+from flightdeck.proxy.tickets import TicketLine
 
 __all__ = [
     "Handlers",
@@ -43,9 +45,11 @@ __all__ = [
     "ResourceLimits",
     "ServerTransport",
     "StreamTransport",
+    "TicketLine",
     "child_environment",
     "fetch_hub_info",
     "hub_client",
+    "join_hub",
     "open_stdio",
     "relay_sessions",
     "run_http_proxy",

@@ -5,7 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import signal
 import stat
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -169,6 +172,41 @@ def test_two_spool_handles_on_one_file_interleave_whole_lines(tmp_path: Path) ->
     for step in range(10):
         (first if step % 2 else second).append(_draft(step))
     assert [d.step for d in read_spool(path)] == list(range(10))
+
+
+def test_a_spool_is_synced_once_when_it_is_read_not_per_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    synced: list[int] = []
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(os.fstat(fd).st_ino))
+    path = tmp_path / "proxy.spool"
+    for step in range(5):
+        FileDraftSpool(path).append(_draft(step))
+    assert synced == []
+    assert len(read_spool(path)) == 5
+    assert synced == [path.stat().st_ino]
+
+
+APPEND_THEN_DIE = """
+import os, signal, sys
+from pathlib import Path
+from flightdeck.cassette.spool import read_spool
+from flightdeck.session import FileDraftSpool
+source, target = map(Path, sys.argv[1:])
+for draft in read_spool(source):
+    FileDraftSpool(target).append(draft)
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+
+
+def test_steps_appended_by_a_process_that_is_killed_are_all_read(tmp_path: Path) -> None:
+    source, target = tmp_path / "source.spool", tmp_path / "proxy.spool"
+    drafts = [_draft(step) for step in range(20)]
+    for item in drafts:
+        FileDraftSpool(source).append(item)
+    died = subprocess.run([sys.executable, "-c", APPEND_THEN_DIE, source, target], check=False)
+    assert died.returncode == -signal.SIGKILL
+    assert read_spool(target) == drafts
 
 
 def test_short_write_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

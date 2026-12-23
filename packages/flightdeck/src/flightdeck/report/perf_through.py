@@ -15,7 +15,7 @@ import asyncio
 import json
 import shutil
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +34,9 @@ from flightdeck.report.perf_probes import (
 )
 from flightdeck.report.perf_servers import ECHO_TOOL, LOOPBACK
 
+type Launch = Callable[[str], list[str]]
+"""Interpreter arguments that run the flightdeck CLI for a role, "gateway" or "proxy"."""
+
 CLI_MODULE: Final[str] = "flightdeck.cli.main"
 TASK: Final[str] = "refunds-01"
 """Any task of the suite: the floor's server stands in for its tools, and the clean
@@ -49,6 +52,10 @@ model = "perf"
 base_url = "http://{host}:{port}/v1"
 concurrency = 64
 """
+
+
+def run_cli(role: str) -> list[str]:  # noqa: ARG001 - Launch signature
+    return ["-m", CLI_MODULE]
 
 
 def checkout() -> Path:
@@ -106,12 +113,12 @@ async def _document(process: asyncio.subprocess.Process) -> dict[str, str]:
 
 
 @asynccontextmanager
-async def hosted(python: str, scratch: Path) -> AsyncIterator[Hosted]:
+async def hosted(python: str, scratch: Path, launch: Launch = run_cli) -> AsyncIterator[Hosted]:
     """The stub, then a gateway hosting one recording trajectory that calls it."""
     async with AsyncExitStack() as stack:
         stub = await stack.enter_async_context(_process(python, "-m", SERVERS_MODULE, "http"))
         config = make_project(scratch, await announced_port(stub))
-        argv = ["-m", CLI_MODULE, "--config", str(config), "gateway", "--json", "--task", TASK]
+        argv = [*launch("gateway"), "--config", str(config), "gateway", "--json", "--task", TASK]
         gateway = await stack.enter_async_context(_process(python, *argv, "--provider", PROVIDER))
         doc = await _document(gateway)
         yield Hosted(config, doc["hub"], doc["token"], doc["model_base_url"])
@@ -120,14 +127,15 @@ async def hosted(python: str, scratch: Path) -> AsyncIterator[Hosted]:
 class ModelThrough:
     """httpx to the stub through the gateway: every model-channel stage in record mode."""
 
-    def __init__(self, python: str) -> None:
+    def __init__(self, python: str, launch: Launch = run_cli) -> None:
         self._python = python
+        self._launch = launch
 
     @asynccontextmanager
     async def session(self) -> AsyncIterator[RoundTrip]:
         with tempfile.TemporaryDirectory(prefix="flightdeck-perf-") as scratch:
             async with (
-                hosted(self._python, Path(scratch)) as trajectory,
+                hosted(self._python, Path(scratch), self._launch) as trajectory,
                 httpx.AsyncClient(
                     base_url=trajectory.model_base_url, trust_env=False, timeout=ROUND_TRIP_TIMEOUT_S
                 ) as client,
@@ -145,14 +153,15 @@ class ToolThrough:
     the hosted trajectory: step tickets from the hub, redaction, the record stage
     appending to the spool, and the fault stage."""
 
-    def __init__(self, python: str) -> None:
+    def __init__(self, python: str, launch: Launch = run_cli) -> None:
         self._python = python
+        self._launch = launch
 
     @asynccontextmanager
     async def session(self) -> AsyncIterator[RoundTrip]:
         with tempfile.TemporaryDirectory(prefix="flightdeck-perf-") as scratch:
-            async with hosted(self._python, Path(scratch)) as trajectory:
-                argv = ["-m", CLI_MODULE, "--config", str(trajectory.config), "proxy"]
+            async with hosted(self._python, Path(scratch), self._launch) as trajectory:
+                argv = [*self._launch("proxy"), "--config", str(trajectory.config), "proxy"]
                 argv += ["--hub", trajectory.hub, "--token", trajectory.token]
                 argv += ["--", self._python, "-m", SERVERS_MODULE, "mcp"]
                 async with Client(StdioServerParameters(command=self._python, args=argv)) as client:
