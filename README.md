@@ -66,7 +66,7 @@ Command: `flightdeck record --corpus sim --all`; read from `cassettes/sim` and `
 - E4b: not run. Command: `make exp-groq MODEL=<groq model id>`. Duration: set by the provider's daily limits; the run checkpoints and resumes the next day.
 
 Rows marked simulated: simulated model, not a measurement of any LLM.
-Data from commit 527138b485fc5e92a7f3b888644214a7af9609ed. Regenerate with `flightdeck report --readme`.
+Data from commit b98c5f8e83e903735421a16a4b9f8bdf48893694. Regenerate with `flightdeck report --readme`.
 <!-- RESULTS:END -->
 
 ## Limitations
