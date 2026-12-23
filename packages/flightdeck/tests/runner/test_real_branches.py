@@ -18,7 +18,7 @@ import httpx
 import pytest
 
 from flightdeck.cli import compose
-from flightdeck.contracts.cassette import Mode, Verdict
+from flightdeck.contracts.cassette import GENESIS_HASH, Mode, Verdict
 from flightdeck.contracts.ports import CassetteRef, FinalStatusLike, Suite, TrialKey
 from flightdeck.runner.harness import Harness, make_workers
 from flightdeck.runner.trial import branch_corpus
@@ -130,6 +130,9 @@ async def test_a_branch_continues_from_the_state_the_replayed_prefix_left(
     assert branch.manifest.final_state_digest == recording.final_state_digest
     assert [s.step for s in branch.steps()] == list(range(len(branch.steps()))), "no shadow steps"
     assert branch.manifest.parent == recorded.trajectory_hash
+    whole = asm.cassettes.reader(asm.factory.ref(KEY)).steps()
+    pairs = zip(branch.steps(), whole, strict=False)
+    assert branch.manifest.branch_step == next(b.step for b, w in pairs if b.key != w.key)
 
 
 def branch_ref(asm: compose.Assembly) -> CassetteRef:
@@ -198,5 +201,13 @@ async def test_a_candidate_that_stops_early_is_scored_not_given_the_recorded_out
     assert (stopped.model_forwards, stopped.tool_forwards, stopped.live_tokens) == (0, 0, 0)
     assert stopped.outcome.verdict is Verdict.FAIL, stopped.outcome
     assert stopped.outcome.final_status.value == "missing"
+    # Its cassette holds the replayed steps it took, so a diff can show where it stopped.
+    whole = asm.cassettes.reader(asm.factory.ref(KEY)).steps()
+    branch = asm.cassettes.reader(branch_ref(asm))
+    assert 0 < len(branch.steps()) < len(whole)
+    assert [s.hash for s in branch.steps()] == [s.hash for s in whole[: len(branch.steps())]]
+    assert branch.verify_chain()
+    assert stopped.trajectory_hash == branch.manifest.trajectory_hash != GENESIS_HASH
+    assert (branch.manifest.parent, branch.manifest.branch_step) == (recorded.trajectory_hash, None)
     assert not stopped.outcome.checker_passed
     assert stopped.trajectory_hash != recorded.trajectory_hash

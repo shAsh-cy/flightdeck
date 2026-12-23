@@ -69,6 +69,16 @@ The targets are unchanged. Meeting them would need an in-process transport or an
 - The Streamable HTTP proxy: tested in process against the MCP SDK's server and client on loopback (`packages/flightdeck/tests/runner/test_http_process.py`); the e2e harness does not run it as separate processes, and no HTTP MCP server other than the SDK's has been tried.
 - The `graph` agent in a gate run, and LangGraph 1.3 (not in the local package cache).
 
+## Local model on the GPU: not run, and how to run it
+
+E4a was not started. Ollama 0.40.25 with `qwen3:8b` runs on the Windows side of the build machine (NVIDIA RTX 4060 Laptop GPU, 8 GB), but it listens on the Windows loopback address only, and WSL2 in its default network mode cannot reach that. Neither `localhost:11434` nor the Windows host address answered from WSL. Checked from the Windows side on 2026-12-23: the OpenAI-compatible endpoint returned a tool call for a one-tool request, in 19 s with the model load and in about 2.5 s after it. Flightdeck itself has not used this model.
+
+1. In `C:\Users\<you>\.wslconfig`, under `[wsl2]`, add the line `networkingMode=mirrored`. This needs Windows 11 22H2 or later. It keeps Ollama on the loopback address, so nothing is exposed to the local network.
+2. In PowerShell run `wsl --shutdown`, which stops everything running in WSL, then open the WSL terminal again.
+3. In WSL run `curl -s http://127.0.0.1:11434/v1/models`. It must list `qwen3:8b`.
+4. In `flightdeck.toml`, under `[providers.local]`, set `model = "qwen3:8b"`, `base_url = "http://127.0.0.1:11434/v1"` and `extra_body = { reasoning_effort = "none" }`. The address is already in the gateway's allow-list.
+5. Run `make exp-local` (576 trials). Stop it with Ctrl-C at any time; the same command resumes it. Time the first trials before leaving it to run: only single requests have been timed here.
+
 ## P1 and P2
 
 - P1 built: the MCP Streamable HTTP transport for the proxy (`flightdeck proxy --upstream URL`, docs/ADR/0016-streamable-http-proxy.md). Not supported: a standalone GET event stream (405; server messages outside a request are not relayed), resumption (`Last-Event-ID`), SSE event types other than `message`, and servers that need `Authorization` or cookies, which are not forwarded.

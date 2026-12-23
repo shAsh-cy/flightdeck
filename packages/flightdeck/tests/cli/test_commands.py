@@ -205,6 +205,39 @@ def test_gate_mutants_calibrates_then_delegates_and_summarises(
     assert (code, out["error"]) == (ExitCode.ERROR, "mutants_failed")
 
 
+def test_gate_mutants_passes_on_how_to_run_the_suite(
+    project: Project, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(compose, "ensure_baseline", lambda config, path: None)
+    code, out = run_json(project, capsys, "gate", "--mutants", "--fresh", "--jobs", "4")
+    [argv, deps] = project.calls.mutants[-1]
+    assert (code, out["results"], argv[-3:]) == (
+        ExitCode.OK,
+        "results/mutants.json",
+        ["--jobs", "4", "--fresh"],
+    )
+    published = project.root / "cassettes" / "mutants"
+    assert deps.launcher.extra_env[compose.RECORDINGS_ENV] == str(published)
+
+    assert main(project.argv("gate", "--mutants", "--tier", "2")) == ExitCode.OK
+    local = project.root / ".local" / "cassettes" / "mutants-tier2"
+    assert project.calls.mutants[-1][1].launcher.extra_env[compose.RECORDINGS_ENV] == str(local)
+    capsys.readouterr()
+
+    code, out = run_json(project, capsys, "gate", "--mutants", "--record-scenarios")
+    assert (code, out["scenarios"]) == (ExitCode.OK, "recorded")
+
+    project.calls.mutants_code = ExitCode.FOUND_PROBLEMS
+    code, out = run_json(project, capsys, "gate", "--mutants", "--sample", "7")
+    [argv, deps] = project.calls.mutants[-1]
+    assert (code, out["error"]) == (ExitCode.FOUND_PROBLEMS, "sample_differs")
+    assert argv[argv.index("--out") + 1] == ".local/mutant-sample/mutants.json"
+    assert argv[argv.index("--committed") + 1] == "results/mutants.json"
+    assert argv[-2:] == ["--sample", "7"]
+    scratch = project.root / ".local" / "mutant-sample" / "cassettes"
+    assert deps.launcher.extra_env[compose.RECORDINGS_ENV] == str(scratch)
+
+
 async def test_gate_deps_bind_agents_by_name_to_their_code(project: Project) -> None:
     assembly = compose.assemble(compose.Request(config_path=project.config, provider="simulated"))
     deps = compose.GateDeps(assembly, output=lambda _text: None)

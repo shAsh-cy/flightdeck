@@ -472,14 +472,19 @@ def test_retention_is_undefined_when_clean_success_is_zero() -> None:
     assert 0.0 <= defined.lo <= defined.estimate <= defined.hi
 
 
-def test_each_process_gets_its_own_worker_state_folder(tmp_path: Path) -> None:
+def test_each_process_gets_its_own_worker_state_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Two processes sharing worker state files corrupted each other's tool servers."""
     paths = compose.Paths.of(Config(), tmp_path / "flightdeck.toml")
-    first, second = compose.worker_root(paths), compose.worker_root(paths)
-    assert first != second
-    assert first.parent == second.parent == paths.workers
-    assert first.is_dir()
-    assert second.is_dir()
+    monkeypatch.setattr(compose, "MEMORY", memory := tmp_path / "shm")
+    for parent in (paths.workers, memory):
+        first, second = compose.worker_root(paths), compose.worker_root(paths)
+        assert first != second
+        assert first.parent == second.parent == parent, "in memory once the machine has such a folder"
+        assert first.is_dir()
+        assert second.is_dir()
+        memory.mkdir(exist_ok=True)
 
 
 def test_the_trial_bound_comes_from_the_provider() -> None:

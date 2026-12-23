@@ -310,20 +310,42 @@ def mutants(args: argparse.Namespace) -> ExitCode:
     config_path = _config_path(args)
     config = compose.load_config(config_path)
     compose.ensure_baseline(config, config_path)
-    seconds = seconds_per_trial(args, compose.Paths.of(config, config_path))
-    out = mutants_out(int(args.tier))
+    paths = compose.Paths.of(config, config_path)
+    seconds = seconds_per_trial(args, paths)
+    committed = mutants_out(int(args.tier))
+    sampling = args.sample is not None
+    sample = paths.local / "mutant-sample"
+    out = _relative_to(sample / "mutants.json", paths.base) if sampling else committed
+    recordings = sample / "cassettes" if sampling else compose.mutant_recordings(paths, int(args.tier))
     argv = ["--mutants", "--tier", str(args.tier), "--out", out, "--seconds-per-trial", f"{seconds:g}"]
+    argv += ["--committed", committed, *suite_argv(args)]
     deps = compose.MutantDeps(
-        config_path, config, str(args.provider), int(args.workers), output=lambda text: note(args, text)
-    )
+        config_path, config, str(args.provider), int(args.workers), recordings,
+        output=lambda text: note(args, text),
+    )  # fmt: skip
     entry = cast(GateEntryPoint, compose.component("run_mutants"))
     code = ExitCode(entry(argv, deps))
-    if code is ExitCode.OK:
-        emit(args, mutants_summary(deps.repo_root / out, out), f"mutant results in {out}")
-    else:
+    if code is ExitCode.FOUND_PROBLEMS:
+        emit(
+            args, {"error": "sample_differs", "results": out}, f"the sample in {out} differs from {committed}"
+        )
+    elif code is not ExitCode.OK:
         # The reason went to stderr through deps.output; stdout still gets one document.
         emit(args, {"error": "mutants_failed", "results": out}, f"stopped; finished rows are in {out}")
+    elif args.record_scenarios:
+        emit(args, {"results": None, "scenarios": "recorded"}, "scenario trials recorded")
+    else:
+        emit(args, mutants_summary(deps.repo_root / out, out), f"mutant results in {out}")
     return code
+
+
+def suite_argv(args: argparse.Namespace) -> list[str]:
+    """How to run the suite, for flightdeck.gate.cli_entry: by default reusing rows."""
+    argv = ["--jobs", str(args.jobs)]
+    if args.sample is not None:
+        return [*argv, "--sample", str(args.sample)]
+    chosen = (("--fresh", args.fresh), ("--record-scenarios", args.record_scenarios))
+    return argv + [flag for flag, on in chosen if on]
 
 
 def mutants_summary(path: Path, label: str) -> dict[str, object]:

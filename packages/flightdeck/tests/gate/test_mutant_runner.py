@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import shutil
+import threading
 from pathlib import Path
 
 import msgspec
 import pytest
 from gate_fakes import FakeExecutor, by_agent, fail, ok
 
-from flightdeck.contracts.cassette import Mode
+from flightdeck.contracts.cassette import Mode, Verdict
+from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Decision, GateReport, GateResult, MissDecision, MutantKind, Strategy
 from flightdeck.gate.errors import MutantsFileError, WorkerError
 from flightdeck.gate.factory import build_strategy
@@ -20,6 +23,7 @@ from flightdeck.gate.mutant_runner import (
     MutantRunner,
     SubprocessWorker,
     SuiteHeader,
+    TrialRequest,
     WorkerRequest,
     estimate_duration,
     load_report,
@@ -145,18 +149,113 @@ def test_rerun_resumes_without_repeating_finished_runs(tmp_path: Path) -> None:
     assert again.requests == []
 
 
-def test_a_results_file_with_other_parameters_is_refused(tmp_path: Path) -> None:
-    runner(tmp_path, FakeLauncher(), []).run(CHANGES[:1], [Strategy.SEQUENTIAL])
-    other = dataclasses.replace(HEADER, alpha=0.01)
-    with pytest.raises(MutantsFileError):
-        runner(tmp_path, FakeLauncher(), [], header=other).run(CHANGES, STRATEGIES)
+@pytest.mark.parametrize("other", [{"alpha": 0.01}, {"content_key": "b" * 64}])
+def test_rows_measured_on_other_inputs_are_not_reused(tmp_path: Path, other: dict[str, object]) -> None:
+    runner(tmp_path, FakeLauncher(), []).run(CHANGES, [Strategy.SEQUENTIAL])
+    changed = dataclasses.replace(HEADER, **other)  # type: ignore[arg-type]
+    launcher, lines, discarded = FakeLauncher(), [], []
+    again = dataclasses.replace(
+        runner(tmp_path, launcher, lines, header=changed),
+        discard=lambda changes: discarded.extend(c.id for c in changes),
+    )
+    report = again.run(CHANGES, [Strategy.SEQUENTIAL])
+    assert [r.change.id for r in launcher.requests] == ["M01", "M02", "N1"]
+    assert lines[0] == "mutants.json was measured on other inputs; starting over"
+    assert discarded == ["M01", "M02", "N1"], "recordings of the earlier run go with its rows"
+    assert report.content_key == changed.content_key
+    kept = FakeLauncher()
+    runner(tmp_path, kept, [], header=changed).run(CHANGES, [Strategy.SEQUENTIAL])
+    assert kept.requests == [], "and the new rows are reused under the new key"
+
+
+def test_a_fresh_run_repeats_finished_rows_and_forgets_them_first(tmp_path: Path) -> None:
+    runner(tmp_path, FakeLauncher(), []).run(CHANGES, [Strategy.SEQUENTIAL])
+    crashing = runner(tmp_path, FakeLauncher(fail_on=1), [])
+    with pytest.raises(WorkerError):
+        crashing.run_fresh(CHANGES, [Strategy.SEQUENTIAL])
+    left = msgspec.json.decode((tmp_path / "results" / "mutants.json").read_bytes(), type=GateReport)
+    assert left.rows == ()
+
+
+class SlowFirst(FakeLauncher):
+    """The first change's runs finish last, so runs complete out of order."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.active, self.peak = 0, 0
+        self.lock = threading.Lock()
+        self.others = threading.Semaphore(0)
+
+    def run(self, request: WorkerRequest) -> GateResult:
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        first = request.change.id == "M01"
+        if first and request.strategy is Strategy.FIXED_N:
+            assert self.others.acquire(timeout=30), "another run must finish while this one waits"
+        try:
+            return super().run(request)
+        finally:
+            with self.lock:
+                self.active -= 1
+            if not first:
+                self.others.release()
+
+
+def test_concurrent_runs_give_the_serial_report_byte_for_byte(tmp_path: Path) -> None:
+    serial, together = tmp_path / "serial", tmp_path / "together"
+    runner(serial, FakeLauncher(), []).run(CHANGES, STRATEGIES)
+    launcher, lines = SlowFirst(), []
+    patched = itertools.count()
+
+    def patcher(change: Change, repo_root: Path) -> Path:
+        subjects = tmp_path / f"copy-{next(patched)}" / "subjects"
+        subjects.mkdir(parents=True)
+        return subjects
+
+    dataclasses.replace(runner(together, launcher, lines), jobs=3, patcher=patcher).run(CHANGES, STRATEGIES)
+    assert 1 < launcher.peak <= 3
+    assert not lines[1].startswith("M01 fixed-n"), "it finished later than another run"
+    name = Path("results") / "mutants.json"
+    assert (together / name).read_bytes() == (serial / name).read_bytes()
+    assert lines[0].endswith("(400 trials each at 1 s per trial, 3 runs at once)")
+
+
+def test_a_failure_keeps_the_rows_of_runs_under_way(tmp_path: Path) -> None:
+    class FailsWhileOthersRun(FakeLauncher):
+        def __init__(self) -> None:
+            super().__init__()
+            self.failed = threading.Event()
+
+        def run(self, request: WorkerRequest) -> GateResult:
+            if (request.change.id, request.strategy) == ("M01", Strategy.SEQUENTIAL):
+                self.failed.set()
+                raise WorkerError("worker crashed")
+            assert self.failed.wait(timeout=30)
+            return super().run(request)
+
+    lines: list[str] = []
+    launcher = FailsWhileOthersRun()
+    suite = dataclasses.replace(runner(tmp_path, launcher, lines), jobs=2)
+    counter = itertools.count()
+
+    def patcher(change: Change, repo_root: Path) -> Path:
+        subjects = tmp_path / f"copy-{next(counter)}" / "subjects"
+        subjects.mkdir(parents=True)
+        return subjects
+
+    with pytest.raises(WorkerError, match="worker crashed"):
+        dataclasses.replace(suite, patcher=patcher).run(CHANGES, STRATEGIES)
+    report = msgspec.json.decode((tmp_path / "results" / "mutants.json").read_bytes(), type=GateReport)
+    assert ("M01", Strategy.FIXED_N) in {(r.id, r.strategy) for r in report.rows}
+    assert len(report.rows) < 9, "no run starts after the failure"
 
 
 def test_a_corrupt_results_file_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "mutants.json"
     path.write_text("{not json")
     with pytest.raises(MutantsFileError):
-        load_report(path, HEADER)
+        load_report(path)
 
 
 def test_tier_two_prints_an_estimate_before_running(tmp_path: Path) -> None:
@@ -250,6 +349,11 @@ def test_subprocess_worker_imports_the_patched_subjects(tmp_path: Path, monkeypa
         WorkerRequest(change("N1", MutantKind.NULL), Strategy.FIXED_N, unpatched, "fake_worker_factory:make")
     )
     assert told.decision is Decision.REGRESSION
+    key = TrialKey(task="a", fault_plan="clean", seed=1, trial=0)
+    record = SubprocessWorker().record(
+        TrialRequest(change("N1", MutantKind.NULL), key, unpatched, "fake_worker_factory:make")
+    )
+    assert (record.key, record.agent, record.outcome.verdict) == (key, "candidate-original", Verdict.PASS)
 
 
 @pytest.mark.slow

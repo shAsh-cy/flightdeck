@@ -20,10 +20,10 @@ from fakes import (
     make_parts,
 )
 
-from flightdeck.contracts.cassette import FinalStatusValue, Mode, Verdict
+from flightdeck.contracts.cassette import GENESIS_HASH, FinalStatusValue, Mode, StepRecord, Verdict
 from flightdeck.contracts.errors import ConfigError, QuotaExhaustedError
 from flightdeck.runner.harness import Worker
-from flightdeck.runner.spec import TrialSpec
+from flightdeck.runner.spec import TrialResult, TrialSpec
 from flightdeck.runner.trial import TrialRunner, branch_corpus, seed_state
 
 
@@ -179,7 +179,86 @@ async def test_a_crashed_tool_server_is_errored_not_a_failure(rig: Rig) -> None:
     result = await rig.run(spec(task="crash-01"))
     assert result.outcome.verdict is Verdict.ERRORED
     assert "ToolServerError" in (result.outcome.error or "")
-    assert result.cassette is None
+    # The call the server never answered is a step of the trial, without a response.
+    steps = recorded_steps(rig, result)
+    assert [(s.step, s.response is None) for s in steps] == [(0, False), (1, True)]
+
+
+def recorded_steps(rig: Rig, result: TrialResult) -> list[StepRecord]:
+    """The steps of the cassette ``result`` names, whose manifest must describe them."""
+    assert result.cassette is not None
+    saved = rig.cassettes.saved[result.cassette]
+    assert saved.manifest.trajectory_hash == result.trajectory_hash != GENESIS_HASH
+    assert saved.manifest.steps == len(saved.records) == result.outcome.steps
+    assert saved.manifest.outcome == result.outcome
+    return saved.records
+
+
+async def test_a_replay_then_live_trial_that_stops_in_the_prefix_leaves_its_steps(rig: Rig) -> None:
+    # "short" makes the recorded first request, then ends: nothing ever went live.
+    recorded = await rig.run(spec())
+    result = await rig.run(spec(mode=Mode.REPLAY_THEN_LIVE, agent="short"))
+    assert (result.model_forwards, result.tool_forwards) == (0, 0)
+    steps = recorded_steps(rig, result)
+    assert recorded.cassette is not None
+    whole = rig.cassettes.saved[recorded.cassette].records
+    assert [s.hash for s in steps] == [whole[0].hash]
+    manifest = rig.cassettes.saved[result.cassette or ""].manifest
+    assert (manifest.parent, manifest.branch_step) == (recorded.trajectory_hash, None)
+
+
+@pytest.mark.parametrize("mode", [Mode.RECORD, Mode.REPLAY_THEN_LIVE])
+async def test_an_agent_that_crashes_after_a_request_leaves_its_steps(rig: Rig, mode: Mode) -> None:
+    await rig.run(spec())
+    result = await rig.run(spec(mode=mode, agent="crash-late"))
+    assert result.outcome.verdict is Verdict.FAIL
+    assert [s.response is None for s in recorded_steps(rig, result)] == [False]
+
+
+async def test_a_request_in_flight_at_the_timeout_is_a_step_without_a_response(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, timeout_s=0.5)
+    result = await rig.run(spec(agent="stalled"))
+    assert result.outcome.error == "TimeoutError: the agent did not finish within 0.5 s"
+    assert [s.response is None for s in recorded_steps(rig, result)] == [False, True]
+
+
+async def test_a_recorded_crash_replays_as_the_same_crash_only(rig: Rig) -> None:
+    recorded = await rig.run(spec(agent="crash-late"))
+    replayed = await rig.run(spec(mode=Mode.REPLAY, agent="crash-late"))
+    assert replayed.matched
+    assert replayed.trajectory_hash == recorded.trajectory_hash
+    assert replayed.outcome == recorded.outcome
+    changed = await rig.run(spec(mode=Mode.REPLAY, agent="short"))
+    assert not changed.matched
+    assert changed.outcome.error == f"verdict: the recording ended with {recorded.outcome.error}"
+
+
+async def test_an_errored_recording_never_counts_as_replayed(rig: Rig) -> None:
+    recorded = await rig.run(spec(task="crash-01"))
+    replayed = await rig.run(spec(mode=Mode.REPLAY, task="crash-01"))
+    assert not replayed.matched
+    assert replayed.outcome.verdict is Verdict.DIVERGED, (recorded, replayed)
+
+
+async def test_a_cassette_that_cannot_be_written_leaves_the_failure_as_the_outcome(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def full(*_args: object) -> Path:
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr("fakes.FakeWriter.finish", full)
+    result = await rig.run(spec(agent="crash-late"))
+    assert result.outcome.error == "RuntimeError: agent broke after its first reply"
+    assert (result.cassette, result.trajectory_hash) == (None, "")
+    assert "no space left" in caplog.text
+
+
+async def test_a_branch_names_the_step_where_it_went_live(rig: Rig) -> None:
+    await rig.run(spec())
+    late = await rig.run(spec(mode=Mode.REPLAY_THEN_LIVE, agent="late"))
+    assert rig.cassettes.saved[late.cassette or ""].manifest.branch_step == 2
+    again = await rig.run(spec(agent="late", trial=1))
+    assert rig.cassettes.saved[again.cassette or ""].manifest.branch_step is None, "a recording is no branch"
 
 
 async def test_a_provider_failure_is_errored_even_if_the_agent_copes(tmp_path: Path) -> None:

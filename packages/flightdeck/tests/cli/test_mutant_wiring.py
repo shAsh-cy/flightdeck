@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 
+import msgspec
 import pytest
 from cli_project import Project
+from real_project import REPO
 
 from flightdeck.cli import compose
 from flightdeck.cli.main import main
@@ -16,7 +18,10 @@ from flightdeck.contracts.errors import ConfigError
 from flightdeck.contracts.exit_codes import ExitCode
 from flightdeck.contracts.ports import TrialKey
 from flightdeck.contracts.results import Strategy
+from flightdeck.gate.mutants import load_changes
 from flightdeck.gate.worker import WorkerSpec
+from flightdeck.report.cassettes import read_cassette
+from flightdeck.report.scenarios import select_pair
 from flightdeck.runner.store import RunKind, SqliteRunStore
 
 M16 = WorkerSpec(change="M16", strategy=Strategy.SEQUENTIAL_IMPACT, overrides={"competence": 0.6})
@@ -75,6 +80,47 @@ def test_worker_serves_the_baseline_from_its_run_and_runs_the_candidate(
         gate_run = next(r for r in store.runs() if r.kind is RunKind.GATE)
     config = json.loads(gate_run.config_json)
     assert (config["change"], config["candidate_corpus"]) == ("M16", "mutants/M16")
+
+
+def mutant_deps(project: Project) -> compose.MutantDeps:
+    config = compose.load_config(project.config)
+    recordings = project.root / "cassettes" / "mutants"
+    return compose.MutantDeps(project.config, config, "simulated", 2, recordings, output=lambda _text: None)
+
+
+def test_discard_removes_the_recordings_of_the_named_changes_only(project: Project) -> None:
+    recordings = project.root / "cassettes" / "mutants"
+    for name in ("M01", "M02"):
+        (recordings / name / "refunds").mkdir(parents=True)
+    change = next(c for c in load_changes(REPO / "mutants" / "mutants.toml") if c.id == "M01")
+    mutant_deps(project).discard([change])
+    assert [p.name for p in recordings.iterdir()] == ["M02"]
+
+
+def test_suite_inputs_cover_the_running_code_without_the_report_layer(project: Project) -> None:
+    inputs = mutant_deps(project).inputs
+    assert set(inputs.trees) == {"subjects", "flightdeck_core", "flightdeck", "fault_plans", "baseline"}
+    code = inputs.trees["flightdeck"]
+    assert (code.root / "gate" / "worker.py").is_file()
+    assert code.exclude == {"report"}
+    assert str(inputs.settings["provider"]).startswith("simulated@")
+    assert inputs.settings["gate"] == msgspec.to_builtins(mutant_deps(project).config)
+
+
+def test_the_committed_scenario_trial_shows_a_refund_that_timed_out_after_commit() -> None:
+    config_path = REPO / "flightdeck.toml"
+    config = compose.load_config(config_path)
+    recordings = REPO / "cassettes" / "mutants"
+    deps = compose.MutantDeps(config_path, config, "simulated", 1, recordings, output=lambda _text: None)
+    [trial] = deps.scenario_trials()
+    assert (trial.scenario, trial.change, trial.recorded) == ("duplicate-refund", "M01", True)
+    spec = next(s for s in compose.CURATED if s.id == trial.scenario)
+    pair = select_pair(spec, REPO / "cassettes" / "sim", recordings / "M01")
+    base, cand = read_cassette(pair.baseline), read_cassette(pair.candidate)
+    assert base.manifest.outcome.verdict is Verdict.PASS
+    assert cand.manifest.outcome.duplicate_side_effect
+    faults = {(fault.operator, fault.target) for step in cand.steps for fault in step.faults}
+    assert faults == {("timeout_after_commit", "issue_refund")}
 
 
 def test_overrides_are_validated_like_the_configuration() -> None:

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import msgspec
+import pytest
 
 from flightdeck.contracts.cassette import Verdict
 from flightdeck.contracts.config import GateConfig
@@ -24,6 +25,7 @@ from flightdeck.contracts.results import (
 from flightdeck.report.cassettes import read_manifest
 from flightdeck.report.cli_entry import add_report_arguments, run_report
 from flightdeck.report.encoding import write_json
+from flightdeck.report.errors import ReportError
 from flightdeck.report.evidence import ResultsDir
 from flightdeck.report.readme import BEGIN, END
 from flightdeck.report.reliability import StatsFns, TrialRow
@@ -99,10 +101,7 @@ def test_run_report_writes_site_data_and_readme(fx) -> None:
     (root / "README.md").write_text(f"{BEGIN}\n{END}\n")
     deps = Deps(
         root=root,
-        roots={
-            "identical-replay": (root / "base", root / "cand"),
-            "schema-drift": (root / "base", root / "cand"),
-        },
+        roots={"identical-replay": (root / "base", root / "cand")},
     )
     parser = argparse.ArgumentParser()
     add_report_arguments(parser)
@@ -120,6 +119,18 @@ def test_run_report_writes_site_data_and_readme(fx) -> None:
     )
     assert scenario.candidate.tokens == 0
     assert "Data from commit feedbee." in (root / "README.md").read_text()
+
+
+def test_a_run_that_does_not_show_its_scenario_stops_the_report(fx) -> None:
+    root = fx.root
+    for corpus in ("base", "cand"):
+        fx.write([fx.final("same")], corpus=corpus)
+    deps = Deps(root=root, roots={"schema-drift": (root / "base", root / "cand")})
+    parser = argparse.ArgumentParser()
+    add_report_arguments(parser)
+    with pytest.raises(ReportError, match="scenario schema-drift: no pair in cand"):
+        run_report(parser.parse_args([]), deps)
+    assert not (root / "site").exists(), "nothing is half written"
 
 
 def test_run_report_without_readme_leaves_it_alone(fx) -> None:

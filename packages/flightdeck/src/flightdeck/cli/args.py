@@ -59,6 +59,15 @@ def gate(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--tier", type=int, choices=(1, 2), default=1, help="mutant tier (default 1)")
     parser.add_argument("--resume", action="store_true", help="continue a stopped mutant run")
+    parser.add_argument("--jobs", type=int, default=1, help="mutant runs at once (default 1)")
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--fresh", action="store_true", help="rerun every mutant, reusing no recorded row")
+    suite.add_argument(
+        "--sample", type=int, metavar="SEED", help="rerun a few mutants and compare with the committed rows"
+    )
+    suite.add_argument(
+        "--record-scenarios", action="store_true", help="only record the trials curated scenarios need"
+    )
     _provider(parser)
 
 

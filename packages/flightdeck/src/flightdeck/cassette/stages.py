@@ -104,19 +104,20 @@ class ReplayStage:
 class ReplayThenLiveStage:
     """Replays until the first miss, then forwards and records a branch.
 
-    The branch writer receives the replayed prefix when the first miss happens
-    and every step after it, so the branch is a complete trajectory. Its
-    manifest should carry ``parent_hash`` and ``branch_step``. If nothing misses,
-    the writer receives nothing and there is no branch to finish.
+    The branch writer receives every step, replayed or live, so whatever the run
+    did is a complete trajectory: also when the agent stops inside the replayed
+    prefix. The manifest should carry ``parent_hash`` and ``branch_step``. The
+    writer writes nothing until it is finished, so a run that turns out to be the
+    recording itself is simply not finished.
 
     Only a request can miss. Frames without a paired response (notifications and
     unknown frames) are forwarded, matched or not, because the live dependency
     may need them later (``notifications/initialized`` completes the MCP
-    handshake), and kept in the prefix; they never start a branch, since
+    handshake), and written; they never start a branch, since
     forwarding one runs nothing live and the agent sees no answer to it.
     """
 
-    __slots__ = ("_branch_step", "_on_served", "_parent_hash", "_prefix", "_reader", "_writer")
+    __slots__ = ("_branch_step", "_on_served", "_parent_hash", "_reader", "_writer")
 
     def __init__(
         self,
@@ -130,7 +131,6 @@ class ReplayThenLiveStage:
         self._on_served = on_served
         self._parent_hash = reader.manifest.trajectory_hash
         self._branch_step: int | None = None
-        self._prefix: list[StepDraft] = []
 
     @property
     def parent_hash(self) -> str:
@@ -147,13 +147,11 @@ class ReplayThenLiveStage:
             record = _match(self._reader, ctx, frame)
             if record is not None:
                 response = _serve(self._reader, ctx, frame, record)
-                self._prefix.append(draft_for(ctx, frame, response))
+                self._writer.append(draft_for(ctx, frame, response))
                 _served(self._on_served, record)
                 return _decision(response)
-            if frame.kind is not FrameKind.REQUEST:
-                self._prefix.append(draft_for(ctx, frame, None))
-                return FORWARD
-            self._start_branch(ctx.step_index)
+            if frame.kind is FrameKind.REQUEST:
+                self._branch_step = ctx.step_index
         if frame.kind is not FrameKind.REQUEST:
             self._writer.append(draft_for(ctx, frame, None))
         return FORWARD
@@ -162,12 +160,6 @@ class ReplayThenLiveStage:
         if self._branch_step is not None and request.kind is FrameKind.REQUEST:
             self._writer.append(draft_for(ctx, request, response))
         return response
-
-    def _start_branch(self, step: int) -> None:
-        self._branch_step = step
-        for draft in self._prefix:
-            self._writer.append(draft)
-        self._prefix.clear()
 
 
 class ReplayUpstream:
@@ -218,9 +210,13 @@ def _match(reader: TrajectoryReader, ctx: Context, frame: Frame) -> StepRecord |
     too: it advances only when the agent waits, so an unchanged agent reproduces
     it exactly, and an agent that stops honouring Retry-After or backoff sends
     the same bytes at a different time. Serving it the recording would hide that.
+    A request the recording has no response for (the trial ended while it was in
+    flight) cannot be answered, so it is a miss.
     """
     record = reader.lookup(ctx.channel, ctx.request_key, ctx.occurrence)
     if record is None or record.request.kind is not frame.kind or record.vt_ms != ctx.virtual_time_ms:
+        return None
+    if frame.kind is FrameKind.REQUEST and record.response is None:
         return None
     if not record.key and not body_matches(record.request.body, frame.body):
         return None

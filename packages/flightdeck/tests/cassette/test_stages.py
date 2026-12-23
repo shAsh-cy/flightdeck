@@ -22,6 +22,7 @@ from flightdeck.cassette import (
 )
 from flightdeck.cassette.divergence import MAX_FIELD_CHANGES, field_diff
 from flightdeck.cassette.errors import ReplayUpstreamError, StageInputError, UnsupportedModeError
+from flightdeck.cassette.stages import draft_for
 from flightdeck.cassette.store import FilesystemTrajectoryReader
 from flightdeck.contracts.cassette import (
     BLOB_THRESHOLD,
@@ -459,14 +460,31 @@ async def test_replay_then_live_branches_at_the_first_miss(tmp_path: Path) -> No
     assert written.manifest.branch_step == 2
 
 
-async def test_replay_then_live_without_a_miss_records_nothing(tmp_path: Path) -> None:
+async def test_replay_then_live_without_a_miss_hands_over_the_replayed_steps(tmp_path: Path) -> None:
+    # Whether an unbranched run is written is the trial's decision: an agent that stops
+    # inside the recording took these steps and no others.
     reader = await record(tmp_path, [(call(1), result(1, "one"))])
     writer = ListWriter()
     stage = ReplayThenLiveStage(reader, writer)
     decision = await stage.on_request(Steps().ctx(call(2)), call(2))
     assert isinstance(decision, Respond)
     assert stage.branch_step is None
-    assert writer.drafts == []
+    assert [(d.step, d.response) for d in writer.drafts] == [(0, decision.frame)]
+
+
+async def test_a_request_recorded_without_a_response_is_a_miss(tmp_path: Path) -> None:
+    # A crashed or timed-out trial leaves its last request unanswered: there is nothing
+    # to serve, so strict replay diverges there and replay-then-live goes live.
+    store = FilesystemCassetteStore(tmp_path / "cassettes")
+    unanswered = store.writer(REF)
+    unanswered.append(draft_for(Steps().ctx(call(1)), call(1), None))
+    unanswered.finish(manifest)
+    reader = store.reader(REF)
+    with pytest.raises(ReplayDivergenceError):
+        await ReplayStage(reader).on_request(Steps().ctx(call(1)), call(1))
+    stage = ReplayThenLiveStage(reader, ListWriter())
+    assert await stage.on_request(Steps().ctx(call(1)), call(1)) is FORWARD
+    assert stage.branch_step == 0
 
 
 async def test_replay_then_live_never_branches_on_a_notification(tmp_path: Path) -> None:
@@ -479,7 +497,6 @@ async def test_replay_then_live_never_branches_on_a_notification(tmp_path: Path)
     extra = note("notifications/roots/list_changed")
     assert await stage.on_request(steps.ctx(extra), extra) is FORWARD
     assert stage.branch_step is None
-    assert writer.drafts == []
     miss = call(3, a=9)
     assert await stage.on_request(steps.ctx(miss), miss) is FORWARD
     assert stage.branch_step == 2

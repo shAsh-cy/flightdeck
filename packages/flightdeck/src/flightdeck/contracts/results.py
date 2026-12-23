@@ -358,6 +358,9 @@ class GateReport(msgspec.Struct, frozen=True, kw_only=True):
     strategies: tuple[StrategySummary, ...]
     rows: tuple[MutantRow, ...]
     command: str
+    content_key: str = ""
+    """Hash of everything the rows depend on (docs/ADR/0018-mutant-result-reuse.md). Rows are
+    reused only while it matches. Empty in a file written before the key existed."""
 
 
 # ---------------------------------------------------------------- statistics validation and perf

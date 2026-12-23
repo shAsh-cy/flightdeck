@@ -57,10 +57,12 @@ from flightdeck.contracts.ports import (
 )
 from flightdeck.contracts.results import ReplayFidelity
 from flightdeck.faults import FaultStage, SeededSchedule, ToolFaultRenderer
+from flightdeck.gate.content_key import SuiteInputs, Tree
 from flightdeck.gate.keys import gate_keys
 from flightdeck.gate.masking import MaskingAudit
 from flightdeck.gate.mutant_runner import SubprocessWorker, WorkerLauncher
-from flightdeck.gate.mutants import OverrideValue
+from flightdeck.gate.mutants import Change, OverrideValue
+from flightdeck.gate.scenario_trials import ScenarioTrial
 from flightdeck.gate.settings import GateSettings
 from flightdeck.gate.worker import WorkerSpec
 from flightdeck.gateway import create_gateway_app
@@ -577,6 +579,17 @@ def overridden(chosen: ProviderConfig, overrides: Mapping[str, OverrideValue]) -
         raise ConfigError(f"invalid provider overrides: {exc}") from exc
 
 
+MEMORY: Final = Path("/dev/shm")  # noqa: S108 - mkdtemp makes a private folder in it
+"""Where Linux mounts a file system held in memory."""
+
+
+def memory_folder(path: Path) -> Path | None:
+    """``path`` when it can hold worker state. Every tool call commits a SQLite transaction
+    to files nobody keeps, and on a disk a trial spent most of its time waiting for them
+    to be flushed."""
+    return path if path.is_dir() and os.access(path, os.W_OK | os.X_OK) else None
+
+
 def worker_root(paths: Paths) -> Path:
     """A folder for this process's worker state, removed when the process exits.
 
@@ -584,8 +597,9 @@ def worker_root(paths: Paths) -> Path:
     Flightdeck processes on one machine (a gate and a mutant run) open the same files,
     which corrupted both runs' trials.
     """
-    paths.workers.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix=f"p{os.getpid()}-", dir=paths.workers))
+    parent = memory_folder(MEMORY) or paths.workers
+    parent.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix=f"flightdeck-p{os.getpid()}-", dir=parent))
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     return root
 
@@ -875,8 +889,41 @@ MUTANT_WORKER_FACTORY: Final = "flightdeck.cli.compose:mutant_worker_factory"
 CONFIG_ENV: Final = "FLIGHTDECK_CONFIG"
 PROVIDER_ENV: Final = "FLIGHTDECK_PROVIDER"
 WORKERS_ENV: Final = "FLIGHTDECK_WORKERS"
+RECORDINGS_ENV: Final = "FLIGHTDECK_MUTANT_RECORDINGS"
 BASELINE: Final = "baseline"
 CANDIDATE: Final = "candidate"
+
+
+def mutant_recordings(paths: Paths, tier: int) -> Path:
+    """Tier 1 recordings are published for scenarios; a real model's stay machine-local."""
+    return (
+        paths.cassettes / MUTANT_CORPORA if tier == 1 else paths.experiment_cassettes / f"mutants-tier{tier}"
+    )
+
+
+def suite_inputs(config: Config, paths: Paths, provider: str, chosen: ProviderConfig) -> SuiteInputs:
+    """What a mutant row depends on besides the changes. ``flightdeck.report`` is left out:
+    the layer contract keeps the gate and everything below it from importing it."""
+    trees = {
+        "subjects": Tree(paths.base / "subjects" / "src"),
+        "flightdeck_core": Tree(package_root("flightdeck_core")),
+        "flightdeck": Tree(package_root("flightdeck"), exclude=frozenset({"report"})),
+        "fault_plans": Tree(paths.fault_plans),
+        "baseline": Tree(paths.cassettes / BASELINE_CORPUS, pattern="*/*/*/*/manifest.json"),
+    }
+    settings: dict[str, object] = {
+        "gate": msgspec.to_builtins(config.gate),
+        "provider": provider_identity(provider, chosen),
+        "trial_timeout_s": chosen.trial_timeout_s,
+    }
+    return SuiteInputs(trees=trees, files={"uv.lock": paths.base / "uv.lock"}, settings=settings)
+
+
+def package_root(name: str) -> Path:
+    root = source_root(name)
+    if root is None:
+        raise ConfigError(f"cannot find the sources of {name}")
+    return root
 
 
 class MutantDeps:
@@ -884,16 +931,24 @@ class MutantDeps:
 
     Each (change, strategy) runs in a worker subprocess that imports the patched copy
     of subjects/ and builds its gate with ``mutant_worker_factory``; the configuration
-    file, provider and worker count travel in the environment.
+    file, provider, worker count and the folder for the candidates' recordings travel in
+    the environment.
     """
 
     def __init__(
-        self, config_path: Path, config: Config, provider: str, workers: int, output: Callable[[str], None]
+        self,
+        config_path: Path,
+        config: Config,
+        provider: str,
+        workers: int,
+        recordings: Path,
+        output: Callable[[str], None],
     ) -> None:
         self._config_path = config_path.resolve()
         self._config = config
         self._provider = provider
         self._workers = workers
+        self._recordings = recordings
         self._output = output
 
     @property
@@ -914,8 +969,37 @@ class MutantDeps:
             CONFIG_ENV: str(self._config_path),
             PROVIDER_ENV: self._provider,
             WORKERS_ENV: str(self._workers),
+            RECORDINGS_ENV: str(self._recordings),
         }
         return SubprocessWorker(extra_env=env)
+
+    @property
+    def inputs(self) -> SuiteInputs:
+        chosen = provider_config(self._config, self._provider, None)
+        return suite_inputs(self._config, Paths.of(self._config, self._config_path), self._provider, chosen)
+
+    def discard(self, changes: Sequence[Change]) -> None:
+        for change in changes:
+            shutil.rmtree(self._recordings / change.id, ignore_errors=True)
+
+    def scenario_trials(self) -> list[ScenarioTrial]:
+        """The scenario trials of the change's recordings, under the gate's seed."""
+        store = cassette_store(self._recordings)
+        subjects = {task.id: task.subject for task in load_suite(self._config).tasks()}
+        trials = []
+        for spec in CURATED:
+            if spec.mutant is None or spec.trial is None or spec.fault_plan is None:
+                continue
+            task, trial = spec.trial
+            key = TrialKey(task=task, fault_plan=spec.fault_plan, seed=self.config.seed, trial=trial)
+            ref = CassetteRef(
+                corpus=spec.mutant, subject=subjects[task], task=task, fault_plan=key.fault_plan,
+                seed=key.seed, trial=key.trial,
+            )  # fmt: skip
+            trials.append(
+                ScenarioTrial(scenario=spec.id, change=spec.mutant, key=key, recorded=store.exists(ref))
+            )
+        return trials
 
     @property
     def worker_factory(self) -> str:
@@ -1054,13 +1138,15 @@ def audit_corpus(change: str) -> str:
 
 
 def mutant_cassettes(request: Request, change: str) -> CassetteStore:
-    """Candidate recordings under ``cassettes/mutants/<change>``, published for scenarios.
+    """Candidate recordings under ``<recordings>/<change>``: ``cassettes/mutants`` for the
+    suite, published for scenarios, and a machine-local folder for a sample of it.
     Masking-audit recordings repeat the baseline when nothing is masked, so they stay
     machine-local under ``<local_dir>/cassettes/mutant-audits``."""
     config = load_config(request.config_path)
     paths = Paths.of(config, request.config_path)
+    recordings = environment(RECORDINGS_ENV, str(paths.cassettes / MUTANT_CORPORA))
     routes = {
-        change: cassette_store(paths.cassettes / MUTANT_CORPORA),
+        change: cassette_store(Path(recordings)),
         audit_corpus(change): cassette_store(paths.experiment_cassettes / "mutant-audits"),
     }
     return RoutedCassettes(cassette_store(paths.cassettes), routes)
@@ -1103,7 +1189,7 @@ def mutant_worker_factory(spec: WorkerSpec) -> MutantWorkerDeps:
 def _gate_run(asm: Assembly, identity: str, spec: WorkerSpec, base: RunRow) -> NewRun:
     config: dict[str, object] = {
         "change": spec.change,
-        "strategy": spec.strategy.value,
+        "strategy": None if spec.strategy is None else spec.strategy.value,
         "baseline_run": base.run_id,
         "candidate_corpus": f"{MUTANT_CORPORA}/{spec.change}",
     }

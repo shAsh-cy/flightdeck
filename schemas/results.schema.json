@@ -226,6 +226,10 @@
         "command": {
           "type": "string"
         },
+        "content_key": {
+          "default": "",
+          "type": "string"
+        },
         "min_effect": {
           "type": "number"
         },

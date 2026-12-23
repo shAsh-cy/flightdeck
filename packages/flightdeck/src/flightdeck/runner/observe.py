@@ -13,12 +13,14 @@ from typing import Final
 
 import msgspec
 
+from flightdeck.cassette.stages import draft_for
 from flightdeck.contracts.errors import (
     FlightdeckError,
     InfrastructureError,
     QuotaExhaustedError,
     ReplayDivergenceError,
 )
+from flightdeck.contracts.ports import StepDraft
 from flightdeck_core.chatstream import is_event_stream, parse_stream, stream_usage
 from flightdeck_core.types import (
     Channel,
@@ -217,43 +219,59 @@ class MeteredUpstream:
 
 
 @dataclass(slots=True)
-class BranchFlag:
-    """Set once the cassette stage forwards a request: the trial went live."""
+class StepNotes:
+    """What the cassette slot saw of a trial's requests, beside the steps it wrote."""
 
-    live: bool = False
+    live_from: int | None = None
+    """Step of the first request the cassette stage forwarded: the trial went live there."""
+    unanswered: dict[int, StepDraft] = field(default_factory=dict)
+    """Requests without a response so far, by step. What is left when the trial ends was
+    in flight or failed outside the agent, and is a step of the trajectory all the same."""
+
+    @property
+    def live(self) -> bool:
+        return self.live_from is not None
 
 
-class BranchWatch:
-    """Wraps the cassette stage and notes when it forwards a request.
+class StepWatch:
+    """Wraps the cassette stage and notes which requests it forwards and which of them
+    are never answered.
 
-    In replay-then-live that is the branch: until then every request was answered
-    from the recording, and the recorded outcome is the trial's outcome. Frames
-    without a response are forwarded without going live, so they are not counted.
+    In replay-then-live the first forwarded request is the branch: until then every
+    request was answered from the recording. Frames without a response are forwarded
+    without going live and are complete when sent, so they are not noted.
     """
 
-    __slots__ = ("_flag", "_inner")
+    __slots__ = ("_inner", "_notes")
 
-    def __init__(self, inner: Interceptor, flag: BranchFlag) -> None:
+    def __init__(self, inner: Interceptor, notes: StepNotes) -> None:
         self._inner = inner
-        self._flag = flag
+        self._notes = notes
 
     async def on_request(self, ctx: Context, frame: Frame) -> Decision:
+        if frame.kind is not FrameKind.REQUEST:
+            return await self._inner.on_request(ctx, frame)
+        self._notes.unanswered[ctx.step_index] = draft_for(ctx, frame, None)
         decision = await self._inner.on_request(ctx, frame)
-        if isinstance(decision, Forward) and frame.kind is FrameKind.REQUEST:
-            self._flag.live = True
+        if not isinstance(decision, Forward):
+            del self._notes.unanswered[ctx.step_index]
+        elif self._notes.live_from is None:
+            self._notes.live_from = ctx.step_index
         return decision
 
     async def on_response(self, ctx: Context, request: Frame, response: Frame) -> Frame:
-        return await self._inner.on_response(ctx, request, response)
+        answered = await self._inner.on_response(ctx, request, response)
+        self._notes.unanswered.pop(ctx.step_index, None)
+        return answered
 
 
 __all__ = [
-    "BranchFlag",
-    "BranchWatch",
     "ExchangeLog",
     "ForwardMeter",
     "MeteredUpstream",
     "ObservedExchanger",
+    "StepNotes",
+    "StepWatch",
     "TrialIncidents",
     "describe",
     "one_line",

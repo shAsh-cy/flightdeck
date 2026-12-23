@@ -40,12 +40,12 @@ from flightdeck.contracts.ports import (
 from flightdeck.faults.stage import ServedExchange
 from flightdeck.faults.timing import elapsed_ms
 from flightdeck.runner.observe import (
-    BranchFlag,
-    BranchWatch,
     ExchangeLog,
     ForwardMeter,
     MeteredUpstream,
     ObservedExchanger,
+    StepNotes,
+    StepWatch,
     TrialIncidents,
     describe,
     describe_divergence,
@@ -171,7 +171,7 @@ class _Trial:
     proxy_end: Transport
     upstream_end: Transport
     server_end: Transport
-    branch: BranchFlag
+    notes: StepNotes
     session: TrajectorySessionLike | None = None
     tool_upstream: PumpedUpstream | None = None
 
@@ -288,7 +288,7 @@ class TrialRunner:
             proxy_end=proxy_end,
             upstream_end=upstream_end,
             server_end=server_end,
-            branch=BranchFlag(),
+            notes=StepNotes(),
         )
 
     def _session(self, trial: _Trial, task: TaskLike) -> TrajectorySessionLike:
@@ -308,7 +308,7 @@ class TrialRunner:
             faults = {Channel.TOOL: tool_faults, Channel.MODEL: model_faults}
             on_served = observed_by_faults(trial.reader, faults, on_served)
         stage = parts.cassette_stage(spec.mode, trial.writer, trial.reader, on_served=on_served)
-        cassette = BranchWatch(stage, trial.branch)
+        cassette = StepWatch(stage, trial.notes)
         tool_upstream, model_upstream = self._upstreams(trial)
         exchangers: dict[Channel, Exchanger] = {
             Channel.TOOL: self._channel(
@@ -426,19 +426,11 @@ class TrialRunner:
         reader = trial.reader
         if reader is None:
             raise ConfigError("strict replay needs a recorded cassette")
-        unfinished = self._failure_reason(trial, failure)
-        if unfinished is not None and unfinished[0] is Verdict.FAIL:
-            # The recording completed (a crashed trial writes no cassette), so an agent
-            # that raises or hangs here behaved differently: a change, not an outcome.
-            unfinished = (Verdict.DIVERGED, f"agent: {unfinished[1]}")
-        if unfinished is None and not reader.verify_chain():
-            unfinished = (Verdict.ERRORED, "chain: the recorded hash chain does not verify")
         recorded = reader.manifest
-        if unfinished is None:
-            mismatch = replay_mismatch(trial.log, reader, final)
-            unfinished = None if mismatch is None else (Verdict.DIVERGED, mismatch)
-        if unfinished is not None:
-            return self._result(trial, unfinished_outcome(*unfinished, trial.log), "", None)
+        problem = replayed_failure(self._failure_reason(trial, failure), recorded.outcome)
+        problem = problem or replay_problem(trial.log, reader, final)
+        if problem is not None:
+            return self._result(trial, unfinished_outcome(*problem, trial.log), "", None)
         return self._result(
             trial, recorded.outcome, recorded.trajectory_hash, _relative(trial.spec.ref), matched=True
         )
@@ -454,10 +446,11 @@ class TrialRunner:
         unfinished = self._failure_reason(trial, failure)
         if unfinished is not None or final is None:
             verdict, reason = unfinished or (Verdict.FAIL, "the agent returned no final status")
-            return self._result(trial, unfinished_outcome(verdict, reason, trial.log), "", None)
+            outcome = unfinished_outcome(verdict, reason, trial.log)
+            return self._result(trial, outcome, *self._finish_unfinished(trial, outcome))
         if (
             trial.reader is not None
-            and not trial.branch.live
+            and not trial.notes.live
             and replay_mismatch(trial.log, trial.reader, final) is None
         ):
             # Replay-then-live never missed and the agent made every recorded exchange
@@ -484,8 +477,24 @@ class TrialRunner:
             outcome=outcome,
             state_digest=state_digest,
             parent=trial.reader.manifest.trajectory_hash if trial.reader is not None else None,
+            branch_step=trial.notes.live_from if trial.reader is not None else None,
         )
+        for draft in trial.notes.unanswered.values():
+            trial.writer.append(draft)
         return write_cassette(trial.writer, self._info, fields), _relative(trial.written_ref)
+
+    def _finish_unfinished(self, trial: _Trial, outcome: TrialOutcome) -> tuple[str, str | None]:
+        """Write the steps of a trial that did not complete, if it took any. The checker
+        never ran, so the manifest has no state digest. The outcome stands either way: a
+        cassette that cannot be written (the disk may be what failed) is only logged."""
+        if not trial.log.contexts:
+            return "", None
+        try:
+            return self._finish(trial, outcome, "")
+        except (FlightdeckError, OSError) as exc:
+            reason = self._redacted(describe(exc))
+            logger.warning("no cassette for unfinished trial %s: %s", trial.spec.ref.path(), reason)
+            return "", None
 
     def _result(
         self,
@@ -523,6 +532,7 @@ class ManifestFields:
     outcome: TrialOutcome
     state_digest: str
     parent: str | None = None
+    branch_step: int | None = None
 
     def build(self, info: ManifestInfo, trajectory_hash: str, steps: int) -> Manifest:
         spec = self.spec
@@ -548,6 +558,7 @@ class ManifestFields:
             final_state_digest=self.state_digest,
             outcome=self.outcome,
             parent=self.parent,
+            branch_step=self.branch_step,
         )
 
 
@@ -561,6 +572,32 @@ def write_cassette(writer: TrajectoryWriter, info: ManifestInfo, fields: Manifes
 
     writer.finish(build)
     return written[-1]
+
+
+def replayed_failure(
+    failure: tuple[Verdict, str] | None, recorded: TrialOutcome
+) -> tuple[Verdict, str] | None:
+    """Why a strict replay did not end as its recording did, or None when it may have.
+
+    A recorded trial that ended with the agent's exception is reproduced only by the same
+    exception. Any other exception or timeout, or none, is a change and not an outcome."""
+    crashed = recorded.error if recorded.verdict is Verdict.FAIL else None
+    if failure is None:
+        ended = recorded.error
+        return None if ended is None else (Verdict.DIVERGED, f"verdict: the recording ended with {ended}")
+    if failure[0] is not Verdict.FAIL:
+        return failure
+    return None if failure[1] == crashed else (Verdict.DIVERGED, f"agent: {failure[1]}")
+
+
+def replay_problem(
+    log: ExchangeLog, reader: TrajectoryReader, final: FinalStatusLike | None
+) -> tuple[Verdict, str] | None:
+    """Why a replay that ended as recorded still proves nothing, or None when it matched."""
+    if not reader.verify_chain():
+        return Verdict.ERRORED, "chain: the recorded hash chain does not verify"
+    mismatch = replay_mismatch(log, reader, final)
+    return None if mismatch is None else (Verdict.DIVERGED, mismatch)
 
 
 def replay_mismatch(log: ExchangeLog, reader: TrajectoryReader, final: FinalStatusLike | None) -> str | None:
@@ -626,6 +663,7 @@ __all__ = [
     "era_of",
     "observed_by_faults",
     "replay_mismatch",
+    "replayed_failure",
     "replayed_time",
     "seed_state",
     "session_builds_contexts",

@@ -195,7 +195,7 @@ def _mutant_run(fx):
 def test_select_pair_picks_the_shortest_matching_pair(fx) -> None:
     base_root, cand_root = _mutant_run(fx)
     # The operator filter: refunds-05 fails the same way but never met the operator.
-    spec = msgspec.structs.replace(CURATED[0], operator="timeout_after_commit")
+    spec = msgspec.structs.replace(CURATED[0], fault_plan="mixed-30")
     pair = select_pair(spec, base_root, cand_root)
     assert pair == CassettePair(
         baseline=base_root / "refunds/refunds-02/mixed-30/s1-t0",
@@ -215,12 +215,24 @@ def test_diff_command_refuses_paths_outside_the_root(tmp_path) -> None:
         diff_command(pair, tmp_path)
 
 
-def test_select_pair_honours_the_fault_plan_and_returns_none(fx) -> None:
+def test_select_pair_honours_the_fault_plan_and_fails_loudly(fx) -> None:
     base_root, cand_root = _mutant_run(fx)
     spec = ScenarioSpec(
         id="x", title="t", question="q", mutant="M05", expectation=Expectation.FAIL, fault_plan="clean"
     )
-    assert select_pair(spec, base_root, cand_root) is None
+    with pytest.raises(ReportError, match="scenario x: no pair in cand shows fail under plan clean"):
+        select_pair(spec, base_root, cand_root)
+
+
+def test_the_duplicate_refund_is_shown_only_for_a_committed_refund_that_timed_out(fx) -> None:
+    base_root, cand_root = _mutant_run(fx)
+    spec = msgspec.structs.replace(CURATED[0], fault_plan="mixed-30")
+    assert (CURATED[0].operator, CURATED[0].target) == ("timeout_after_commit", "issue_refund")
+    assert select_pair(spec, base_root, cand_root)
+    # The same duplicate after another fault, or after a timeout on another tool, is not it.
+    for other in ({"operator": "malformed"}, {"target": "send_email"}):
+        with pytest.raises(ReportError, match="scenario duplicate-refund: no pair in cand shows dupl"):
+            select_pair(msgspec.structs.replace(spec, **other), base_root, cand_root)
 
 
 def test_identical_selection(fx) -> None:

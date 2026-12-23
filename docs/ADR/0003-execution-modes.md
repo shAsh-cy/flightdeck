@@ -27,7 +27,7 @@ The mutant suite and the gate need thousands of trials. Spawning an agent proces
 Under replay-then-live an unchanged agent scored `fail` on the refunds tasks. The cassette stage forwards a recorded notification (`notifications/initialized`), because a live tool server needs it if the trial branches later. The forward passed through the metered upstream and counted as a tool forward, so the runner took the trial for a branch: it ran the checker against the seed state, where none of the replayed tool calls had run, and wrote a branch cassette with no steps.
 
 - A frame without a response (a notification or an unknown frame) never starts a branch, matched or not. It is forwarded and kept in the prefix, so a later branch still contains it.
-- The runner decides whether a trial branched by watching the cassette stage (`runner.observe.BranchWatch`): a branch is the stage forwarding a request. Without one the recorded outcome and trajectory hash are the trial's, and no branch cassette is written.
+- The runner decides whether a trial branched by watching the cassette stage (`runner.observe.StepWatch`): a branch is the stage forwarding a request. Without one the recorded outcome and trajectory hash are the trial's, and no branch cassette is written.
 - `tool_forwards` and `model_forwards` count requests only.
 
 ## Addendum, 2026-12-20: replay-then-live needs the recording's model settings
@@ -52,3 +52,14 @@ Decision: shadow execution (`runner/shadow.py`). In replay-then-live, every tool
 
 A replay-then-live trial that never misses takes the recorded outcome only when the agent made every recorded exchange, in order, and ended with the recorded final status: the same check strict replay applies (`replay_mismatch`). Before this, a candidate that stopped before the end of the recording (a lower call limit, giving up instead of retrying) never went live and was scored with the baseline's outcome. Now such a trial is scored like a branch: the checker reads the live tool server's state, which the shadow run of the served prefix left, and the trial's own final status is used. No model or tool request is forwarded, so it costs no tokens. Strict replay is unchanged: there the same case is a divergence.
 
+## Addendum, 2026-12-23: every trial leaves the steps it took
+
+A replay-then-live trial that stopped inside the replayed prefix wrote a cassette with no steps and the genesis hash as its trajectory hash: the cassette stage handed the prefix to the writer only when the trial went live. A trial that crashed or timed out wrote no cassette at all. Both are failures the gate counts, and neither could be shown.
+
+- The replay-then-live stage now hands every step to the writer as it happens. The writer writes nothing until it is finished, so a trial that turns out to be the recording itself still leaves no branch.
+- A trial that ends without a final status (the agent raised, timed out, or a dependency failed) writes the steps it took. Its manifest carries the outcome with its `error`, and an empty `final_state_digest`, because the checker did not run. A trial that sent nothing writes nothing.
+- A request that was never answered is a step without a response. Such a step cannot be served, so strict replay diverges there and replay-then-live goes live there.
+- Strict replay matches a recorded crash only when the agent raises the same exception after the same steps. A recording that `errored` never matches.
+- If the cassette of an unfinished trial cannot be written, the outcome stands and the reason is logged.
+- `branch_step` in a branch's manifest is the step of the first request that went live, and null when none did.
+- Process mode is unchanged: there a trajectory without a final status leaves only the proxy's spool.

@@ -20,7 +20,7 @@ A quieter three-trial run gave 1,701 ms and 11 ms. The subprocess cost is interp
 
 ## Decision
 
-The harness runs tool servers in process. Each worker in the pool owns one server object per subject, built once and reused (`runner.harness.Worker.server`), and its own copy of the subject's state file under `.flightdeck-local/workers/w<n>/`. Before each trial the runner copies the seed state over the worker's file (`runner.trial.seed_state`: stage, remove the journal and WAL files, rename into place), so a trial never sees another trial's writes. Every trial gets a fresh pair of memory transports, a fresh proxy session and a fresh `serve` task over the shared server object.
+The harness runs tool servers in process. Each worker in the pool owns one server object per subject, built once and reused (`runner.harness.Worker.server`), and its own copy of the subject's state file under `.flightdeck-local/workers/w<n>/` (since 2026-12-23 in a private folder under `/dev/shm` where that exists: each tool call commits a SQLite transaction, and on a disk a trial spent most of its time waiting for the flush). Before each trial the runner copies the seed state over the worker's file (`runner.trial.seed_state`: stage, remove the journal and WAL files, rename into place), so a trial never sees another trial's writes. Every trial gets a fresh pair of memory transports, a fresh proxy session and a fresh `serve` task over the shared server object.
 
 Subprocess servers remain the path for the stdio proxy (`flightdeck proxy`), where the agent starts the server itself, and for the gate's mutant workers, which must import patched subject code.
 

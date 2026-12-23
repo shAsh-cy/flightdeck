@@ -1,8 +1,8 @@
 """Scenarios: two trajectories, aligned, narrated and concluded.
 
-The five curated scenarios are data. At integration the lead resolves each to a
-pair of cassette directories from a mutant run with ``select_pair``, which picks
-the shortest pair whose candidate shows the scenario's expected failure.
+The five curated scenarios are data. ``select_pair`` resolves each to a pair of
+cassette directories from a mutant run: the shortest pair whose candidate shows the
+scenario's expected failure, and a ReportError when the run has none.
 """
 
 from __future__ import annotations
@@ -47,17 +47,24 @@ class ScenarioSpec(msgspec.Struct, frozen=True, kw_only=True):
     """Only pairs recorded under this plan; None for any plan."""
     operator: str | None = None
     """A fault operator the candidate trajectory must have met."""
+    target: str | None = None
+    """The tool or model the operator must have hit; None for any."""
+    trial: tuple[str, int] | None = None
+    """(task, trial) recorded for the scenario under ``fault_plan``, which the gate's own
+    fault plans do not include. The mutant suite records it (docs/CLI.md, gate --mutants)."""
 
 
 CURATED: Final[tuple[ScenarioSpec, ...]] = (
     ScenarioSpec(
         id="duplicate-refund",
         title="A retry without an idempotency key refunds twice",
-        question="What happens when a refund's response is lost or garbled after the server committed it?",
+        question="What happens when a refund is committed and its response then times out?",
         mutant="M01",
-        # Any post-commit fault: the Tier 1 run recorded the duplicate under a malformed
-        # response, not a timeout, and the narration names the fault that was met.
         expectation=Expectation.DUPLICATE_SIDE_EFFECT,
+        fault_plan="tool-timeout_after_commit-30",
+        operator="timeout_after_commit",
+        target="issue_refund",
+        trial=("refunds-07", 0),
     ),
     ScenarioSpec(
         id="pagination-stopped-early",
@@ -177,11 +184,11 @@ def shows(spec: ScenarioSpec, base: Manifest, cand: Manifest) -> bool:
     return bool(getattr(outcome, spec.expectation.value))
 
 
-def _met(directory: Path, operator: str | None) -> bool:
-    if operator is None:
+def _met(directory: Path, spec: ScenarioSpec) -> bool:
+    if spec.operator is None:
         return True
-    steps = read_cassette(directory).steps
-    return any(fault.operator == operator for step in steps for fault in step.faults)
+    faults = (fault for step in read_cassette(directory).steps for fault in step.faults)
+    return any(f.operator == spec.operator and spec.target in (None, f.target) for f in faults)
 
 
 def _candidates(spec: ScenarioSpec, baseline_root: Path, candidate_root: Path) -> Iterator[tuple[int, str]]:
@@ -193,18 +200,28 @@ def _candidates(spec: ScenarioSpec, baseline_root: Path, candidate_root: Path) -
         cand, base = read_manifest(cand_dir), read_manifest(base_dir)
         if spec.fault_plan is not None and cand.fault_plan != spec.fault_plan:
             continue
-        if shows(spec, base, cand) and _met(cand_dir, spec.operator):
+        if shows(spec, base, cand) and _met(cand_dir, spec):
             yield base.steps + cand.steps, relative.as_posix()
 
 
-def select_pair(spec: ScenarioSpec, baseline_root: Path, candidate_root: Path) -> CassettePair | None:
+def select_pair(spec: ScenarioSpec, baseline_root: Path, candidate_root: Path) -> CassettePair:
     """The shortest pair (fewest steps on both sides, then path order) whose candidate shows
     the expected failure. Baseline and candidate share their path relative to their roots,
-    since they ran with the same (subject, task, fault plan, seed, trial)."""
+    since they ran with the same (subject, task, fault plan, seed, trial).
+
+    A run that holds no such pair is an error: the scenario's title states a failure, and
+    another pair would show something else under it."""
     best = min(_candidates(spec, baseline_root, candidate_root), default=None)
     if best is None:
-        return None
+        raise ReportError(f"scenario {spec.id}: {_missing(spec, candidate_root)}")
     return CassettePair(baseline=baseline_root / best[1], candidate=candidate_root / best[1])
+
+
+def _missing(spec: ScenarioSpec, candidate_root: Path) -> str:
+    plan = "" if spec.fault_plan is None else f" under plan {spec.fault_plan}"
+    hit = "" if spec.target is None else f" on {spec.target}"
+    fault = "" if spec.operator is None else f", met by {spec.operator}{hit}"
+    return f"no pair in {candidate_root.name} shows {spec.expectation.value}{plan}{fault}"
 
 
 def diff_command(pair: CassettePair, root: Path) -> str:

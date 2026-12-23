@@ -286,6 +286,8 @@ class FakeToolServer:
         name = value["params"]["name"]
         if name == "explode":
             raise RuntimeError("tool server crashed")
+        if name == "stall":
+            return None
         state = json.loads(self.state.read_text())
         state["count"] += 1
         self.state.write_text(json.dumps(state))
@@ -472,9 +474,8 @@ class FakeCassetteStage:
             return FORWARD
         assert self._reader is not None
         record = self._reader.lookup(ctx.channel, ctx.request_key, ctx.occurrence)
-        if record is not None:
-            response = self._reader.response_frame(record)
-            assert response is not None
+        response = None if record is None else self._reader.response_frame(record)
+        if record is not None and response is not None:
             self._append(ctx, frame, response, ())
             if self._on_served is not None:
                 self._on_served(record)
@@ -792,6 +793,17 @@ class FakeSuite:
             self.running -= 1
 
 
+def _crash_if(crashing: bool) -> None:
+    if crashing:
+        raise RuntimeError("agent broke after its first reply")
+
+
+def _tool_for(agent: str, task_id: str) -> str:
+    if agent == "stalled":
+        return "stall"
+    return "explode" if task_id.startswith("crash") else "bump"
+
+
 async def _fake_agent(
     agent: str,
     task_id: str,
@@ -807,8 +819,7 @@ async def _fake_agent(
         await asyncio.Event().wait()
     if agent == "raise":
         raise RuntimeError(f"agent broke with {SECRET}")
-    tool = "explode" if task_id.startswith("crash") else "bump"
-    prompt = f"{tool}: {task_id}" + (" please" if agent == "chatty" else "")
+    prompt = f"{_tool_for(agent, task_id)}: {task_id}" + (" please" if agent == "chatty" else "")
     messages: list[dict[str, object]] = [{"role": "user", "content": prompt}]
     async with httpx.AsyncClient(transport=http_transport) as client:
         for step in range(8):
@@ -819,6 +830,7 @@ async def _fake_agent(
                 return FakeFinal("failed")
             message = reply.json()["choices"][0]["message"]
             call = message["tool_calls"][0]["function"]
+            _crash_if(agent == "crash-late")
             if agent == "short":
                 return FakeFinal("done")
             if call["name"] == "final_status":

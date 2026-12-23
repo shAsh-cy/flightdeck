@@ -111,6 +111,7 @@ export interface GateReport {
   beta: number;
   budget_trials: number;
   command: string;
+  content_key?: string;
   min_effect: number;
   rows: MutantRow[];
   simulated: boolean;

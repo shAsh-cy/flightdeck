@@ -154,7 +154,8 @@ class Manifest(msgspec.Struct, frozen=True, kw_only=True):
     steps: int
     trajectory_hash: str
     final_state_digest: str
-    """sha256 hex of the checker's canonical dump of the final subject state."""
+    """sha256 hex of the checker's canonical dump of the final subject state. Empty when the
+    trial ended before the checker ran."""
     outcome: TrialOutcome
     parent: str | None = None
     """For a replay-then-live branch: the trajectory hash it diverged from."""

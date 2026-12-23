@@ -2,8 +2,12 @@
 #
 #   make check-fast   under 60 seconds: lint, types, fast tests (Python and UI)
 #   make check        everything a pull request must pass
-#   make full         check plus e2e, mutants, statistics validation, perf smoke,
-#                     screenshots, audits and a regeneration diff check
+#   make full         check plus e2e, a sample of the mutant suite, statistics
+#                     validation, perf smoke, screenshots, audits and a regeneration
+#                     diff check
+#
+# The whole mutant suite is `make mutants` (reuses results measured on this tree) or
+# `make mutants-full` (reuses nothing). See docs/ADR/0018-mutant-result-reuse.md.
 #
 # Every gate records its result in docs/STATUS.md (scripts/status_gate.py).
 
@@ -22,11 +26,16 @@ PW_LIBS := $(firstword $(wildcard $(HOME)/.local/share/playwright-deps/usr/lib/x
 	$(wildcard $(HOME)/.cache/ms-playwright/syslibs/root/usr/lib/x86_64-linux-gnu))
 PW_ENV := $(if $(PW_LIBS),LD_LIBRARY_PATH=$(PW_LIBS),)
 STATUS := $(PY) scripts/status_gate.py
+# Mutant runs at once: all but two processors, at least one.
+CPUS := $(shell getconf _NPROCESSORS_ONLN)
+JOBS ?= $(shell echo $$(( $(CPUS) > 3 ? $(CPUS) - 2 : 1 )))
+SAMPLE_SEED ?= 20261219
+MUTANTS := $(RUN) flightdeck gate --mutants --tier 1 --jobs $(JOBS)
 
 .PHONY: check-fast check full setup hooks lint format typecheck test-fast test-cov imports dup \
 	text funclen scan schemas schemas-check conformance ui-typecheck ui-lint ui-test-fast \
-	ui-test-cov ui-build bundle-check e2e corpus mutants stats-validate perf perf-smoke screenshots \
-	audit regen-check report mutants-local exp-local exp-groq clean
+	ui-test-cov ui-build bundle-check e2e corpus mutants mutants-full mutants-sample \
+	scenario-corpus stats-validate perf perf-smoke screenshots audit regen-check report mutants-local exp-local exp-groq clean
 
 # ------------------------------------------------------------------ gates
 
@@ -43,7 +52,7 @@ check:
 
 full:
 	@start=$$(date +%s); \
-	if $(MAKE) check e2e mutants stats-validate perf-smoke screenshots audit regen-check; then r=pass; else r=fail; fi; \
+	if $(MAKE) check e2e mutants-sample stats-validate perf-smoke screenshots audit regen-check; then r=pass; else r=fail; fi; \
 	$(STATUS) full $$r $$(( $$(date +%s) - start )); [ $$r = pass ]
 
 # ------------------------------------------------------------------ setup
@@ -139,7 +148,18 @@ corpus:
 	$(RUN) flightdeck record --corpus sim --all
 
 mutants:
-	$(RUN) flightdeck gate --mutants --tier 1 --json > $(LOCAL)/mutants-tier1.json
+	@mkdir -p $(LOCAL)
+	$(MUTANTS) --json > $(LOCAL)/mutants-tier1.json
+
+mutants-full:
+	@mkdir -p $(LOCAL)
+	$(MUTANTS) --fresh --json > $(LOCAL)/mutants-tier1.json
+
+mutants-sample:
+	$(MUTANTS) --sample $(SAMPLE_SEED)
+
+scenario-corpus:
+	$(MUTANTS) --record-scenarios
 
 stats-validate:
 	$(RUN) python -m flightdeck.stats.validate --out results/stats-validation.json
