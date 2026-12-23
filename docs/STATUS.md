@@ -2,15 +2,16 @@
 
 Commit ids quoted here are from the history before it was condensed for publication and do not resolve in this repository, unless a line says otherwise.
 
-Phase: 3 (hardening), closing out. The closeout run started 2026-12-23 12:25 UTC with a six hour time box. Workstreams W1 to W9, the e2e harness, the mutant set and the head-to-head are merged, and the security, statistics and claims reviews and the soak run are done. A fresh-clone `make full` was run once, on 2026-12-20 at e660339, and failed: 1 of 2012 tests (`test_serve_writes_the_same_bytes_as_real_stdio`) timed out at a load average near 30. Phase 0 contracts are tagged `phase0`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
+Phase: 3 (hardening), done apart from the experiments that need the owner (see "Next steps"). The closeout run started on 2026-12-23 at 12:25 UTC. The full gate, `make full`, passed in a fresh clone without provider keys on 2026-12-23 at ee4d1b4: exit 0, 653 s, 6 cores, load average 2.82 at the start. It ran 2185 Python tests, 285 UI tests, 15 end-to-end tests and 300 browser tests, and reran 12 mutant rows with 0 differences. The attempt before it, at 8dd4642, failed on one test that still expected an old command text. The earlier attempt of 2026-12-20 at e660339 failed on one timeout at a load average near 30. Phase 0 contracts are tagged `phase0`. Updated by the lead and by `scripts/status_gate.py` every time a gate runs.
 
 ## Gates
 
 <!-- GATES:BEGIN -->
 | Gate | Result | Seconds | Commit | When (UTC) |
 |---|---|---|---|---|
-| check | pass | 235 | cbc9577 | 2026-12-20 07:41 |
+| check | pass | 234 | ee4d1b4 | 2026-12-23 14:54 |
 | check-fast | pass | 427 | 4bd6562 | 2026-12-20 12:13 |
+| full | pass | 653 | ee4d1b4 | 2026-12-23 15:01 |
 <!-- GATES:END -->
 
 ## Claims
